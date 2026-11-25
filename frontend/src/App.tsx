@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import { FloatingAssistantOverlay } from './components/FloatingAssistantOverlay';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { useBackendStatus } from './hooks/useBackendStatus';
-import { NavSectionId } from './types';
+import { NavSectionId, AppViewMode } from './types';
 
-// 13 Module Pages
+// 13 Module Pages (Dashboard Experience)
 import { HomePage } from './pages/HomePage';
 import { ChatPage } from './pages/ChatPage';
 import { VoicePage } from './pages/VoicePage';
@@ -19,9 +20,22 @@ import { ActivityPage } from './pages/ActivityPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export const App: React.FC = () => {
+  // Primary mode is the Floating Assistant (Siri-first experience)
+  const [viewMode, setViewMode] = useState<AppViewMode>('overlay');
   const [currentSection, setCurrentSection] = useState<NavSectionId>('home');
-  const backendStatus = useBackendStatus(10000);
+  const backendStatus = useBackendStatus(8000);
 
+  // If in primary floating overlay mode:
+  if (viewMode === 'overlay') {
+    return (
+      <FloatingAssistantOverlay
+        backendStatus={backendStatus}
+        onOpenDashboard={() => setViewMode('dashboard')}
+      />
+    );
+  }
+
+  // If user requests the management dashboard:
   const renderSection = () => {
     switch (currentSection) {
       case 'home':
@@ -61,6 +75,7 @@ export const App: React.FC = () => {
       onSelectSection={setCurrentSection}
       status={backendStatus}
       onRefreshStatus={backendStatus.refetch}
+      onReturnToAssistant={() => setViewMode('overlay')}
     >
       {renderSection()}
     </DashboardLayout>

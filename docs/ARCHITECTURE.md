@@ -1,147 +1,103 @@
-# HEVIKA AI — Architecture Specification
+# HEVIKA AI — Architecture Specification (Updated: Siri-First Experience)
 
 > **Product**: HEVIKA AI  
 > **Application**: HEVIKA Desktop  
 > **Tagline**: *Your Intelligence. Your Control.*  
 > **Platform**: Windows 10/11  
-> **Phase**: Phase 1 — Project Foundation  
+> **Primary Paradigm**: Background Windows Application with Floating Voice Assistant  
+> **Secondary Paradigm**: On-Demand Management Dashboard  
 
 ---
 
-## 1. Architectural Philosophy
+## 1. Updated Product Experience & Architecture
 
-HEVIKA AI is engineered as a **local-first, privacy-respecting, modular personal AI desktop assistant**. The architectural design adheres to four core pillars:
+HEVIKA AI is engineered with a **Siri-First, Background-Engine-Driven Architecture**. The user does not interact through a heavyweight dashboard for everyday tasks. Instead:
 
-1. **Modular Decoupling**: The backend and frontend are strictly separated through documented HTTP/JSON REST APIs, allowing independent testing, versioning, and zero coupling.
-2. **Localhost Isolation**: Development and operational services bind strictly to `127.0.0.1`. No external network exposure or telemetry leakage occurs.
-3. **Least Privilege**: The system operates entirely under standard Windows user accounts, requiring zero Administrator / UAC elevation.
-4. **Tauri-Ready Architecture**: The React/TypeScript frontend and FastAPI backend are organized to enable direct integration with Tauri in future desktop packaging phases without rewriting core business logic.
+```
++-------------------------------------------------------------------------+
+|                        WINDOWS 10/11 RUNTIME                            |
++-------------------------------------------------------------------------+
+       |                                                 |
+       v                                                 v
++-------------------------------+             +---------------------------+
+|      FLOATING ASSISTANT       |             |   MANAGEMENT DASHBOARD    |
+|       (Primary Mode)          |             |     (Secondary Mode)      |
+|  - Siri-Style Voice Orb (Sphere)            |  - System Health & Telemetry
+|  - States: Idle/Listen/Think/Speak          |  - Memory & Permissions  |
+|  - Audio Wave Visualizer      | <=========> |  - Automation & Workflows |
+|  - Instant Shortcut: Alt+Space|             |  - 13 Modular UI Views    |
++-------------------------------+             +---------------------------+
+       ^                                                 ^
+       |                                                 |
+       +------------------------+------------------------+
+                                | Localhost HTTP / JSON
+                                v
++-------------------------------------------------------------------------+
+|                    FASTAPI BACKGROUND ENGINE (Port 8000)                |
+|  - Assistant State Machine (/api/v1/assistant/state, /wake, /dismiss)   |
+|  - System & Telemetry Endpoints (/health, /api/v1/info, /)              |
+|  - Pydantic Settings, Structured Logging & Restricted CORS Policy       |
++-------------------------------------------------------------------------+
+                                |
+                                v
++-------------------------------------------------------------------------+
+|                  WINDOWS SYSTEM TRAY CONTROLLER                         |
+|  - Background daemon lifecycle (auto-start on Windows boot)             |
+|  - Quick tray menu: Summon Orb, Open Dashboard, Pause Engine, Exit      |
++-------------------------------------------------------------------------+
+```
 
 ---
 
-## 2. High-Level System Architecture
+## 2. Updated Component Responsibilities
+
+| Component | Responsibility | User Interaction |
+|---|---|---|
+| **Floating Assistant** | **Everyday interaction (Primary)** | Floating Sphere voice orb, wake word ("Hey HEVIKA"), dynamic wave visualizer, voice & text responses. |
+| **Background Engine** | **AI, voice and automation** | High-performance FastAPI service running on `127.0.0.1:8000`, managing state machine and system integration. |
+| **Dashboard** | **Analytics and management (Secondary)** | Deep-dive telemetry, process watchdog, 13 modular capability placeholders, security & permissions matrix. |
+| **System Tray** | **Quick controls & background state** | Windows taskbar tray icon with context menu: Summon Orb, Open Dashboard, Pause/Resume, Exit. |
+
+---
+
+## 3. Floating Assistant State Machine
+
+The floating voice orb transitions through four deterministic lifecycle states:
 
 ```mermaid
-graph TD
-    subgraph Frontend["Frontend Layer (Port 5173 / Tauri Webview)"]
-        UI["React 18 + TypeScript Dashboard"]
-        State["Status & Navigation State"]
-        API_Client["API Service (HTTP/Fetch)"]
-        UI --> State
-        State --> API_Client
-    end
-
-    subgraph Backend["Backend Layer (FastAPI — Port 8000)"]
-        Main["app/main.py (Lifespan & CORS)"]
-        Router["app/api/v1/router.py"]
-        Services["app/services/system_service.py"]
-        Config["app/config.py (Pydantic Settings)"]
-        Core["app/core/ (Logging & Error Handlers)"]
-
-        Main --> Router
-        Router --> Services
-        Services --> Config
-        Main --> Core
-    end
-
-    subgraph Storage["Future Data Layer (Phase 2+)"]
-        SQLite[("Local SQLite Database")]
-        VectorStore[("Vector Embeddings Store")]
-    end
-
-    API_Client -- "HTTP/JSON (Localhost Only)" --> Main
-    Services -. "Planned Phase 2+" .-> Storage
+stateDiagram-v2
+    [*] --> Idle: Application Start / Boot
+    Idle --> Listening: "Hey HEVIKA" / Alt+Space / Orb Click
+    Listening --> Thinking: Speech Finished / Query Captured
+    Thinking --> Speaking: Local AI Inference Complete
+    Speaking --> Idle: Voice Response Finished / Timeout
+    Listening --> Idle: Dismiss / Silence Timeout
 ```
+
+1. **`idle`**: The orb remains in a compact, minimally breathing standby state with soft orbital rings and particle glow. Low visual overhead.
+2. **`listening`**: The orb pulses with electric cyan acoustic ripples, audio reactive frequency bars expand, indicating microphone input is being captured.
+3. **`thinking`**: The orb transitions into a swirling chromatic neural vortex, processing the query with the local inference engine.
+4. **`speaking`**: The orb dynamically oscillates with cyan/sky-blue frequency waves, synthesizing voice response and displaying interactive speech bubbles.
 
 ---
 
-## 3. Backend Architecture
+## 4. Backend Endpoints (Phase 1)
 
-### 3.1 Technology Stack
-- **Language**: Python 3.12+ (Tested on Python 3.13)
-- **Framework**: FastAPI (high-performance asynchronous ASGI framework)
-- **Server**: Uvicorn (ASGI server bound to `127.0.0.1:8000`)
-- **Settings**: Pydantic Settings (`BaseSettings` loading `.env` with validation)
-- **Testing**: Pytest with `pytest-asyncio` and `httpx`
+### Assistant State Endpoints
+- `GET /api/v1/assistant/state`: Retrieves current lifecycle state (`idle`, `listening`, `thinking`, `speaking`), visibility, and current transcript.
+- `POST /api/v1/assistant/state`: Updates assistant state machine.
+- `POST /api/v1/assistant/wake`: Simulates wake-word activation (`"Hey HEVIKA"`), moving assistant into `listening` mode.
+- `POST /api/v1/assistant/dismiss`: Resets assistant to minimal `idle` mode.
 
-### 3.2 Directory Layout
-```
-backend/
-├── app/
-│   ├── api/
-│   │   └── v1/
-│   │       ├── endpoints/
-│   │       │   ├── __init__.py
-│   │       │   └── info.py          # GET /api/v1/info
-│   │       ├── __init__.py
-│   │       └── router.py            # API v1 Router aggregation
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── config.py                # Environment-driven settings
-│   │   ├── errors.py                # Centralized exception handlers
-│   │   └── logging.py               # Structured logging configuration
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── responses.py             # Pydantic v2 response schemas
-│   ├── services/
-│   │   ├── __init__.py
-│   │   └── system_service.py        # System metadata, health, uptime
-│   ├── utils/
-│   │   └── __init__.py
-│   ├── config.py                    # Root settings export
-│   └── main.py                      # FastAPI application & lifespan
-├── tests/
-│   ├── __init__.py
-│   ├── conftest.py                  # Pytest async client fixtures
-│   ├── test_config.py               # Configuration unit tests
-│   ├── test_health.py               # GET /health tests
-│   ├── test_info.py                 # GET /api/v1/info tests
-│   └── test_root.py                 # GET / tests
-├── requirements.txt
-├── pytest.ini
-└── .env.example
-```
-
-### 3.3 Core Endpoints (Phase 1)
-| Method | Path | Description | Access |
-|---|---|---|---|
-| `GET` | `/` | Root greeting, product identity, and resource discovery links | Public (Localhost) |
-| `GET` | `/health` | Server health check, uptime in seconds, system timestamp | Public (Localhost) |
-| `GET` | `/api/v1/info` | Comprehensive product metadata, platform details, feature flags | Public (Localhost) |
+### Core System Endpoints
+- `GET /`: Root welcome and endpoint discovery.
+- `GET /health`: Health probe with server uptime in seconds.
+- `GET /api/v1/info`: Metadata, platform verification, and capability roadmap.
 
 ---
 
-## 4. Frontend Architecture
+## 5. Security & Isolation
 
-### 4.1 Technology Stack
-- **Framework**: React 18 + TypeScript (Strict typing enabled)
-- **Build Tool**: Vite 5 (Ultra-fast HMR and optimized production bundling)
-- **Styling**: Tailwind CSS 3 (Deep navy `#07090e`, cyan `#00f0ff`, electric blue `#0ea5e9`)
-- **Icons**: Lucide React
-- **Design Language**: Minimal futuristic cybernetic dashboard with glassmorphism
-
-### 4.2 Module Organization
-The frontend encapsulates 13 functional sections corresponding to the long-term vision:
-1. **Home**: Live telemetry, product identity, enabled modules vs. roadmap.
-2. **AI Chat**: Conversation workspace mockup (ready for Ollama in Phase 2).
-3. **Voice**: Siri-style floating voice interface mockup with speaker verification controls.
-4. **System**: Windows hardware performance watchdog (CPU, RAM, Disk I/O).
-5. **Automation**: Multi-step declarative workflow designer.
-6. **Applications**: Windows registered applications manager.
-7. **Files**: Semantic document indexing and file explorer placeholder.
-8. **Email**: Local email and calendar synchronization mockup.
-9. **Browser**: Headless browser automation and web agent controller.
-10. **Memory**: Long-term episodic and semantic memory graph viewer.
-11. **Permissions**: Granular user-controlled security matrix.
-12. **Activity**: Structured event audit trail.
-13. **Settings**: Desktop configuration, API endpoints, and startup behavior.
-
----
-
-## 5. Security Architecture
-
-1. **Zero Administrator Elevation**: All operations run in user-space without UAC prompts.
-2. **Strict Loopback Binding**: Development servers listen exclusively on `127.0.0.1`.
-3. **Origin Restriction (CORS)**: FastAPI only allows requests originating from local Vite development servers (`http://localhost:5173`, `http://127.0.0.1:5173`).
-4. **Hardware Access Inactive**: Microphones, cameras, and external peripherals remain unaccessed in Phase 1.
-5. **Data Protection**: Secrets and API keys are never embedded in frontend bundles or committed to source control.
+- **Non-Admin Execution**: Zero elevated Windows permissions.
+- **Strict Loopback Binding**: Binds exclusively to `127.0.0.1`.
+- **Hardware Safe**: No unauthorized microphone recording; voice activation is simulated in Phase 1 and will strictly require explicit user toggle in Phase 3.

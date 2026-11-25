@@ -1,4 +1,4 @@
-"""Script to verify all three required HEVIKA AI API endpoints."""
+"""Script to verify all required HEVIKA AI API endpoints including Floating Assistant."""
 
 import asyncio
 import sys
@@ -29,7 +29,24 @@ async def verify() -> None:
         assert r_info.status_code == 200, f"Expected 200, got {r_info.status_code}"
         print(f"[OK] GET /api/v1/info -> Status {r_info.status_code} | Platform: {r_info.json().get('platform')}")
 
-    print("\nAll 3 required endpoints successfully verified!")
+        # 4. GET /api/v1/assistant/state
+        r_ast = await client.get("/api/v1/assistant/state")
+        assert r_ast.status_code == 200, f"Expected 200, got {r_ast.status_code}"
+        print(f"[OK] GET /api/v1/assistant/state -> Status {r_ast.status_code} | Assistant State: {r_ast.json().get('state')}")
+
+        # 5. POST /api/v1/assistant/wake ("Hey HEVIKA")
+        r_wake = await client.post("/api/v1/assistant/wake")
+        assert r_wake.status_code == 200, f"Expected 200, got {r_wake.status_code}"
+        assert r_wake.json().get("state") == "listening"
+        print(f"[OK] POST /api/v1/assistant/wake -> Status {r_wake.status_code} | New State: {r_wake.json().get('state')}")
+
+        # 6. POST /api/v1/assistant/dismiss
+        r_dismiss = await client.post("/api/v1/assistant/dismiss")
+        assert r_dismiss.status_code == 200, f"Expected 200, got {r_dismiss.status_code}"
+        assert r_dismiss.json().get("state") == "idle"
+        print(f"[OK] POST /api/v1/assistant/dismiss -> Status {r_dismiss.status_code} | New State: {r_dismiss.json().get('state')}")
+
+    print("\nAll HEVIKA AI API endpoints (Core & Floating Assistant) successfully verified!")
 
 
 if __name__ == "__main__":

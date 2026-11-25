@@ -12,29 +12,32 @@
 
 **Your Intelligence. Your Control.**
 
-*A premium, private, local-first personal AI desktop assistant engineered for Windows 10 and 11.*
+*A Siri-first personal AI desktop assistant engineered for Windows 10 and 11.*
 
 [![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078d4.svg)](#)
 [![Python: 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](#)
 [![Backend: FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg)](#)
 [![Frontend: React + Vite](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-61dafb.svg)](#)
-[![Architecture: Modular & Secure](https://img.shields.io/badge/Architecture-Modular%20%26%20Secure-00f0ff.svg)](#)
+[![Architecture: Siri--First%20Orb](https://img.shields.io/badge/Interface-Floating%20Voice%20Orb-00f0ff.svg)](#)
 
 </div>
 
 ---
 
-## 🚀 Overview
+## 🌟 The HEVIKA Experience
 
-HEVIKA AI is designed to be your autonomous Windows desktop assistant, combining local neural intelligence (via Ollama) with desktop automation, voice interaction, and privacy-preserving long-term memory.
+HEVIKA behaves **like Siri first**, and a dashboard only when you need it:
 
-**Current Milestone**: **Phase 1 — Project Foundation**  
-Phase 1 establishes a rock-solid, production-grade architectural baseline with:
-- Modular asynchronous **FastAPI** backend with Pydantic v2 settings.
-- Cybernetic dark/cyan **React 18 + TypeScript + Vite + Tailwind CSS** dashboard.
-- Full UI architecture spanning **13 modular capability sections**.
-- Strict **zero-administrator, localhost-only, least-privilege security posture**.
-- Complete unit test suite with automated verification.
+1. **Everyday Interaction (Primary Mode)**:
+   - HEVIKA runs quietly in the background.
+   - Say **"Hey HEVIKA"** (or press `Alt + Space`) to summon the floating voice orb.
+   - The glowing cybernetic Sphere orb transitions through **Idle → Listening → Thinking → Speaking → Idle**.
+   - Dynamic audio wave visualizer and speech bubbles provide immediate feedback.
+2. **Management Dashboard (Secondary Mode)**:
+   - Accessible via the **"Open Dashboard"** button on the floating assistant or from the Windows System Tray menu.
+   - Deep-dive into 13 management sections: Analytics, System Health, Automation, Files, Memory, and Security.
+3. **Windows System Tray**:
+   - Background tray icon for quick summon, pause/resume, dashboard navigation, and exit.
 
 ---
 
@@ -45,73 +48,46 @@ HEVIKA-AI/
 │
 ├── backend/
 │   ├── app/
-│   │   ├── api/
-│   │   │   └── v1/
-│   │   │       ├── endpoints/
-│   │   │       │   └── info.py          # GET /api/v1/info
-│   │   │       └── router.py            # API v1 aggregator
-│   │   ├── core/
-│   │   │   ├── errors.py                # Uniform JSON error handlers
-│   │   │   └── logging.py               # Structured logger
-│   │   ├── models/
-│   │   │   └── responses.py             # Pydantic response models
-│   │   ├── services/
-│   │   │   └── system_service.py        # System info & health logic
-│   │   ├── utils/
+│   │   ├── api/v1/
+│   │   │   ├── endpoints/
+│   │   │   │   ├── assistant.py         # Floating Assistant state machine APIs
+│   │   │   │   └── info.py              # System metadata endpoint
+│   │   │   └── router.py                # Aggregated API v1 router
+│   │   ├── core/                        # Logging, exceptions & config
+│   │   ├── models/                      # Pydantic schemas (assistant, responses)
+│   │   ├── services/                    # AssistantService & SystemService
 │   │   ├── config.py                    # Environment settings loader
-│   │   └── main.py                      # FastAPI app & lifespan
-│   ├── tests/
-│   │   ├── conftest.py                  # Async client fixtures
-│   │   ├── test_config.py               # Settings unit test
-│   │   ├── test_health.py               # /health unit test
-│   │   ├── test_info.py                 # /api/v1/info unit test
-│   │   └── test_root.py                 # / root unit test
+│   │   └── main.py                      # FastAPI application
+│   ├── tests/                           # 6 Automated Pytest unit tests
 │   ├── requirements.txt
-│   ├── pytest.ini
-│   └── .env.example
+│   └── pytest.ini
 │
 ├── frontend/
 │   ├── src/
-│   │   ├── assets/
 │   │   ├── components/
-│   │   │   ├── Header.tsx               # Status bar & telemetry pill
-│   │   │   ├── HPLogo.tsx               # Monogram branding
-│   │   │   ├── PlaceholderCard.tsx      # Roadmap capability card
-│   │   │   ├── SectionHeader.tsx        # Standard page header
-│   │   │   ├── Sidebar.tsx              # 13-section navigation
-│   │   │   └── StatusBar.tsx            # Windows desktop footer
-│   │   ├── hooks/
-│   │   │   └── useBackendStatus.ts      # Live polling hook
-│   │   ├── layouts/
-│   │   │   └── DashboardLayout.tsx      # Core desktop layout
-│   │   ├── pages/                       # 13 Section Pages
-│   │   ├── services/
-│   │   │   └── api.ts                   # Fetch API client
-│   │   ├── types/
-│   │   │   └── index.ts                 # TypeScript definitions
-│   │   ├── App.tsx                      # Root application
-│   │   ├── index.css                    # Cybernetic theme & glassmorphism
-│   │   └── main.tsx
+│   │   │   ├── FloatingAssistantOverlay.tsx # Primary Siri-Style Assistant View
+│   │   │   ├── VoiceOrb.tsx                 # Glowing Sphere voice orb
+│   │   │   ├── AudioWaveVisualizer.tsx      # Rhythmic audio frequency waves
+│   │   │   ├── SystemTrayWidget.tsx         # Windows System Tray simulation
+│   │   │   ├── HPLogo.tsx                   # Monogram brand emblem
+│   │   │   ├── Header.tsx                   # Dashboard top bar with "Return to Orb"
+│   │   │   └── Sidebar.tsx                  # 13-section navigation
+│   │   ├── layouts/DashboardLayout.tsx
+│   │   ├── pages/                           # 13 Management sections
+│   │   ├── services/api.ts                  # Fetch API client
+│   │   └── App.tsx                          # Dual-mode container
 │   ├── package.json
-│   ├── tsconfig.json
-│   ├── tailwind.config.js
 │   └── vite.config.ts
 │
 ├── docs/
-│   ├── ARCHITECTURE.md                  # Comprehensive architecture
+│   ├── ARCHITECTURE.md                  # Siri-first architecture spec
 │   ├── DEVELOPMENT.md                   # Developer onboarding
-│   ├── ROADMAP.md                       # 8-phase long-term roadmap
-│   └── SECURITY.md                      # Security boundaries & threat model
+│   ├── ROADMAP.md                       # 8-phase roadmap
+│   └── SECURITY.md                      # Security boundaries & least privilege
 │
-├── scripts/
-│   ├── start_all.ps1                    # Launch backend + frontend
-│   ├── start_backend.ps1                # Launch FastAPI backend
-│   ├── start_frontend.ps1               # Launch Vite frontend
-│   └── verify_endpoints.py              # Endpoint verification probe
-│
-├── data/                                # Persistent storage (Phase 2+)
-├── logs/                                # System execution logs
-├── .gitignore
+├── scripts/                             # Startup scripts & test runner
+├── data/
+├── logs/
 └── README.md
 ```
 
@@ -119,89 +95,28 @@ HEVIKA-AI/
 
 ## ⚡ Quick Start
 
-### 1. Requirements
-- Windows 10 or 11
-- Python 3.12+ (Python 3.13 tested)
-- Node.js 18+ (Node.js 25 tested)
-
-### 2. Setup Backend
 ```powershell
-cd backend
-uv venv --python 3.13 .venv
-uv pip install -r requirements.txt
-cd ..
-```
-
-### 3. Setup Frontend
-```powershell
-cd frontend
-npm install
-cd ..
-```
-
-### 4. Launch Application
-To launch both services simultaneously:
-```powershell
+# 1. Start both services simultaneously:
 .\scripts\start_all.ps1
-```
 
-Or run manually:
-- **FastAPI Backend**: `.\scripts\start_backend.ps1` (runs on `http://127.0.0.1:8000`)
-- **React Frontend**: `.\scripts\start_frontend.ps1` (runs on `http://127.0.0.1:5173`)
+# 2. Or start individually:
+# Backend:
+.\scripts\start_backend.ps1   # Runs on http://127.0.0.1:8000
+# Frontend:
+.\scripts\start_frontend.ps1  # Runs on http://127.0.0.1:5173
+```
 
 ---
 
-## 📡 API Endpoints
+## 🧪 Automated Testing
 
-| Endpoint | Method | Response Model | Description |
-|---|---|---|---|
-| `/` | `GET` | `RootResponse` | Welcomes client and provides endpoint discovery links |
-| `/health` | `GET` | `HealthResponse` | Returns service status, uptime seconds, platform info |
-| `/api/v1/info` | `GET` | `SystemInfoResponse` | Product identity, enabled features, roadmap preview |
-| `/docs` | `GET` | Swagger UI | Interactive OpenAPI documentation (dev mode) |
-
----
-
-## 🧪 Testing
-
-### Backend Unit Tests (Pytest)
 ```powershell
-cd backend
-.\.venv\Scripts\pytest -v
-```
+# Run backend pytest suite (all 6 tests passing):
+cd backend; .\.venv\Scripts\pytest -v
 
-### Direct Endpoint Probe
-```powershell
+# Run direct endpoint probe (all 6 endpoints passing):
 .\backend\.venv\Scripts\python.exe scripts\verify_endpoints.py
+
+# Verify frontend TypeScript build:
+cd frontend; npm run build
 ```
-
-### Frontend TypeScript & Production Build
-```powershell
-cd frontend
-npm run build
-```
-
----
-
-## 🔒 Security Baseline
-
-- **Zero Administrator Elevation**: Operates without UAC elevation.
-- **Localhost Isolation**: Binds strictly to `127.0.0.1`.
-- **Restricted CORS**: Accepts requests exclusively from `http://localhost:5173`.
-- **Hardware Safe**: No microphone or webcam access in Phase 1.
-- **No Arbitrary Execution**: Strict typing and domain logic throughout.
-
----
-
-## 🗺️ Long-Term Roadmap
-
-- **Phase 1: Project Foundation (Completed)**
-- **Phase 2: Local AI Intelligence (Ollama)**
-- **Phase 3: Floating Voice Interface & Speaker Verification**
-- **Phase 4: Windows Telemetry & Workflow Automation**
-- **Phase 5: Desktop App & Semantic File Intelligence**
-- **Phase 6: Email, Calendar & Browser Integration**
-- **Phase 7: Long-Term Memory & Knowledge Graphs**
-- **Phase 8: Desktop Packaging (Tauri) & Android Companion**
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) for details.

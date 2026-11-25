@@ -5,6 +5,8 @@ import {
   RefreshCw,
   PanelLeftClose,
   PanelLeftOpen,
+  ArrowLeft,
+  Sparkles,
 } from 'lucide-react';
 import { BackendStatusState } from '../types';
 
@@ -13,6 +15,7 @@ interface HeaderProps {
   onRefresh: () => void;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
+  onReturnToAssistant?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -20,6 +23,7 @@ export const Header: React.FC<HeaderProps> = ({
   onRefresh,
   isCollapsed,
   onToggleCollapse,
+  onReturnToAssistant,
 }) => {
   return (
     <header className="h-16 px-6 bg-[#07090e]/80 backdrop-blur-xl border-b border-slate-800/80 flex items-center justify-between z-20">
@@ -32,11 +36,24 @@ export const Header: React.FC<HeaderProps> = ({
           {isCollapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
         </button>
 
-        <div className="hidden sm:flex flex-col">
+        {/* Back to Floating Assistant Button */}
+        {onReturnToAssistant && (
+          <button
+            onClick={onReturnToAssistant}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-300 border border-cyan-700/60 text-xs font-semibold shadow-glow-subtle transition-all"
+            title="Return to primary Siri-style Voice Assistant"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Floating Assistant</span>
+            <Sparkles className="w-3 h-3 text-cyan-400 animate-pulse" />
+          </button>
+        )}
+
+        <div className="hidden md:flex flex-col">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-sm tracking-wide text-white">HEVIKA AI</span>
             <span className="text-slate-600">•</span>
-            <span className="text-xs text-slate-400 font-normal">Your Intelligence. Your Control.</span>
+            <span className="text-xs text-slate-400 font-normal">Dashboard & Management</span>
           </div>
         </div>
       </div>

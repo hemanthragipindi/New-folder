@@ -13,6 +13,19 @@ export type NavSectionId =
   | 'activity'
   | 'settings';
 
+export type AppViewMode = 'overlay' | 'dashboard';
+
+export type AssistantState = 'idle' | 'listening' | 'thinking' | 'speaking';
+
+export interface AssistantStatus {
+  state: AssistantState;
+  overlay_visible: boolean;
+  wake_word_active: boolean;
+  current_transcript?: string | null;
+  last_response?: string | null;
+  updated_at: string;
+}
+
 export interface RootResponse {
   success: boolean;
   message: string;

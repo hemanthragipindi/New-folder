@@ -9,6 +9,7 @@ interface DashboardLayoutProps {
   onSelectSection: (section: NavSectionId) => void;
   status: BackendStatusState;
   onRefreshStatus: () => void;
+  onReturnToAssistant?: () => void;
   children: React.ReactNode;
 }
 
@@ -17,6 +18,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   onSelectSection,
   status,
   onRefreshStatus,
+  onReturnToAssistant,
   children,
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -36,6 +38,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           onRefresh={onRefreshStatus}
           isCollapsed={isCollapsed}
           onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
+          onReturnToAssistant={onReturnToAssistant}
         />
 
         <main className="flex-1 overflow-y-auto p-4 md:p-8 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-950/40 via-[#07090e] to-[#07090e]">
