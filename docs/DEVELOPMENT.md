@@ -1,114 +1,112 @@
-# HEVIKA AI — Developer Guide
+# HEVIKA AI — Developer & Ollama Setup Guide
 
-> Quick guide to setting up, developing, testing, and verifying HEVIKA AI.
+> Comprehensive instructions for running, testing, and developing HEVIKA AI with local Ollama intelligence.
 
 ---
 
 ## 1. Prerequisites
 
-Ensure your Windows 10 or 11 system has:
-- **Python**: 3.12+ (Python 3.13 tested and verified)
-- **Node.js**: v18+ (Node.js v25+ tested and verified)
+- **OS**: Windows 10 or 11
+- **Python**: 3.12+ (Python 3.13 tested)
+- **Node.js**: v18+ (Node.js v25 tested)
 - **Package Managers**: `uv` or `pip`, `npm`
-- **Git**: Installed and available in PATH
+- **Local AI Daemon**: [Ollama for Windows](https://ollama.com/download/windows) (Optional for test suite, required for live local inference)
 
 ---
 
-## 2. Quick Setup
+## 2. Ollama Setup (For Live AI Inference)
 
-### Step 1: Clone or Navigate to the Workspace
+### Step 1: Install Ollama
+Download and run the Windows installer from:  
+[https://ollama.com/download/windows](https://ollama.com/download/windows)
+
+### Step 2: Start the Ollama Service
+Once installed, Ollama will automatically run in the Windows system tray or can be started via terminal:
 ```powershell
-cd "A:\New folder"
+ollama serve
 ```
 
-### Step 2: Configure Environment Variables
-Copy `.env.example` to `.env`:
+Verify it is running:
+```powershell
+curl http://127.0.0.1:11434/api/version
+```
+Expected output: `{"version":"..."}`
+
+### Step 3: Download a Recommended Model
+We recommend **Llama 3.2** (3B parameters) for balanced speed and reasoning on modern laptops:
+```powershell
+ollama pull llama3.2
+```
+
+Other compatible models:
+- `ollama pull qwen2.5`
+- `ollama pull mistral`
+- `ollama pull deepseek-r1:1.5b`
+
+---
+
+## 3. Environment Configuration
+
+Copy the example configuration file:
 ```powershell
 cp backend\.env.example backend\.env
 ```
 
-### Step 3: Install Backend Dependencies
-Using `uv` (recommended for speed) or standard Python `venv`:
-```powershell
-cd backend
-uv venv --python 3.13 .venv
-uv pip install -r requirements.txt
-cd ..
-```
+Key variables in `backend/.env`:
+```ini
+# Ollama configuration
+OLLAMA_HOST="http://127.0.0.1:11434"
+DEFAULT_OLLAMA_MODEL="llama3.2:latest"
+OLLAMA_TIMEOUT_SECONDS=60.0
 
-### Step 4: Install Frontend Dependencies
-```powershell
-cd frontend
-npm install
-cd ..
+# Memory & SQLite
+SQLITE_DB_PATH="data/hevika.db"
+MAX_CONTEXT_MESSAGES=10
 ```
 
 ---
 
-## 3. Running Development Servers
+## 4. Running the Development Servers
 
-### Option A: Convenience Scripts (PowerShell)
-To start both servers in separate windows:
+### Convenience Launcher (Recommended)
 ```powershell
 .\scripts\start_all.ps1
 ```
 
-Or run individual components:
-- **Start Backend**: `.\scripts\start_backend.ps1` (or `.\scripts\start_backend.bat`)
-- **Start Frontend**: `.\scripts\start_frontend.ps1` (or `.\scripts\start_frontend.bat`)
-
-### Option B: Manual Command Line
+Or individual commands:
 
 **Terminal 1 — Backend (FastAPI)**:
 ```powershell
 cd backend
 .\.venv\Scripts\activate
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
-Backend will be live at: `http://127.0.0.1:8000`  
-Interactive API Docs (Swagger): `http://127.0.0.1:8000/docs`
 
 **Terminal 2 — Frontend (Vite)**:
 ```powershell
 cd frontend
 npm run dev
 ```
-Frontend will be live at: `http://127.0.0.1:5173`
+
+Visit:
+- **Frontend**: `http://127.0.0.1:5173`
+- **Swagger Docs**: `http://127.0.0.1:8000/docs`
 
 ---
 
-## 4. Running Automated Tests
+## 5. Automated Testing
 
-### Backend Test Suite (Pytest)
-Run the full test suite with verbose output:
+All tests use mocks for external services so they pass even when Ollama is not running:
+
 ```powershell
+# Run backend pytest suite (15 tests covering AI, conversations, and core):
 cd backend
 .\.venv\Scripts\pytest -v
-```
 
-All 4 unit tests covering:
-- Configuration loader (`test_config.py`)
-- Root endpoint `GET /` (`test_root.py`)
-- Health check probe `GET /health` (`test_health.py`)
-- System info endpoint `GET /api/v1/info` (`test_info.py`)
-
-### Endpoint Verification Script
-Verify live API responses without starting pytest:
-```powershell
+# Run direct 12-endpoint API probe:
 .\backend\.venv\Scripts\python.exe scripts\verify_endpoints.py
-```
 
-### Frontend TypeScript & Production Build Check
-```powershell
+# Verify frontend TypeScript build:
 cd frontend
 npm run build
 ```
-Verifies strict TypeScript compilation and outputs production bundles in `frontend/dist/`.
-
----
-
-## 5. Coding Standards
-
-- **Python**: Follow PEP 8, write strict type annotations, use Pydantic v2 schemas for all payloads, and log using `app.core.logging`.
-- **TypeScript**: Strict mode enabled (`noUnusedLocals`, `strictNullChecks`). No `any` types in production models.
-- **Styling**: Use utility classes from Tailwind CSS aligned with HEVIKA's cybernetic design language (`#07090e`, `#00f0ff`, `#0ea5e9`).

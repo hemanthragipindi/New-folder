@@ -1,15 +1,7 @@
-# HEVIKA AI — Product & Architectural Roadmap (Updated)
+# HEVIKA AI — Product & Architectural Roadmap
 
-> **Core Paradigm**: Siri-first floating voice assistant for everyday interaction; on-demand dashboard for analytics, management, and deep configuration.
-
----
-
-## Updated Product Structure
-
-1. **Floating Assistant**: Primary everyday interaction (Siri-style floating Sphere voice orb).
-2. **Background Engine**: FastAPI service powering state transitions, AI inference, and system integrations.
-3. **Dashboard**: Secondary interface for analytics, process watchdog, workflows, and permissions.
-4. **System Tray**: Windows taskbar daemon controls for pause/resume, summon, and settings.
+> **Target**: Comprehensive Windows 10/11 Personal AI Desktop Assistant  
+> **Guiding Principle**: Step-by-step modular progression with explicit user authorization at each phase.
 
 ---
 
@@ -17,43 +9,91 @@
 
 ```mermaid
 flowchart TD
-    P1["Phase 1: Foundation & Floating Assistant (COMPLETED)"] --> P2["Phase 2: Local AI Intelligence (Ollama)"]
+    P1["Phase 1: Project Foundation (COMPLETED)"] --> P2["Phase 2: Local AI Intelligence - Ollama (COMPLETED)"]
     P2 --> P3["Phase 3: Hardware Voice Engine & Speaker Verification"]
     P3 --> P4["Phase 4: Windows Telemetry & Workflow Automation"]
     P4 --> P5["Phase 5: Desktop App & Semantic File Intelligence"]
     P5 --> P6["Phase 6: Email, Calendar & Browser Integration"]
     P6 --> P7["Phase 7: Long-Term Memory & Knowledge Graphs"]
-    P7 --> P8["Phase 8: Desktop Packaging (Tauri) & Mobile Companion"]
+    P7 --> P8["Phase 8: Desktop Packaging & Mobile Companion"]
 ```
 
 ---
 
-## Phase 1: Foundation & Floating Assistant (Current Milestone)
+## Phase 1: Project Foundation & Siri Interface
 **Status: COMPLETED**
-- [x] Background FastAPI engine with Assistant State Machine (`/api/v1/assistant/state`, `/wake`, `/dismiss`).
-- [x] Primary Floating Voice Assistant (Sphere-inspired glowing voice orb with 4 states: `idle`, `listening`, `thinking`, `speaking`).
-- [x] Dynamic audio wave visualizer with real-time frequency oscillations.
-- [x] Dual-mode UI architecture: Instant switch between Floating Assistant and Management Dashboard.
-- [x] Simulated Windows System Tray widget with quick summon and pause context menu.
-- [x] 13 modular management sections in the secondary dashboard.
-- [x] Keyboard shortcuts (`Alt + Space` to summon voice assistant).
-- [x] Pytest suite (6 tests covering all endpoints) and clean TypeScript build.
-- [x] Zero-admin, localhost-only, least-privilege security foundation.
+- [x] High-performance modular FastAPI backend architecture.
+- [x] Siri-first floating voice assistant interface with Sphere design.
+- [x] 4 lifecycle states: `idle`, `listening`, `thinking`, `speaking`.
+- [x] Dynamic audio wave frequency visualizer.
+- [x] Secondary 13-section management dashboard.
+- [x] Windows system tray simulation with quick context controls.
+- [x] Global summoning keyboard shortcut (`Alt + Space`).
+- [x] Zero-administrator security baseline.
 
 ---
 
 ## Phase 2: Local AI Intelligence (Ollama)
-**Status: Planned (Next Step upon User Approval)**
-- [ ] Connect background engine to local Ollama daemon (`http://127.0.0.1:11434`).
-- [ ] Stream model tokens directly to floating assistant voice bubble and TTS queue.
-- [ ] Support models: Llama 3.2, Mistral, Qwen, DeepSeek.
-- [ ] Local conversation history in SQLite.
+**Status: COMPLETED**
+- [x] Modular Ollama service with connection diagnostics (`/api/v1/ai/status`).
+- [x] Local model auto-discovery (`/api/v1/ai/models`).
+- [x] Real-time token streaming via Server-Sent Events (`/api/v1/ai/chat/stream`).
+- [x] Synchronous chat fallback (`/api/v1/ai/chat`).
+- [x] Persistent conversation threads stored locally in SQLite (`data/hevika.db`).
+- [x] Chronological context preservation with configurable message limits.
+- [x] Multi-conversation thread isolation.
+- [x] Floating assistant integrated with live streaming & response generation.
+- [x] Complete AI Chat dashboard with model selector, conversation history, and stop-generation control.
+- [x] Friendly diagnostic guidance when Ollama or models are not yet downloaded.
+- [x] Automated test suite (15 unit tests covering all AI & conversation scenarios).
 
 ---
 
-## Phase 3: Hardware Voice & Speaker Verification
+## Phase 3: Hardware Voice Engine & Speaker Verification
 **Status: Planned**
 - [ ] Hardware microphone audio capture with explicit user authorization toggle.
 - [ ] Offline Whisper speech-to-text (STT).
-- [ ] Offline neural text-to-speech (TTS) engine (Piper / OpenVoice).
+- [ ] Offline neural text-to-speech (TTS) synthesizer (Piper / OpenVoice).
 - [ ] Acoustic speaker biometric verification to prevent unauthorized wake activation.
+
+---
+
+## Phase 4: Windows Telemetry & Workflow Automation
+**Status: Planned**
+- [ ] Windows Management Instrumentation (WMI) performance monitor.
+- [ ] Declarative multi-step task execution engine.
+- [ ] Scheduled automation triggers (cron, window focus, battery state).
+- [ ] Human-in-the-loop authorization dialogs for sensitive actions.
+
+---
+
+## Phase 5: Desktop App & Semantic File Intelligence
+**Status: Planned**
+- [ ] Windows UI Automation tree traversal and application control.
+- [ ] Semantic file and folder indexing using local vector embeddings.
+- [ ] Fast content-addressed search across documents and source code.
+- [ ] Non-destructive file operations with safety quarantine.
+
+---
+
+## Phase 6: Email, Calendar & Browser Integration
+**Status: Planned**
+- [ ] Isolated Chromium browser automation (Playwright).
+- [ ] Local email client integration (Outlook / IMAP).
+- [ ] Calendar schedule clash detection and daily briefing generation.
+
+---
+
+## Phase 7: Long-Term Memory & Knowledge Graph
+**Status: Planned**
+- [ ] On-device SQLite vector database (`sqlite-vss`).
+- [ ] Episodic and semantic user memory graphs.
+- [ ] User memory inspection, modification, and wipe controls.
+
+---
+
+## Phase 8: Desktop Packaging & Mobile Companion
+**Status: Planned**
+- [ ] Tauri desktop wrapper integration for native Windows executable (.exe / .msi).
+- [ ] Windows System Tray background operation and automatic startup.
+- [ ] Android companion app with secure local Wi-Fi pairing.

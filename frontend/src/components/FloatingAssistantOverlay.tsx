@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   LayoutDashboard,
   Mic,
@@ -7,9 +7,14 @@ import {
   Command,
   ArrowRight,
   Shield,
-  Radio,
+  Square,
+  AlertTriangle,
+  Copy,
+  Check,
+  RefreshCw,
+  Cpu,
 } from 'lucide-react';
-import { AssistantState, BackendStatusState } from '../types';
+import { AssistantState, BackendStatusState, AIStatusResponse } from '../types';
 import { VoiceOrb } from './VoiceOrb';
 import { AudioWaveVisualizer } from './AudioWaveVisualizer';
 import { HPLogo } from './HPLogo';
@@ -28,13 +33,36 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
   const [state, setState] = useState<AssistantState>('idle');
   const [transcript, setTranscript] = useState<string>('');
   const [response, setResponse] = useState<string>(
-    'HEVIKA AI is on standby. Say "Hey HEVIKA" or click the orb to begin.'
+    'HEVIKA AI is active and powered by local on-device intelligence. Say "Hey HEVIKA", select a quick prompt, or type a message to begin.'
   );
   const [inputText, setInputText] = useState<string>('');
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [isOrbMinimized, setIsOrbMinimized] = useState<boolean>(false);
+  const [activeConversationId, setActiveConversationId] = useState<string | undefined>(undefined);
+  const [aiStatus, setAiStatus] = useState<AIStatusResponse | null>(null);
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [showTester, setShowTester] = useState<boolean>(false);
+  const [copiedCommand, setCopiedCommand] = useState<boolean>(false);
 
-  // Sync state changes with backend
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Fetch local Ollama diagnostics
+  const fetchAIStatus = async () => {
+    try {
+      const statusData = await apiService.getAIStatus();
+      setAiStatus(statusData);
+    } catch {
+      // Backend not yet reachable
+    }
+  };
+
+  useEffect(() => {
+    fetchAIStatus();
+    const interval = setInterval(fetchAIStatus, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Update assistant state with backend synchronization
   const updateAssistantState = async (
     newState: AssistantState,
     newTranscript?: string,
@@ -51,75 +79,102 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
         last_response: newResponse,
       });
     } catch {
-      // Local state fallback if backend connection momentarily drops
+      // Local fallback
     }
   };
 
-  // Automated voice flow simulator
-  const handleSimulateWakeWord = async (customPrompt?: string) => {
-    if (isPaused) return;
-    setIsOrbMinimized(false);
+  // Real AI message submission using local Ollama streaming
+  const handleSendMessage = async (userPrompt: string) => {
+    if (!userPrompt.trim() || isGenerating) return;
 
-    // 1. Wake -> Listening
-    const userQuery =
-      customPrompt ||
-      'Hey HEVIKA, give me a quick status briefing of my Windows workstation.';
-    await updateAssistantState('listening', userQuery, '');
+    setTranscript(userPrompt);
+    setIsGenerating(true);
+    await updateAssistantState('thinking', userPrompt, '');
 
-    // 2. Listening -> Thinking (after 1.8s)
-    setTimeout(async () => {
-      await updateAssistantState('thinking', userQuery, 'Analyzing system state...');
+    // Abort previous stream if active
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
 
-      // 3. Thinking -> Speaking (after 1.5s)
-      setTimeout(async () => {
-        const aiReply =
-          'All Windows systems are normal. CPU is at 12%, memory is optimal, and all local security boundaries are strictly enforced. I am ready for your next command.';
-        await updateAssistantState('speaking', userQuery, aiReply);
+    let accumulatedResponse = '';
 
-        // 4. Speaking -> Idle (after 4s)
-        setTimeout(async () => {
-          await updateAssistantState('idle', '', aiReply);
-        }, 4000);
-      }, 1500);
-    }, 1800);
+    await apiService.streamChatMessage(
+      userPrompt,
+      activeConversationId,
+      aiStatus?.selected_model,
+      // onChunk
+      (token: string) => {
+        accumulatedResponse += token;
+        setResponse(accumulatedResponse);
+        if (state !== 'speaking') {
+          setState('speaking');
+        }
+      },
+      // onDone
+      (fullReply: string, convId: string) => {
+        setIsGenerating(false);
+        setActiveConversationId(convId);
+        setResponse(fullReply);
+        setTimeout(() => {
+          setState('idle');
+        }, 3000);
+      },
+      // onError
+      (errorMsg: string) => {
+        setIsGenerating(false);
+        setState('idle');
+        setResponse(
+          errorMsg ||
+            'Ollama service is currently unavailable. Please verify that Ollama is running locally on http://127.0.0.1:11434.'
+        );
+      },
+      abortController.signal
+    );
+  };
+
+  const handleStopGeneration = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsGenerating(false);
+    setState('idle');
   };
 
   const handleOrbClick = () => {
     if (state === 'idle') {
-      handleSimulateWakeWord();
-    } else if (state === 'listening') {
-      updateAssistantState('thinking', transcript || 'Processing voice...', 'Computing...');
-      setTimeout(() => {
-        updateAssistantState(
-          'speaking',
-          transcript,
-          'Understood. HEVIKA voice synthesis is active and responding.'
-        );
-        setTimeout(() => updateAssistantState('idle'), 3500);
-      }, 1200);
-    } else {
-      updateAssistantState('idle');
+      handleSendMessage('Hello HEVIKA! Give me a quick status briefing of your local AI intelligence.');
+    } else if (state === 'speaking' || state === 'thinking') {
+      handleStopGeneration();
     }
   };
 
   const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputText.trim()) return;
-    handleSimulateWakeWord(inputText);
+    handleSendMessage(inputText);
     setInputText('');
   };
 
-  // Keyboard shortcut: Space or Alt+Space triggers assistant
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedCommand(true);
+    setTimeout(() => setCopiedCommand(false), 2000);
+  };
+
+  // Keyboard shortcut: Alt+Space summons or triggers assistant
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && e.code === 'Space') {
         e.preventDefault();
-        handleSimulateWakeWord();
+        handleSendMessage('Hello HEVIKA! What can you help me with today?');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [state, isPaused]);
+  }, [state, isGenerating]);
 
   return (
     <div className="relative min-h-screen w-screen overflow-hidden bg-[#07090e] text-slate-100 flex flex-col justify-between select-none">
@@ -136,7 +191,7 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
             <div className="flex items-center gap-2">
               <span className="font-extrabold tracking-tight text-white text-base">HEVIKA AI</span>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-400 border border-cyan-700/60 font-semibold">
-                Voice Assistant Mode
+                Phase 2: Local AI
               </span>
             </div>
             <span className="text-[11px] text-slate-400 font-mono">
@@ -145,42 +200,58 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
           </div>
         </div>
 
-        {/* Center state pill */}
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs font-mono">
-          <span
-            className={`w-2 h-2 rounded-full ${
-              state === 'listening'
-                ? 'bg-cyan-400 animate-ping'
-                : state === 'thinking'
-                ? 'bg-indigo-400 animate-pulse'
-                : state === 'speaking'
-                ? 'bg-emerald-400 animate-bounce'
-                : 'bg-slate-500'
-            }`}
-          />
-          <span className="text-slate-400 uppercase tracking-wider">STATE:</span>
-          <span
-            className={`font-semibold uppercase tracking-wider ${
-              state === 'listening'
-                ? 'text-cyan-300'
-                : state === 'thinking'
-                ? 'text-indigo-300'
-                : state === 'speaking'
-                ? 'text-emerald-300'
-                : 'text-slate-400'
-            }`}
-          >
-            {state}
-          </span>
+        {/* Center: Ollama Model & Assistant State Pill */}
+        <div className="hidden sm:flex items-center gap-2.5">
+          {/* Assistant State Pill */}
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs font-mono">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                state === 'listening'
+                  ? 'bg-cyan-400 animate-ping'
+                  : state === 'thinking'
+                  ? 'bg-indigo-400 animate-pulse'
+                  : state === 'speaking'
+                  ? 'bg-emerald-400 animate-bounce'
+                  : 'bg-slate-500'
+              }`}
+            />
+            <span className="text-slate-400 uppercase tracking-wider">STATE:</span>
+            <span
+              className={`font-semibold uppercase tracking-wider ${
+                state === 'listening'
+                  ? 'text-cyan-300'
+                  : state === 'thinking'
+                  ? 'text-indigo-300'
+                  : state === 'speaking'
+                  ? 'text-emerald-300'
+                  : 'text-slate-400'
+              }`}
+            >
+              {state}
+            </span>
+          </div>
+
+          {/* Local Ollama Status Pill */}
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/70 border border-slate-800 text-xs font-mono">
+            <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+            {aiStatus?.is_connected ? (
+              <span className="text-emerald-400 flex items-center gap-1">
+                <span>Ollama:</span>
+                <span className="text-slate-200 font-semibold truncate max-w-[140px]">
+                  {aiStatus.selected_model}
+                </span>
+              </span>
+            ) : (
+              <span className="text-amber-400 flex items-center gap-1">
+                <AlertTriangle className="w-3 h-3" />
+                <span>Ollama Standby</span>
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Right Action: Open Dashboard */}
         <div className="flex items-center gap-3">
-          <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-900/60 border border-slate-800/80 text-[11px] font-mono text-slate-400">
-            <Radio className="w-3 h-3 text-cyan-400" />
-            <span>Wake Word: &quot;Hey HEVIKA&quot;</span>
-          </div>
-
           <button
             onClick={onOpenDashboard}
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-950/90 to-slate-900 hover:from-cyan-900/80 hover:to-slate-800 text-cyan-300 border border-cyan-500/40 hover:border-cyan-400 text-xs font-semibold shadow-glow-subtle transition-all duration-300"
@@ -204,9 +275,9 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
               <AudioWaveVisualizer state={state} barCount={24} />
             </div>
 
-            {/* Interaction Dialogue Bubble */}
-            <div className="w-full max-w-xl rounded-2xl bg-slate-900/80 border border-cyan-500/20 p-5 shadow-2xl backdrop-blur-xl text-left space-y-3 transition-all duration-300">
-              {/* User transcript (if listening or spoke) */}
+            {/* Interaction Dialogue Bubble (Real AI Streaming) */}
+            <div className="w-full max-w-2xl rounded-2xl bg-slate-900/80 border border-cyan-500/20 p-5 shadow-2xl backdrop-blur-xl text-left space-y-3 transition-all duration-300">
+              {/* User transcript */}
               {transcript && (
                 <div className="flex items-start gap-3 p-3 rounded-xl bg-cyan-950/40 border border-cyan-800/40 text-xs">
                   <div className="p-1 rounded bg-cyan-900 text-cyan-300 font-mono text-[10px] uppercase">
@@ -216,41 +287,91 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
                 </div>
               )}
 
-              {/* HEVIKA response */}
-              <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs">
+              {/* HEVIKA response with real-time stream token display */}
+              <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs">
                 <div className="p-1 rounded bg-cyan-950 text-cyan-400 border border-cyan-800/50 font-mono text-[10px] uppercase flex-shrink-0">
                   HEVIKA
                 </div>
-                <div className="space-y-1 flex-1">
-                  <p className="text-slate-200 leading-relaxed font-sans">
+                <div className="space-y-2 flex-1">
+                  <div className="text-slate-200 leading-relaxed font-sans whitespace-pre-wrap">
                     {response ||
-                      (state === 'listening'
-                        ? 'Listening for speech input...'
-                        : state === 'thinking'
+                      (state === 'thinking'
                         ? 'Reasoning with local AI intelligence...'
                         : 'Standby mode')}
-                  </p>
-                  <div className="flex items-center gap-2 pt-1 text-[10px] font-mono text-slate-500">
-                    <Sparkles className="w-3 h-3 text-cyan-400" />
-                    <span>Mode: Siri-First Experience • Phase 1 Foundation</span>
+                    {isGenerating && (
+                      <span className="inline-block w-1.5 h-4 ml-1 bg-cyan-400 animate-pulse align-middle" />
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-800/60 text-[10px] font-mono text-slate-500">
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="w-3 h-3 text-cyan-400" />
+                      <span>Local Inference • SQLite Context Preserved</span>
+                    </div>
+
+                    {isGenerating && (
+                      <button
+                        onClick={handleStopGeneration}
+                        className="flex items-center gap-1 text-rose-400 hover:text-rose-300 font-semibold"
+                      >
+                        <Square className="w-2.5 h-2.5 fill-current" />
+                        <span>Stop</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
 
+            {/* Offline Ollama Guidance Banner (if offline) */}
+            {aiStatus && !aiStatus.is_connected && (
+              <div className="w-full max-w-2xl p-4 rounded-xl bg-amber-950/30 border border-amber-800/50 text-left text-xs space-y-2 animate-fadeIn">
+                <div className="flex items-center gap-2 text-amber-300 font-semibold font-mono">
+                  <AlertTriangle className="w-4 h-4 text-amber-400" />
+                  <span>Local AI Daemon Not Detected</span>
+                </div>
+                <p className="text-slate-300 text-[11px] leading-relaxed">
+                  {aiStatus.guidance ||
+                    'Ollama is not running on http://127.0.0.1:11434. Install Ollama to activate private on-device LLM reasoning without cloud APIs.'}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[10px]">
+                  <span className="text-slate-400">Quick Start:</span>
+                  <button
+                    onClick={() => copyToClipboard('ollama run llama3.2')}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-cyan-300 hover:border-cyan-500 transition-colors"
+                  >
+                    <span>ollama run llama3.2</span>
+                    {copiedCommand ? (
+                      <Check className="w-3 h-3 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3 h-3 text-slate-400" />
+                    )}
+                  </button>
+                  <button
+                    onClick={fetchAIStatus}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 hover:text-white"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Check Again</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Quick Voice Command Chips */}
             <div className="flex flex-wrap items-center justify-center gap-2 max-w-2xl text-xs font-mono">
               <span className="text-[11px] text-slate-500 mr-1">Quick Prompts:</span>
               {[
-                'Check system performance',
-                'Prepare morning briefing',
-                'What is on my schedule?',
-                'Open VS Code workspace',
+                'Tell me what HEVIKA AI can do',
+                'What is the difference between local AI and cloud AI?',
+                'Give me a concise Windows optimization tip',
+                'Explain how our local conversation memory works',
               ].map((cmd, idx) => (
                 <button
                   key={idx}
-                  onClick={() => handleSimulateWakeWord(cmd)}
-                  className="px-3 py-1.5 rounded-lg bg-slate-900/70 hover:bg-cyan-950/60 text-slate-300 hover:text-cyan-300 border border-slate-800 hover:border-cyan-700/50 transition-colors"
+                  onClick={() => handleSendMessage(cmd)}
+                  disabled={isGenerating}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900/70 hover:bg-cyan-950/60 text-slate-300 hover:text-cyan-300 border border-slate-800 hover:border-cyan-700/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   &quot;{cmd}&quot;
                 </button>
@@ -258,7 +379,7 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
             </div>
 
             {/* Fallback Text Input & Simulation Controls */}
-            <div className="w-full max-w-xl space-y-3 pt-2">
+            <div className="w-full max-w-2xl space-y-3 pt-1">
               <form onSubmit={handleTextSubmit} className="flex items-center gap-2">
                 <div className="flex-1 flex items-center gap-2 rounded-xl bg-slate-950/90 border border-slate-800 px-4 py-2.5 focus-within:border-cyan-500/50 transition-colors">
                   <Mic className="w-4 h-4 text-cyan-400 flex-shrink-0" />
@@ -266,76 +387,105 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
                     type="text"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
-                    placeholder="Type a voice command or click orb..."
-                    className="bg-transparent flex-1 text-xs text-white placeholder-slate-500 outline-none"
+                    disabled={isGenerating}
+                    placeholder="Speak to HEVIKA or type prompt (Enter to send)..."
+                    className="bg-transparent flex-1 text-xs text-white placeholder-slate-500 outline-none disabled:opacity-50"
                   />
                 </div>
-                <button
-                  type="submit"
-                  className="p-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-semibold transition-all shadow-glow-subtle"
-                  title="Send Command"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
+                {isGenerating ? (
+                  <button
+                    type="button"
+                    onClick={handleStopGeneration}
+                    className="p-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold transition-all shadow-glow-subtle"
+                    title="Stop Generation"
+                  >
+                    <Square className="w-4 h-4 fill-current" />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={!inputText.trim()}
+                    className="p-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-semibold transition-all shadow-glow-subtle disabled:opacity-40 disabled:cursor-not-allowed"
+                    title="Send Command"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                )}
               </form>
 
-              {/* State Machine Manual Testing Controls */}
-              <div className="flex flex-wrap items-center justify-center gap-2 p-2 rounded-xl bg-slate-950/60 border border-slate-800 text-[11px] font-mono text-slate-400">
-                <span className="text-slate-500">Test Lifecycle States:</span>
+              {/* State Machine Manual Testing Controls (Collapsible) */}
+              <div className="pt-1">
                 <button
-                  onClick={() => handleSimulateWakeWord()}
-                  className="px-2.5 py-1 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 hover:bg-cyan-900 font-semibold"
+                  type="button"
+                  onClick={() => setShowTester(!showTester)}
+                  className="text-[10px] font-mono text-slate-500 hover:text-slate-300 transition-colors"
                 >
-                  ▶ Simulate &quot;Hey HEVIKA&quot;
+                  {showTester ? '▼ Hide Orb State Tester' : '▶ Orb State Machine Simulator'}
                 </button>
-                <button
-                  onClick={() => updateAssistantState('idle')}
-                  className={`px-2 py-1 rounded border ${
-                    state === 'idle'
-                      ? 'bg-slate-800 text-white border-slate-600'
-                      : 'border-slate-800 hover:bg-slate-900'
-                  }`}
-                >
-                  Idle
-                </button>
-                <button
-                  onClick={() => updateAssistantState('listening', 'User is speaking...', '')}
-                  className={`px-2 py-1 rounded border ${
-                    state === 'listening'
-                      ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
-                      : 'border-slate-800 hover:bg-slate-900'
-                  }`}
-                >
-                  Listening
-                </button>
-                <button
-                  onClick={() =>
-                    updateAssistantState('thinking', 'Processing query...', 'Reasoning...')
-                  }
-                  className={`px-2 py-1 rounded border ${
-                    state === 'thinking'
-                      ? 'bg-indigo-950 text-indigo-300 border-indigo-700'
-                      : 'border-slate-800 hover:bg-slate-900'
-                  }`}
-                >
-                  Thinking
-                </button>
-                <button
-                  onClick={() =>
-                    updateAssistantState(
-                      'speaking',
-                      'Query',
-                      'HEVIKA synthesizing voice response...'
-                    )
-                  }
-                  className={`px-2 py-1 rounded border ${
-                    state === 'speaking'
-                      ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
-                      : 'border-slate-800 hover:bg-slate-900'
-                  }`}
-                >
-                  Speaking
-                </button>
+
+                {showTester && (
+                  <div className="flex flex-wrap items-center justify-center gap-2 p-2.5 mt-2 rounded-xl bg-slate-950/60 border border-slate-800 text-[11px] font-mono text-slate-400 animate-fadeIn">
+                    <span className="text-slate-500">Lifecycle Override:</span>
+                    <button
+                      onClick={() =>
+                        handleSendMessage(
+                          'Hey HEVIKA, give me a quick status briefing of my Windows workstation.'
+                        )
+                      }
+                      className="px-2.5 py-1 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 hover:bg-cyan-900 font-semibold"
+                    >
+                      ▶ Simulate &quot;Hey HEVIKA&quot;
+                    </button>
+                    <button
+                      onClick={() => updateAssistantState('idle')}
+                      className={`px-2 py-1 rounded border ${
+                        state === 'idle'
+                          ? 'bg-slate-800 text-white border-slate-600'
+                          : 'border-slate-800 hover:bg-slate-900'
+                      }`}
+                    >
+                      Idle
+                    </button>
+                    <button
+                      onClick={() => updateAssistantState('listening', 'User is speaking...', '')}
+                      className={`px-2 py-1 rounded border ${
+                        state === 'listening'
+                          ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
+                          : 'border-slate-800 hover:bg-slate-900'
+                      }`}
+                    >
+                      Listening
+                    </button>
+                    <button
+                      onClick={() =>
+                        updateAssistantState('thinking', 'Processing query...', 'Reasoning...')
+                      }
+                      className={`px-2 py-1 rounded border ${
+                        state === 'thinking'
+                          ? 'bg-indigo-950 text-indigo-300 border-indigo-700'
+                          : 'border-slate-800 hover:bg-slate-900'
+                      }`}
+                    >
+                      Thinking
+                    </button>
+                    <button
+                      onClick={() =>
+                        updateAssistantState(
+                          'speaking',
+                          'Query',
+                          'HEVIKA synthesizing voice response...'
+                        )
+                      }
+                      className={`px-2 py-1 rounded border ${
+                        state === 'speaking'
+                          ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                          : 'border-slate-800 hover:bg-slate-900'
+                      }`}
+                    >
+                      Speaking
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -366,7 +516,7 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
           <span className="text-slate-800">|</span>
           <div className="hidden sm:flex items-center gap-1.5">
             <Shield className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Zero Cloud Telemetry</span>
+            <span>Local SQLite Memory • Zero Cloud Storage</span>
           </div>
         </div>
 
@@ -382,7 +532,7 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
         onOpenDashboard={onOpenDashboard}
         onSummonOrb={() => {
           setIsOrbMinimized(false);
-          handleSimulateWakeWord();
+          handleSendMessage('Hey HEVIKA, status update.');
         }}
         isPaused={isPaused}
         onTogglePause={() => setIsPaused(!isPaused)}

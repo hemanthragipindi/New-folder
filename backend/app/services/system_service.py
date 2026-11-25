@@ -63,10 +63,13 @@ class SystemService:
             port=settings.PORT,
             features_enabled=[
                 "FastAPI Modular Backend",
-                "Health Check Monitoring",
-                "System Metadata API",
+                "Siri-Style Floating Voice Assistant",
+                "Local AI Intelligence Engine (Ollama)",
+                "Persistent Conversation Memory (SQLite)",
+                "Real-Time Token Streaming (Server-Sent Events)",
+                "Multi-Conversation Thread Isolation",
                 "Environment-based Configuration",
-                "Structured Logging",
+                "Structured Logging & Diagnostics",
                 "Restricted CORS Policy",
             ],
             capabilities_preview=[

@@ -34,6 +34,27 @@ class SecurityViolationError(HevikaBaseException):
         super().__init__(message, status_code=status.HTTP_403_FORBIDDEN)
 
 
+class OllamaConnectionError(HevikaBaseException):
+    """Raised when local Ollama daemon cannot be reached."""
+
+    def __init__(
+        self,
+        message: str = "Ollama is not running locally. Please verify Ollama is started on port 11434.",
+    ):
+        super().__init__(message, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+class OllamaModelNotFoundError(HevikaBaseException):
+    """Raised when the requested model is not installed in local Ollama."""
+
+    def __init__(self, model_name: str):
+        message = (
+            f"Model '{model_name}' is not installed locally in Ollama. "
+            f"Run 'ollama pull {model_name}' in your terminal to download it."
+        )
+        super().__init__(message, status_code=status.HTTP_404_NOT_FOUND)
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Register uniform JSON error handlers on the FastAPI application."""
 

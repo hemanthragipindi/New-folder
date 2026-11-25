@@ -1,103 +1,116 @@
-# HEVIKA AI — Architecture Specification (Updated: Siri-First Experience)
+# HEVIKA AI — Architecture Specification (Phase 2: Local AI Intelligence)
 
 > **Product**: HEVIKA AI  
 > **Application**: HEVIKA Desktop  
 > **Tagline**: *Your Intelligence. Your Control.*  
 > **Platform**: Windows 10/11  
-> **Primary Paradigm**: Background Windows Application with Floating Voice Assistant  
-> **Secondary Paradigm**: On-Demand Management Dashboard  
+> **Milestone**: Phase 2 — Local AI Intelligence (Ollama + SQLite Conversation Memory)  
 
 ---
 
-## 1. Updated Product Experience & Architecture
+## 1. System Overview & Interaction Paradigms
 
-HEVIKA AI is engineered with a **Siri-First, Background-Engine-Driven Architecture**. The user does not interact through a heavyweight dashboard for everyday tasks. Instead:
+HEVIKA AI combines a **Siri-First Floating Voice Assistant** with a **Local AI Reasoning Engine** and an **On-Demand Management Dashboard**:
 
 ```
-+-------------------------------------------------------------------------+
-|                        WINDOWS 10/11 RUNTIME                            |
-+-------------------------------------------------------------------------+
-       |                                                 |
-       v                                                 v
-+-------------------------------+             +---------------------------+
-|      FLOATING ASSISTANT       |             |   MANAGEMENT DASHBOARD    |
-|       (Primary Mode)          |             |     (Secondary Mode)      |
-|  - Siri-Style Voice Orb (Sphere)            |  - System Health & Telemetry
-|  - States: Idle/Listen/Think/Speak          |  - Memory & Permissions  |
-|  - Audio Wave Visualizer      | <=========> |  - Automation & Workflows |
-|  - Instant Shortcut: Alt+Space|             |  - 13 Modular UI Views    |
-+-------------------------------+             +---------------------------+
-       ^                                                 ^
-       |                                                 |
-       +------------------------+------------------------+
-                                | Localhost HTTP / JSON
-                                v
-+-------------------------------------------------------------------------+
-|                    FASTAPI BACKGROUND ENGINE (Port 8000)                |
-|  - Assistant State Machine (/api/v1/assistant/state, /wake, /dismiss)   |
-|  - System & Telemetry Endpoints (/health, /api/v1/info, /)              |
-|  - Pydantic Settings, Structured Logging & Restricted CORS Policy       |
-+-------------------------------------------------------------------------+
-                                |
-                                v
-+-------------------------------------------------------------------------+
-|                  WINDOWS SYSTEM TRAY CONTROLLER                         |
-|  - Background daemon lifecycle (auto-start on Windows boot)             |
-|  - Quick tray menu: Summon Orb, Open Dashboard, Pause Engine, Exit      |
-+-------------------------------------------------------------------------+
++---------------------------------------------------------------------------------------+
+|                                WINDOWS 10/11 ENVIRONMENT                              |
++---------------------------------------------------------------------------------------+
+        |                                                        |
+        v                                                        v
++-------------------------------------+             +-----------------------------------+
+|      FLOATING VOICE ASSISTANT       |             |        MANAGEMENT DASHBOARD       |
+|       (Primary User Interface)      |             |     (Secondary On-Demand UI)      |
+|  - Siri-Style Voice Orb (Sphere)    |             |  - Full AI Chat Workspace         |
+|  - States: Idle/Listen/Think/Speak  | <=========> |  - Multi-Thread Conversation List |
+|  - Dynamic Audio Waveform Spectrum  |  Seamless   |  - Model Selector & Diagnostics   |
+|  - Real-Time Token Streaming Bubble |  Transition |  - 13 Modular Configuration Views |
+|  - Hotkey: Alt + Space              |             |  - System Health & Watchdog       |
++-------------------------------------+             +-----------------------------------+
+        ^                                                        ^
+        |                                                        |
+        +---------------------------+----------------------------+
+                                    | Localhost HTTP / SSE Stream
+                                    v
++---------------------------------------------------------------------------------------+
+|                         FASTAPI ASYNCHRONOUS BACKEND (Port 8000)                      |
+|                                                                                       |
+|  [Assistant State API]       [AI Intelligence API]          [Conversation Memory API] |
+|   /api/v1/assistant/state     /api/v1/ai/status              /api/v1/ai/conversations |
+|   /api/v1/assistant/wake      /api/v1/ai/models              /api/v1/ai/conversations/{id}|
+|   /api/v1/assistant/dismiss   /api/v1/ai/chat                (CRUD & Context Limit)   |
+|                               /api/v1/ai/chat/stream (SSE)                            |
++---------------------------------------------------------------------------------------+
+           |                                                      |
+           v                                                      v
++-------------------------------------+        +----------------------------------------+
+|      LOCAL OLLAMA DAEMON            |        |     SQLITE CONVERSATION DATABASE       |
+|    (http://127.0.0.1:11434)         |        |             (data/hevika.db)           |
+|  - On-Device Neural Model (Llama 3) |        |  - conversations: id, title, model     |
+|  - Zero Cloud API Keys Required     |        |  - messages: id, role, content, tokens |
+|  - Air-Gapped Private Inference     |        |  - Strict Thread Isolation & WAL Mode  |
++-------------------------------------+        +----------------------------------------+
 ```
 
 ---
 
-## 2. Updated Component Responsibilities
+## 2. Local AI Intelligence Tier (Ollama)
 
-| Component | Responsibility | User Interaction |
-|---|---|---|
-| **Floating Assistant** | **Everyday interaction (Primary)** | Floating Sphere voice orb, wake word ("Hey HEVIKA"), dynamic wave visualizer, voice & text responses. |
-| **Background Engine** | **AI, voice and automation** | High-performance FastAPI service running on `127.0.0.1:8000`, managing state machine and system integration. |
-| **Dashboard** | **Analytics and management (Secondary)** | Deep-dive telemetry, process watchdog, 13 modular capability placeholders, security & permissions matrix. |
-| **System Tray** | **Quick controls & background state** | Windows taskbar tray icon with context menu: Summon Orb, Open Dashboard, Pause/Resume, Exit. |
+### 2.1 Connection & Discovery
+- **Default Endpoint**: `http://127.0.0.1:11434`
+- **Configuration**: Overridable via `OLLAMA_HOST` in `.env`.
+- **Health Verification**: Polled non-blockingly via `/api/version` and `/api/tags`.
+- **Model Agnostic**: Automatically discovers all downloaded models (e.g. `llama3.2`, `mistral`, `deepseek-r1`). Users can switch models in real time without restarting the backend.
+- **Graceful Degradation**: If Ollama is offline or the target model is unpulled, HEVIKA displays actionable diagnostic instructions with copyable pull commands (`ollama run llama3.2`) rather than throwing fatal crashes.
+
+### 2.2 Streaming Protocol (Server-Sent Events)
+- Endpoint: `POST /api/v1/ai/chat/stream`
+- MIME Type: `text/event-stream`
+- Event Flow:
+  1. `data: {"type": "start", "conversation_id": "...", "model": "..."}`
+  2. `data: {"type": "chunk", "content": "token"}` (repeated per generated token)
+  3. `data: {"type": "done", "full_content": "...", "conversation_id": "..."}`
+  4. Client abort signal is honored immediately, canceling the upstream generator and saving the partial transcript.
 
 ---
 
-## 3. Floating Assistant State Machine
+## 3. Conversation Memory Tier (SQLite)
 
-The floating voice orb transitions through four deterministic lifecycle states:
+### 3.1 Schema (`data/hevika.db`)
+```sql
+CREATE TABLE conversations (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    model TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 
-```mermaid
-stateDiagram-v2
-    [*] --> Idle: Application Start / Boot
-    Idle --> Listening: "Hey HEVIKA" / Alt+Space / Orb Click
-    Listening --> Thinking: Speech Finished / Query Captured
-    Thinking --> Speaking: Local AI Inference Complete
-    Speaking --> Idle: Voice Response Finished / Timeout
-    Listening --> Idle: Dismiss / Silence Timeout
+CREATE TABLE messages (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    role TEXT NOT NULL,          -- 'system' | 'user' | 'assistant'
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    tokens INTEGER,
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_messages_conversation_id ON messages(conversation_id, created_at);
+CREATE INDEX idx_conversations_updated_at ON conversations(updated_at DESC);
 ```
 
-1. **`idle`**: The orb remains in a compact, minimally breathing standby state with soft orbital rings and particle glow. Low visual overhead.
-2. **`listening`**: The orb pulses with electric cyan acoustic ripples, audio reactive frequency bars expand, indicating microphone input is being captured.
-3. **`thinking`**: The orb transitions into a swirling chromatic neural vortex, processing the query with the local inference engine.
-4. **`speaking`**: The orb dynamically oscillates with cyan/sky-blue frequency waves, synthesizing voice response and displaying interactive speech bubbles.
+### 3.2 Context Assembly & Isolation
+- Each conversation thread is strictly isolated. Queries against conversation $A$ never load messages from conversation $B$.
+- When a prompt is submitted, the conversation service fetches the last $N$ messages (default $N = 10$, configurable via `MAX_CONTEXT_MESSAGES`) ordered chronologically.
+- The system prepends the configurable `HEVIKA_SYSTEM_PROMPT` to establish identity, tone, and safety boundaries before passing the context array to Ollama.
 
 ---
 
-## 4. Backend Endpoints (Phase 1)
+## 4. Assistant Persona & Boundary Enforcement
 
-### Assistant State Endpoints
-- `GET /api/v1/assistant/state`: Retrieves current lifecycle state (`idle`, `listening`, `thinking`, `speaking`), visibility, and current transcript.
-- `POST /api/v1/assistant/state`: Updates assistant state machine.
-- `POST /api/v1/assistant/wake`: Simulates wake-word activation (`"Hey HEVIKA"`), moving assistant into `listening` mode.
-- `POST /api/v1/assistant/dismiss`: Resets assistant to minimal `idle` mode.
-
-### Core System Endpoints
-- `GET /`: Root welcome and endpoint discovery.
-- `GET /health`: Health probe with server uptime in seconds.
-- `GET /api/v1/info`: Metadata, platform verification, and capability roadmap.
-
----
-
-## 5. Security & Isolation
-
-- **Non-Admin Execution**: Zero elevated Windows permissions.
-- **Strict Loopback Binding**: Binds exclusively to `127.0.0.1`.
-- **Hardware Safe**: No unauthorized microphone recording; voice activation is simulated in Phase 1 and will strictly require explicit user toggle in Phase 3.
+The assistant behavior is governed by the system prompt:
+1. **Clear Identity**: Identifies as HEVIKA, personal desktop assistant.
+2. **Honesty & Transparency**: Acknowledges ignorance when information is absent.
+3. **No Phantom Execution**: Never claims to have manipulated local files, spawned processes, or executed commands unless real validated tool pipelines exist.
+4. **Local Autonomy**: Never solicits cloud credentials or transmits user inputs to third-party endpoints.

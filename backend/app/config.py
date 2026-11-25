@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "HEVIKA AI"
     APP_NAME: str = "HEVIKA Desktop"
     TAGLINE: str = "Your Intelligence. Your Control."
-    VERSION: str = "0.1.0"
+    VERSION: str = "0.2.0"
     API_V1_STR: str = "/api/v1"
     PLATFORM: str = "Windows 10/11"
 
@@ -31,6 +31,28 @@ class Settings(BaseSettings):
     # Logging
     LOG_LEVEL: str = "INFO"
     LOG_FILE_PATH: str = "logs/hevika.log"
+
+    # Ollama Local AI Configuration (Phase 2)
+    OLLAMA_HOST: str = "http://127.0.0.1:11434"
+    DEFAULT_OLLAMA_MODEL: str = "llama3.2:latest"
+    OLLAMA_TIMEOUT_SECONDS: float = 60.0
+    OLLAMA_CONNECT_TIMEOUT: float = 3.0
+
+    # Local Storage & Context Limits
+    SQLITE_DB_PATH: str = "data/hevika.db"
+    MAX_CONTEXT_MESSAGES: int = 10
+    MAX_PROMPT_LENGTH: int = 4000
+
+    # HEVIKA Persona & System Prompt
+    HEVIKA_SYSTEM_PROMPT: str = (
+        "You are HEVIKA, a premium personal AI desktop assistant for Windows. "
+        "You are intelligent, concise, articulate, and dedicated to empowering the user "
+        "with complete control over their computing experience. Communicate naturally and clearly. "
+        "When answering questions, be direct and accurate. If you do not know an answer or lack access, "
+        "admit it honestly. Never pretend to have performed system actions, modified local files, "
+        "or opened applications unless explicitly equipped with confirmed tools. "
+        "Your operational motto is: Your Intelligence. Your Control."
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

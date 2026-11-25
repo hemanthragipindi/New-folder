@@ -26,3 +26,244 @@
 [2026-11-26 00:08:07] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
 [2026-11-26 00:08:07] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
 [2026-11-26 00:08:07] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-26 00:21:07] [ERROR] [app.core.errors] Unhandled exception on /api/v1/ai/chat: no such table: conversations
+Traceback (most recent call last):
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py", line 151, in __call__
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\_body_limit.py", line 80, in __call__
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1930, in _handle_selected
+    await route.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "A:\New folder\backend\app\api\v1\endpoints\ai.py", line 128, in send_chat_message
+    conv = ConversationService.create_conversation(model=req.model)
+  File "A:\New folder\backend\app\services\conversation_service.py", line 31, in create_conversation
+    conn.execute(
+    ~~~~~~~~~~~~^
+        """
+        ^^^
+    ...<3 lines>...
+        (conv_id, assigned_title, assigned_model, now, now),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+sqlite3.OperationalError: no such table: conversations
+[2026-11-26 00:21:08] [ERROR] [app.core.errors] Unhandled exception on /api/v1/ai/chat/stream: no such table: conversations
+Traceback (most recent call last):
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py", line 151, in __call__
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\_body_limit.py", line 80, in __call__
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1930, in _handle_selected
+    await route.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "A:\New folder\backend\app\api\v1\endpoints\ai.py", line 185, in stream_chat_message
+    conv = ConversationService.create_conversation(model=req.model)
+  File "A:\New folder\backend\app\services\conversation_service.py", line 31, in create_conversation
+    conn.execute(
+    ~~~~~~~~~~~~^
+        """
+        ^^^
+    ...<3 lines>...
+        (conv_id, assigned_title, assigned_model, now, now),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+sqlite3.OperationalError: no such table: conversations
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status?model=deepseek-r1:latest "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/wake "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/dismiss "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [ERROR] [app.core.errors] Unhandled exception on /api/v1/ai/conversations: no such table: conversations
+Traceback (most recent call last):
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py", line 151, in __call__
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\_body_limit.py", line 80, in __call__
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1930, in _handle_selected
+    await route.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "A:\New folder\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "A:\New folder\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "A:\New folder\backend\app\api\v1\endpoints\ai.py", line 61, in create_conversation
+    return ConversationService.create_conversation(title=req.title, model=req.model)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "A:\New folder\backend\app\services\conversation_service.py", line 31, in create_conversation
+    conn.execute(
+    ~~~~~~~~~~~~^
+        """
+        ^^^
+    ...<3 lines>...
+        (conv_id, assigned_title, assigned_model, now, now),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+sqlite3.OperationalError: no such table: conversations
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-26 00:21:08] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status?model=deepseek-r1:latest "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/wake "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/dismiss "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_64932d1914b8 "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: DELETE http://127.0.0.1:8000/api/v1/ai/conversations/conv_64932d1914b8 "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_64932d1914b8: Conversation 'conv_64932d1914b8' was not found.
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_64932d1914b8 "HTTP/1.1 404 Not Found"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-26 00:21:34] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"

@@ -5,7 +5,14 @@ import pytest
 import pytest_asyncio
 import httpx
 
+from app.db.database import init_db
 from app.main import app
+
+
+@pytest.fixture(scope="session", autouse=True)
+def setup_test_db() -> None:
+    """Initialize test database tables before running any tests."""
+    init_db()
 
 
 @pytest_asyncio.fixture

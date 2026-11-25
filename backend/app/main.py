@@ -9,6 +9,7 @@ from app.api.v1.router import api_router
 from app.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
+from app.db.database import init_db
 from app.models.responses import HealthResponse, RootResponse
 from app.services.system_service import SystemService
 
@@ -28,6 +29,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
     logger.info(f"Environment: {settings.ENVIRONMENT} | Platform: {settings.PLATFORM}")
     logger.info(f"Allowed CORS Origins: {settings.ALLOWED_ORIGINS}")
+    
+    # Initialize SQLite database schema
+    init_db()
+    
     yield
     logger.info(f"Shutting down {settings.PROJECT_NAME} backend gracefully.")
 

@@ -12,13 +12,14 @@
 
 **Your Intelligence. Your Control.**
 
-*A Siri-first personal AI desktop assistant engineered for Windows 10 and 11.*
+*A Siri-first, private, local-first personal AI desktop assistant engineered for Windows 10 and 11.*
 
 [![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078d4.svg)](#)
 [![Python: 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](#)
 [![Backend: FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg)](#)
 [![Frontend: React + Vite](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-61dafb.svg)](#)
-[![Architecture: Siri--First%20Orb](https://img.shields.io/badge/Interface-Floating%20Voice%20Orb-00f0ff.svg)](#)
+[![Local AI: Ollama](https://img.shields.io/badge/Local%20AI-Ollama-00f0ff.svg)](#)
+[![Memory: SQLite](https://img.shields.io/badge/Memory-SQLite%20(Local)-emerald.svg)](#)
 
 </div>
 
@@ -30,91 +31,76 @@ HEVIKA behaves **like Siri first**, and a dashboard only when you need it:
 
 1. **Everyday Interaction (Primary Mode)**:
    - HEVIKA runs quietly in the background.
-   - Say **"Hey HEVIKA"** (or press `Alt + Space`) to summon the floating voice orb.
-   - The glowing cybernetic Sphere orb transitions through **Idle → Listening → Thinking → Speaking → Idle**.
-   - Dynamic audio wave visualizer and speech bubbles provide immediate feedback.
+   - Summon the floating Sphere voice orb via `Alt + Space`, click, or text input.
+   - Real-time token streaming from local **Ollama** models directly into the assistant speech bubble.
+   - Animated Sphere orb transitions through **Idle → Listening → Thinking → Speaking → Idle**.
 2. **Management Dashboard (Secondary Mode)**:
-   - Accessible via the **"Open Dashboard"** button on the floating assistant or from the Windows System Tray menu.
-   - Deep-dive into 13 management sections: Analytics, System Health, Automation, Files, Memory, and Security.
+   - Accessible on-demand with one click from the floating assistant.
+   - Comprehensive **AI Chat & Memory workspace**: conversation history, model selector, message search, and thread deletion.
+   - 13 configuration views: Analytics, System Health, Automation, Files, Memory, and Security.
 3. **Windows System Tray**:
    - Background tray icon for quick summon, pause/resume, dashboard navigation, and exit.
 
 ---
 
-## 📂 Project Architecture
+## 📡 API Endpoints
 
-```
-HEVIKA-AI/
-│
-├── backend/
-│   ├── app/
-│   │   ├── api/v1/
-│   │   │   ├── endpoints/
-│   │   │   │   ├── assistant.py         # Floating Assistant state machine APIs
-│   │   │   │   └── info.py              # System metadata endpoint
-│   │   │   └── router.py                # Aggregated API v1 router
-│   │   ├── core/                        # Logging, exceptions & config
-│   │   ├── models/                      # Pydantic schemas (assistant, responses)
-│   │   ├── services/                    # AssistantService & SystemService
-│   │   ├── config.py                    # Environment settings loader
-│   │   └── main.py                      # FastAPI application
-│   ├── tests/                           # 6 Automated Pytest unit tests
-│   ├── requirements.txt
-│   └── pytest.ini
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── FloatingAssistantOverlay.tsx # Primary Siri-Style Assistant View
-│   │   │   ├── VoiceOrb.tsx                 # Glowing Sphere voice orb
-│   │   │   ├── AudioWaveVisualizer.tsx      # Rhythmic audio frequency waves
-│   │   │   ├── SystemTrayWidget.tsx         # Windows System Tray simulation
-│   │   │   ├── HPLogo.tsx                   # Monogram brand emblem
-│   │   │   ├── Header.tsx                   # Dashboard top bar with "Return to Orb"
-│   │   │   └── Sidebar.tsx                  # 13-section navigation
-│   │   ├── layouts/DashboardLayout.tsx
-│   │   ├── pages/                           # 13 Management sections
-│   │   ├── services/api.ts                  # Fetch API client
-│   │   └── App.tsx                          # Dual-mode container
-│   ├── package.json
-│   └── vite.config.ts
-│
-├── docs/
-│   ├── ARCHITECTURE.md                  # Siri-first architecture spec
-│   ├── DEVELOPMENT.md                   # Developer onboarding
-│   ├── ROADMAP.md                       # 8-phase roadmap
-│   └── SECURITY.md                      # Security boundaries & least privilege
-│
-├── scripts/                             # Startup scripts & test runner
-├── data/
-├── logs/
-└── README.md
-```
+### Local AI Intelligence Endpoints (Phase 2)
+| Endpoint | Method | Response Model | Description |
+|---|---|---|---|
+| `/api/v1/ai/status` | `GET` | `AIStatusResponse` | Checks Ollama daemon connectivity, version, and model readiness |
+| `/api/v1/ai/models` | `GET` | `ModelsListResponse` | Discovers all locally installed Ollama models |
+| `/api/v1/ai/chat` | `POST` | `ChatResponse` | Synchronous AI response generation with SQLite context persistence |
+| `/api/v1/ai/chat/stream` | `POST` | `text/event-stream` | Real-time token streaming via Server-Sent Events (SSE) |
+| `/api/v1/ai/conversations` | `POST` | `Conversation` | Creates a new conversation thread |
+| `/api/v1/ai/conversations` | `GET` | `list[Conversation]` | Lists conversation threads ordered by recent activity |
+| `/api/v1/ai/conversations/{id}` | `GET` | `ConversationWithMessages` | Retrieves conversation thread with full message history |
+| `/api/v1/ai/conversations/{id}` | `DELETE` | `dict` | Deletes conversation thread and cascades message deletion |
+
+### Assistant & Core Endpoints (Phase 1)
+| Endpoint | Method | Response Model | Description |
+|---|---|---|---|
+| `/api/v1/assistant/state` | `GET` / `POST` | `AssistantStatus` | Gets or updates floating orb lifecycle state |
+| `/api/v1/assistant/wake` | `POST` | `AssistantStatus` | Simulates wake-word activation (`"Hey HEVIKA"`) |
+| `/api/v1/assistant/dismiss` | `POST` | `AssistantStatus` | Resets assistant to minimal `idle` mode |
+| `/health` | `GET` | `HealthResponse` | Health check probe with uptime in seconds |
+| `/api/v1/info` | `GET` | `SystemInfoResponse` | Metadata, platform verification, and roadmap preview |
+| `/` | `GET` | `RootResponse` | Root welcome and resource discovery links |
 
 ---
 
 ## ⚡ Quick Start
 
-```powershell
-# 1. Start both services simultaneously:
-.\scripts\start_all.ps1
+### 1. Requirements
+- Windows 10 or 11
+- Python 3.12+ (Python 3.13 tested)
+- Node.js 18+ (Node.js 25 tested)
+- [Ollama for Windows](https://ollama.com/download/windows) (for live local LLM inference)
 
-# 2. Or start individually:
-# Backend:
-.\scripts\start_backend.ps1   # Runs on http://127.0.0.1:8000
-# Frontend:
-.\scripts\start_frontend.ps1  # Runs on http://127.0.0.1:5173
+### 2. Download a Model (Optional but recommended)
+```powershell
+ollama pull llama3.2
 ```
+
+### 3. Launch Both Services
+```powershell
+.\scripts\start_all.ps1
+```
+*(Or double-click `scripts\start_all.bat`)*
+
+- **Floating Assistant**: `http://127.0.0.1:5173`
+- **Backend API**: `http://127.0.0.1:8000`
+- **Swagger Documentation**: `http://127.0.0.1:8000/docs`
 
 ---
 
-## 🧪 Automated Testing
+## 🧪 Testing
 
 ```powershell
-# Run backend pytest suite (all 6 tests passing):
+# Run backend pytest suite (all 15 unit tests passing):
 cd backend; .\.venv\Scripts\pytest -v
 
-# Run direct endpoint probe (all 6 endpoints passing):
+# Run direct 12-endpoint API probe:
 .\backend\.venv\Scripts\python.exe scripts\verify_endpoints.py
 
 # Verify frontend TypeScript build:

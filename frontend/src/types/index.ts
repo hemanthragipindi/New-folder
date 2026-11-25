@@ -26,6 +26,54 @@ export interface AssistantStatus {
   updated_at: string;
 }
 
+export interface ModelInfo {
+  name: string;
+  size: number;
+  modified_at: string;
+  parameter_size?: string | null;
+  quantization_level?: string | null;
+}
+
+export interface AIStatusResponse {
+  is_connected: boolean;
+  ollama_host: string;
+  selected_model: string;
+  model_available: boolean;
+  installed_models: string[];
+  ollama_version?: string | null;
+  guidance?: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversation_id: string;
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+  created_at: string;
+  tokens?: number | null;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  model: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface ConversationWithMessages extends Conversation {
+  messages: ChatMessage[];
+}
+
+export interface ChatResponse {
+  response: string;
+  conversation_id: string;
+  model: string;
+  done: boolean;
+  created_at: string;
+}
+
 export interface RootResponse {
   success: boolean;
   message: string;

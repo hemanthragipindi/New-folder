@@ -1,40 +1,51 @@
 # HEVIKA AI — Security & Privacy Architecture
 
 > **Security Level**: Strict Localhost Isolation & Least Privilege  
-> **Compliance Target**: Zero Elevated Privileges, Zero Cloud Telemetry
+> **Privacy Guarantee**: 100% On-Device Neural Processing, Zero Cloud Telemetry
 
 ---
 
-## 1. Core Security Principles
+## 1. Core Security & Privacy Principles
 
 HEVIKA AI is built with an uncompromising commitment to user privacy, local autonomy, and defensive architecture:
 
-1. **Least Privilege**: The application never prompts for Windows Administrator / User Account Control (UAC) elevation. All operations run strictly in standard user space.
+1. **Air-Gapped AI Inference**: All model inference is executed locally through the on-device Ollama daemon (`127.0.0.1:11434`). Conversations and user prompts are never sent to external AI APIs or cloud servers.
 2. **Localhost Isolation**: All backend network listeners bind exclusively to `127.0.0.1`. Binding to `0.0.0.0` or public network adapters is strictly prohibited.
-3. **No Arbitrary Shell Execution**: The backend does not expose generic shell or command execution endpoints. Any future system actions will be mediated by strictly typed, validated, and sandboxed domain handlers.
-4. **CORS Boundary Enforcement**: Cross-Origin Resource Sharing (CORS) is explicitly locked to trusted local development origins (`http://localhost:5173`, `http://127.0.0.1:5173`).
-5. **Hardware Access Inactive**: Microphones, cameras, and external recording hardware are not activated in Phase 1. When voice capabilities are introduced in Phase 3, hardware access will be gated by explicit user toggles and persistent visual indicators.
+3. **Least Privilege**: The application never prompts for Windows Administrator / User Account Control (UAC) elevation. All operations run strictly in standard user space.
+4. **Isolated Conversation Memory**: Persistent conversations are stored in a local SQLite database (`data/hevika.db`). Each conversation maintains an isolated context pool, preventing prompt leakage between unrelated threads.
+5. **No Arbitrary Shell Execution**: The backend does not expose generic shell or command execution endpoints. The AI model is strictly prohibited from executing unauthorized system commands.
+6. **CORS Boundary Enforcement**: Cross-Origin Resource Sharing (CORS) is explicitly locked to trusted local development origins (`http://localhost:5173`, `http://127.0.0.1:5173`).
+7. **Hardware Access Inactive**: Microphones and cameras remain completely inactive in Phase 2. Hardware voice activation is reserved for Phase 3 and will require explicit user permission toggles.
 
 ---
 
 ## 2. Threat Modeling & Safeguards
 
-| Threat Vector | Mitigation Strategy | Phase 1 Status |
+| Threat Vector | Mitigation Strategy | Phase 2 Status |
 |---|---|---|
-| **Remote Network Exploits** | Server binds solely to loopback interface `127.0.0.1`; external inbound connections are rejected by default. | **Active & Verified** |
-| **Cross-Origin Hijacking** | FastAPI `CORSMiddleware` restricted to local frontend URL; arbitrary origin requests are denied. | **Active & Verified** |
-| **Privilege Escalation** | Architecture designed to operate without Administrator privileges. No UAC hooks or elevated helper services exist. | **Enforced** |
-| **Data Exfiltration** | Zero external telemetry or cloud reporting. Application operates completely air-gapped from cloud analytics. | **Enforced** |
-| **Credential Exposure** | Sensitive configuration is loaded from `.env` via Pydantic Settings; `.env` is gitignored; zero hardcoded secrets. | **Enforced** |
-| **Hardware Snooping** | Zero microphone or webcam streams are initialized or recorded. | **Enforced** |
+| **Data Exfiltration** | Zero external telemetry or cloud reporting. LLM runs 100% on local hardware. | **Active & Enforced** |
+| **Context Bleed** | Conversation memory partitioned by unique conversation IDs in SQLite. | **Active & Enforced** |
+| **Denial of Service (DoS)** | Connection timeouts (`3.0s`), request timeouts (`60.0s`), and prompt length limits (`4000` chars). | **Active & Enforced** |
+| **Cross-Origin Hijacking** | FastAPI `CORSMiddleware` restricted to local frontend URL; arbitrary origin requests are denied. | **Active & Enforced** |
+| **Privilege Escalation** | Architecture designed to operate without Administrator privileges. No UAC hooks or elevated helper services exist. | **Active & Enforced** |
+| **Credential Exposure** | Sensitive configuration is loaded from `.env` via Pydantic Settings; `.env` is gitignored; zero hardcoded secrets. | **Active & Enforced** |
 
 ---
 
-## 3. Future Security Standards (Phase 2+)
+## 3. Local Network Flow Audit
 
-As HEVIKA progresses through future capability milestones, the following additional safeguards will be instituted:
+All network communication in HEVIKA AI is confined to internal loopback adapters:
 
-- **Local DPAPI Credential Vault**: Any external tokens (email, calendar) will be encrypted at rest using the Windows Data Protection API (DPAPI).
-- **Human-in-the-Loop Confirmation**: Workflows that modify the filesystem, send emails, or execute automated browser workflows will require explicit modal confirmation.
-- **Biometric Speaker Verification**: Voice execution will verify acoustic voiceprints before authorizing commands.
-- **Audit Ledger**: All automated desktop operations will be logged to an append-only local audit log viewable in the Activity section.
+```
+[React Frontend] (Port 5173)
+       |
+       | HTTP/JSON & SSE (127.0.0.1)
+       v
+[FastAPI Backend] (Port 8000)
+       |
+       | HTTP/JSON (127.0.0.1)
+       v
+[Ollama Daemon] (Port 11434)
+```
+
+No packets leave the local workstation.
