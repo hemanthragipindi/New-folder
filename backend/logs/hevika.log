@@ -1,0 +1,9 @@
+[2026-11-25 23:34:14] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-25 23:34:14] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-25 23:34:14] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-25 23:50:03] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-25 23:50:03] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-25 23:50:03] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-25 23:52:45] [INFO] [hevika.main] Starting HEVIKA AI (HEVIKA Desktop v0.1.0) on 127.0.0.1:8000
+[2026-11-25 23:52:45] [INFO] [hevika.main] Environment: development | Platform: Windows 10/11
+[2026-11-25 23:52:45] [INFO] [hevika.main] Allowed CORS Origins: ['http://localhost:5173', 'http://127.0.0.1:5173']

@@ -1,0 +1,97 @@
+"""Custom exceptions and centralized error handlers for HEVIKA AI."""
+
+from typing import Any, Dict
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+class HevikaBaseException(Exception):
+    """Base exception for all HEVIKA AI domain errors."""
+
+    def __init__(self, message: str, status_code: int = status.HTTP_400_BAD_REQUEST):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+class ResourceNotFoundError(HevikaBaseException):
+    """Raised when a requested resource is not found."""
+
+    def __init__(self, message: str = "Requested resource not found"):
+        super().__init__(message, status_code=status.HTTP_404_NOT_FOUND)
+
+
+class SecurityViolationError(HevikaBaseException):
+    """Raised when an operation violates security constraints."""
+
+    def __init__(self, message: str = "Access denied by security policy"):
+        super().__init__(message, status_code=status.HTTP_403_FORBIDDEN)
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    """Register uniform JSON error handlers on the FastAPI application."""
+
+    @app.exception_handler(HevikaBaseException)
+    async def hevika_exception_handler(request: Request, exc: HevikaBaseException) -> JSONResponse:
+        logger.warning(f"Domain exception on {request.url.path}: {exc.message}")
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "success": False,
+                "error": {
+                    "code": exc.__class__.__name__,
+                    "message": exc.message,
+                },
+            },
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        logger.warning(f"HTTP exception on {request.url.path}: {exc.detail}")
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "success": False,
+                "error": {
+                    "code": "HTTPException",
+                    "message": exc.detail,
+                },
+            },
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        logger.warning(f"Validation error on {request.url.path}: {exc.errors()}")
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={
+                "success": False,
+                "error": {
+                    "code": "ValidationError",
+                    "message": "Input validation failed",
+                    "details": exc.errors(),
+                },
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def general_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception(f"Unhandled exception on {request.url.path}: {exc}")
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "success": False,
+                "error": {
+                    "code": "InternalServerError",
+                    "message": "An unexpected internal server error occurred.",
+                },
+            },
+        )
