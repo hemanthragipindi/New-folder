@@ -55,11 +55,15 @@ frontend/dist-ssr/
 
 # Logs and runtime databases
 logs/*.log
+backend/logs/*.log
 !logs/.gitkeep
 data/*.db
 data/*.sqlite
 data/*.sqlite3
+data/voice_profiles/
+backend/data/
 !data/.gitkeep
+*.tsbuildinfo
 
 # Operating System & IDEs
 .DS_Store

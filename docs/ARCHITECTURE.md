@@ -114,3 +114,45 @@ The assistant behavior is governed by the system prompt:
 2. **Honesty & Transparency**: Acknowledges ignorance when information is absent.
 3. **No Phantom Execution**: Never claims to have manipulated local files, spawned processes, or executed commands unless real validated tool pipelines exist.
 4. **Local Autonomy**: Never solicits cloud credentials or transmits user inputs to third-party endpoints.
+
+---
+
+## 5. Voice Intelligence Architecture (Phase 3)
+
+```
+[Microphone In]
+       │
+       ▼
+[Audio Stream / Web Audio API] ──(PCM Chunks)──► [openWakeWord] ("Hey HEVIKA" Trigger)
+       │                                                │
+       ▼                                                ▼
+[Audio Buffer] ──► [faster-whisper STT] ────────► AssistantState: LISTENING
+                          │
+                          ▼ (User Transcript)
+                 [Ollama LLM Reasoning] ────────► AssistantState: THINKING
+                          │
+                          ▼ (AI Text Reply)
+                 [Modular TTS Synthesizer] ─────► AssistantState: SPEAKING
+                 (Piper / Windows SAPI5)
+                          │
+                          ▼
+                   [Audio Output]
+```
+
+### 5.1 Speech-to-Text (STT) — faster-whisper
+- **Quantization**: `int8` CPU inference with lazy model instantiation.
+- **Audio Decoding**: Accepts WAV/PCM/MP3/WebM, normalized to 16kHz mono float32.
+- **Privacy**: In-memory buffer processing; audio files are not persisted to disk.
+
+### 5.2 Text-to-Speech (TTS) — Modular Piper & Windows SAPI5
+- **Dual Engine**: Checks for local Piper models (`data/tts_models/`); provides zero-dependency native Windows SAPI5 (`pyttsx3`) fallback.
+- **Interruption**: Client-side audio element stops instantly upon user cancel or interruption.
+
+### 5.3 Wake-Word Engine — openWakeWord
+- **Phrase**: "Hey HEVIKA" (acoustic scoring & openWakeWord model).
+- **Privacy Gating**: Background listening is strictly opt-in (`is_active = false` default).
+- **Debounce**: 3.0s suppression window prevents double-triggering.
+
+### 5.4 Biometric Speaker Verification
+- **Methodology**: Local Acoustic Spectrogram Cosine Embedding.
+- **Security Scope**: Biometrics are advisory only. Destructive actions require explicit UI approval.

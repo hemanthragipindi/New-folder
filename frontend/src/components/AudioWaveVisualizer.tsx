@@ -5,16 +5,22 @@ interface AudioWaveVisualizerProps {
   state: AssistantState;
   barCount?: number;
   className?: string;
+  liveBars?: number[];
 }
 
 export const AudioWaveVisualizer: React.FC<AudioWaveVisualizerProps> = ({
   state,
   barCount = 20,
   className = '',
+  liveBars,
 }) => {
   const bars = Array.from({ length: barCount }, (_, i) => i);
 
   const getBarHeight = (i: number) => {
+    if (liveBars && liveBars.length > 0 && (state === 'listening' || state === 'speaking')) {
+      const idx = Math.floor((i / barCount) * liveBars.length);
+      return Math.max(12, Math.min(100, liveBars[idx] || 15));
+    }
     if (state === 'idle') return 15;
     if (state === 'thinking') {
       // Gentle rhythmic ripple

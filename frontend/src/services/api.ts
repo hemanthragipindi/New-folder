@@ -9,6 +9,15 @@ import {
   ModelInfo,
   RootResponse,
   SystemInfoResponse,
+  VoiceSystemStatus,
+  AudioDevicesResponse,
+  STTTranscriptionResponse,
+  TTSVoicesResponse,
+  TTSResponse,
+  WakeWordStatus,
+  SpeakerStatusResponse,
+  SpeakerProfile,
+  SpeakerVerifyResponse,
 } from '../types';
 
 const API_BASE_URL = 'http://127.0.0.1:8000';
@@ -261,6 +270,138 @@ class ApiService {
         onError(msg);
       }
     }
+  }
+
+  // --- Voice Intelligence Methods (Phase 3) ---
+
+  async getVoiceStatus(): Promise<VoiceSystemStatus> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/status`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch voice status: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async getAudioDevices(): Promise<AudioDevicesResponse> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/devices`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch audio devices: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async transcribeAudioBlob(blob: Blob, language: string = 'en'): Promise<STTTranscriptionResponse> {
+    const formData = new FormData();
+    formData.append('file', blob, 'audio.wav');
+    formData.append('language', language);
+
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/stt/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.detail || `Transcription failed: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async transcribeAudioBase64(audioBase64: string, language: string = 'en'): Promise<STTTranscriptionResponse> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/stt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ audio_base64: audioBase64, language }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.detail || `Base64 transcription failed: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async getTTSVoices(): Promise<TTSVoicesResponse> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/tts/voices`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch TTS voices: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async synthesizeSpeech(
+    text: string,
+    voiceId?: string,
+    rate?: number,
+    volume?: number
+  ): Promise<TTSResponse> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ text, voice_id: voiceId, rate, volume }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.detail || `Speech synthesis failed: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async controlWakeWord(
+    enabled: boolean,
+    wakePhrase?: string,
+    threshold?: number
+  ): Promise<WakeWordStatus> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/wakeword/control`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ enabled, wake_phrase: wakePhrase, threshold }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.detail || `Wake word control failed: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async getSpeakerStatus(): Promise<SpeakerStatusResponse> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/speaker/status`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch speaker status: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async enrollSpeaker(speakerName: string, audioBase64: string): Promise<SpeakerProfile> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/speaker/enroll`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ speaker_name: speakerName, audio_base64: audioBase64 }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.detail || `Speaker enrollment failed: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async verifySpeaker(profileId: string, audioBase64: string): Promise<SpeakerVerifyResponse> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/speaker/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ profile_id: profileId, audio_base64: audioBase64 }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.detail || `Speaker verification failed: ${res.statusText}`);
+    }
+    return res.json();
   }
 }
 

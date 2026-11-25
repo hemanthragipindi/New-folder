@@ -19,6 +19,9 @@
 [![Backend: FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg)](#)
 [![Frontend: React + Vite](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-61dafb.svg)](#)
 [![Local AI: Ollama](https://img.shields.io/badge/Local%20AI-Ollama-00f0ff.svg)](#)
+[![Voice STT: faster--whisper](https://img.shields.io/badge/STT-faster--whisper-blue.svg)](#)
+[![Voice TTS: Piper%2FSAPI5](https://img.shields.io/badge/TTS-Piper%20%2F%20SAPI5-purple.svg)](#)
+[![Wake Word: openWakeWord](https://img.shields.io/badge/Wake%20Word-openWakeWord-orange.svg)](#)
 [![Memory: SQLite](https://img.shields.io/badge/Memory-SQLite%20(Local)-emerald.svg)](#)
 
 </div>
@@ -44,6 +47,24 @@ HEVIKA behaves **like Siri first**, and a dashboard only when you need it:
 ---
 
 ## 📡 API Endpoints
+
+### Voice Intelligence Endpoints (Phase 3)
+| Endpoint | Method | Response Model | Description |
+|---|---|---|---|
+| `/api/v1/voice/status` | `GET` | `VoiceSystemStatus` | Comprehensive aggregate status across STT, TTS, Wake-Word, and Biometrics |
+| `/api/v1/voice/devices` | `GET` | `AudioDevicesResponse` | Enumerates system microphones and playback devices |
+| `/api/v1/voice/stt` | `POST` | `STTTranscriptionResponse` | Transcribes base64 audio payload using faster-whisper |
+| `/api/v1/voice/stt/upload` | `POST` | `STTTranscriptionResponse` | Accepts multipart audio file uploads for transcription |
+| `/api/v1/voice/tts/voices` | `GET` | `TTSVoicesResponse` | Lists local neural Piper and Windows SAPI5 voices |
+| `/api/v1/voice/tts` | `POST` | `TTSResponse` | Synthesizes text to spoken audio formatted as base64 WAV |
+| `/api/v1/voice/tts/stream` | `POST` | `audio/wav` | Streams raw binary audio/wav output for direct browser playback |
+| `/api/v1/voice/wakeword/status`| `GET` | `WakeWordStatus` | Current openWakeWord configuration and listening status |
+| `/api/v1/voice/wakeword/control`| `POST` | `WakeWordStatus` | Enables or disables background microphone listening with privacy controls |
+| `/api/v1/voice/wakeword/detect` | `POST` | `WakeWordDetectResponse`| Evaluates 16kHz PCM audio chunk for wake-word detection |
+| `/api/v1/voice/speaker/status` | `GET` | `SpeakerStatusResponse` | Speaker verification status and documented acoustic limitations |
+| `/api/v1/voice/speaker/enroll` | `POST` | `SpeakerProfile` | Opt-in voice biometric fingerprint enrollment |
+| `/api/v1/voice/speaker/verify` | `POST` | `SpeakerVerifyResponse` | Compares speech sample against enrolled voice profile |
+| `/api/v1/voice/interact` | `POST` | `dict` | End-to-end voice turn: Audio In -> STT -> Ollama -> TTS -> Audio Out |
 
 ### Local AI Intelligence Endpoints (Phase 2)
 | Endpoint | Method | Response Model | Description |
@@ -97,10 +118,10 @@ ollama pull llama3.2
 ## 🧪 Testing
 
 ```powershell
-# Run backend pytest suite (all 15 unit tests passing):
+# Run backend pytest suite (all 33 unit tests passing):
 cd backend; .\.venv\Scripts\pytest -v
 
-# Run direct 12-endpoint API probe:
+# Run direct 20-endpoint API probe:
 .\backend\.venv\Scripts\python.exe scripts\verify_endpoints.py
 
 # Verify frontend TypeScript build:

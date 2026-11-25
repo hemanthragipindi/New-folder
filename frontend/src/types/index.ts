@@ -120,3 +120,121 @@ export interface BackendStatusState {
   health: HealthResponse | null;
   info: SystemInfoResponse | null;
 }
+
+// --- Voice Intelligence Types (Phase 3) ---
+
+export interface AudioDevice {
+  id: number;
+  name: string;
+  channels: number;
+  is_input: boolean;
+  is_output: boolean;
+  is_default: boolean;
+  default_sample_rate: number;
+}
+
+export interface AudioDevicesResponse {
+  devices: AudioDevice[];
+  default_input_device_id?: number | null;
+  default_output_device_id?: number | null;
+  device_count: number;
+}
+
+export interface STTStatusResponse {
+  engine: string;
+  model_size: string;
+  device: string;
+  compute_type: string;
+  is_model_loaded: boolean;
+  supported_models: string[];
+  sample_rate: number;
+}
+
+export interface STTTranscriptionResponse {
+  text: string;
+  language: string;
+  confidence: number;
+  duration_seconds: number;
+  segments_count: number;
+  processing_time_seconds: number;
+}
+
+export interface TTSVoice {
+  id: string;
+  name: string;
+  engine: string;
+  language: string;
+  gender?: string | null;
+}
+
+export interface TTSVoicesResponse {
+  voices: TTSVoice[];
+  selected_voice_id: string;
+  active_engine: string;
+  piper_available: boolean;
+  pyttsx3_available: boolean;
+}
+
+export interface TTSResponse {
+  audio_base64: string;
+  audio_format: string;
+  duration_seconds: number;
+  engine_used: string;
+  voice_used: string;
+  sample_rate: number;
+}
+
+export interface WakeWordStatus {
+  is_active: boolean;
+  wake_phrase: string;
+  active_model: string;
+  threshold: number;
+  debounce_seconds: number;
+  engine: string;
+  microphone_active: boolean;
+  available_models: string[];
+}
+
+export interface WakeWordDetectResponse {
+  detected: boolean;
+  wake_word?: string | null;
+  confidence: number;
+  is_debounced: boolean;
+}
+
+export interface SpeakerProfile {
+  profile_id: string;
+  speaker_name: string;
+  enrolled_at: string;
+  samples_count: number;
+  is_active: boolean;
+  security_notice: string;
+}
+
+export interface SpeakerStatusResponse {
+  enabled: boolean;
+  enrolled_profiles_count: number;
+  active_profile?: SpeakerProfile | null;
+  technology: string;
+  research_evaluation: string;
+  profiles: SpeakerProfile[];
+}
+
+export interface SpeakerVerifyResponse {
+  matched: boolean;
+  similarity_score: number;
+  threshold: number;
+  speaker_name?: string | null;
+  verification_method: string;
+  notice: string;
+}
+
+export interface VoiceSystemStatus {
+  is_ready: boolean;
+  stt_status: STTStatusResponse;
+  tts_status: TTSVoicesResponse;
+  wake_word_status: WakeWordStatus;
+  speaker_status: SpeakerStatusResponse;
+  active_input_device?: string | null;
+  microphone_listening: boolean;
+}

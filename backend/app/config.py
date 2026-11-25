@@ -1,7 +1,7 @@
 """Application configuration using Pydantic Settings."""
 
 from functools import lru_cache
-from typing import List
+from typing import List, Optional
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "HEVIKA AI"
     APP_NAME: str = "HEVIKA Desktop"
     TAGLINE: str = "Your Intelligence. Your Control."
-    VERSION: str = "0.2.0"
+    VERSION: str = "0.3.0"
     API_V1_STR: str = "/api/v1"
     PLATFORM: str = "Windows 10/11"
 
@@ -42,6 +42,34 @@ class Settings(BaseSettings):
     SQLITE_DB_PATH: str = "data/hevika.db"
     MAX_CONTEXT_MESSAGES: int = 10
     MAX_PROMPT_LENGTH: int = 4000
+
+    # Voice Intelligence Configuration (Phase 3)
+    # Speech-to-Text (faster-whisper)
+    WHISPER_MODEL_SIZE: str = "base"
+    WHISPER_DEVICE: str = "cpu"
+    WHISPER_COMPUTE_TYPE: str = "int8"
+    AUDIO_SAMPLE_RATE: int = 16000
+    AUDIO_CHANNELS: int = 1
+    AUDIO_INPUT_DEVICE_INDEX: Optional[int] = None
+
+    # Text-to-Speech (Modular Piper / pyttsx3 fallback)
+    TTS_ENGINE: str = "pyttsx3"
+    TTS_VOICE_ID: Optional[str] = None
+    TTS_RATE: float = 1.0
+    TTS_VOLUME: float = 1.0
+    PIPER_MODELS_DIR: str = "data/tts_models"
+
+    # Wake-word detection (openWakeWord)
+    WAKE_WORD_ENABLED: bool = False  # Privacy first: strict opt-in
+    WAKE_WORD_PHRASE: str = "Hey HEVIKA"
+    WAKE_WORD_MODEL: str = "hey_jarvis"
+    WAKE_WORD_THRESHOLD: float = 0.5
+    WAKE_WORD_DEBOUNCE_SECONDS: float = 3.0
+
+    # Speaker Verification (Opt-in Biometric Fingerprint)
+    SPEAKER_VERIFICATION_ENABLED: bool = False
+    SPEAKER_SIMILARITY_THRESHOLD: float = 0.75
+    SPEAKER_PROFILES_DIR: str = "data/voice_profiles"
 
     # HEVIKA Persona & System Prompt
     HEVIKA_SYSTEM_PROMPT: str = (

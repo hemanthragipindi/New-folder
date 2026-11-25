@@ -10,7 +10,7 @@
 ```mermaid
 flowchart TD
     P1["Phase 1: Project Foundation (COMPLETED)"] --> P2["Phase 2: Local AI Intelligence - Ollama (COMPLETED)"]
-    P2 --> P3["Phase 3: Hardware Voice Engine & Speaker Verification"]
+    P2 --> P3["Phase 3: Hardware Voice Engine & Speaker Verification (COMPLETED)"]
     P3 --> P4["Phase 4: Windows Telemetry & Workflow Automation"]
     P4 --> P5["Phase 5: Desktop App & Semantic File Intelligence"]
     P5 --> P6["Phase 6: Email, Calendar & Browser Integration"]
@@ -49,14 +49,22 @@ flowchart TD
 
 ---
 
-## Phase 3: Hardware Voice Engine & Speaker Verification
-**Status: Planned**
-- [ ] Hardware microphone audio capture with explicit user authorization toggle.
-- [ ] Offline Whisper speech-to-text (STT).
-- [ ] Offline neural text-to-speech (TTS) synthesizer (Piper / OpenVoice).
-- [ ] Acoustic speaker biometric verification to prevent unauthorized wake activation.
+## Phase 3: Real Voice Intelligence & Speaker Verification
+**Status: COMPLETED**
+- [x] Speech-to-Text (STT) powered by faster-whisper (local CPU int8 quantization).
+- [x] Web Audio microphone recording with live amplitude visualization.
+- [x] Modular Text-to-Speech (TTS) architecture supporting Piper evaluation and native Windows SAPI5 (`pyttsx3`) fallback.
+- [x] Audio playback synchronized with assistant `speaking` state and instant interruption controls.
+- [x] Wake-word detection engine evaluating openWakeWord ("Hey HEVIKA") with strict user opt-in controls.
+- [x] Biometric speaker verification console with opt-in enrollment, local profile storage, and documented FAR/FRR security limitations.
+- [x] Full voice interaction turn pipeline (`POST /api/v1/voice/interact`): Audio $\to$ STT $\to$ Ollama $\to$ TTS $\to$ Audio Out.
+- [x] Privacy safeguards: visible `[● MIC LIVE]` HUD badge, no secret audio recording, zero cloud audio transmission.
+- [x] Automated test suite expanded to 33 passing unit tests and 20 verified API endpoints.
 
 ---
+
+## Phase 4: Windows Telemetry & Workflow Automation
+**Status: Planned**
 
 ## Phase 4: Windows Telemetry & Workflow Automation
 **Status: Planned**

@@ -62,6 +62,15 @@ OLLAMA_TIMEOUT_SECONDS=60.0
 # Memory & SQLite
 SQLITE_DB_PATH="data/hevika.db"
 MAX_CONTEXT_MESSAGES=10
+
+# Voice Intelligence (Phase 3)
+WHISPER_MODEL_SIZE="base"
+WHISPER_DEVICE="cpu"
+WHISPER_COMPUTE_TYPE="int8"
+TTS_ENGINE="pyttsx3"
+WAKE_WORD_ENABLED=false
+WAKE_WORD_PHRASE="Hey HEVIKA"
+SPEAKER_VERIFICATION_ENABLED=false
 ```
 
 ---
@@ -99,11 +108,11 @@ Visit:
 All tests use mocks for external services so they pass even when Ollama is not running:
 
 ```powershell
-# Run backend pytest suite (15 tests covering AI, conversations, and core):
+# Run backend pytest suite (33 tests covering STT, TTS, Wake-Word, Biometrics, AI, and conversations):
 cd backend
 .\.venv\Scripts\pytest -v
 
-# Run direct 12-endpoint API probe:
+# Run direct 20-endpoint API probe:
 .\backend\.venv\Scripts\python.exe scripts\verify_endpoints.py
 
 # Verify frontend TypeScript build:
