@@ -53,3 +53,23 @@ All network communication in HEVIKA AI is confined to internal loopback adapters
 ```
 
 No packets leave the local workstation.
+
+---
+
+## 4. Desktop Security & Tauri Capabilities (Phase 4)
+
+HEVIKA adheres to the principle of least privilege in its native desktop shell configuration:
+
+1. **Scoped Capabilities (`capabilities/default.json`)**:
+   - Only explicitly declared permissions are granted: `core:default`, `core:window:allow-set-always-on-top`, `core:window:allow-show`, `core:window:allow-hide`, `core:window:allow-set-focus`, `core:window:allow-minimize`, `core:window:allow-maximize`, `core:window:allow-close`, `core:window:allow-start-dragging`, `autostart:allow-enable`, `autostart:allow-disable`, `autostart:allow-is-enabled`, `global-shortcut:allow-register`, `global-shortcut:allow-unregister`, `global-shortcut:allow-is-registered`.
+   - **No Shell Execution Permitted**: Tauri's `shell:execute` and `shell:open` permissions are intentionally omitted. Frontend components cannot spawn arbitrary processes or run shell scripts.
+   - **No Arbitrary Filesystem Access**: Tauri's `fs:read` and `fs:write` permissions are not exposed to the webview.
+2. **Single Instance Enforcement**:
+   - `tauri-plugin-single-instance` ensures only one instance of HEVIKA runs at any given time.
+   - Secondary launch attempts emit an event to restore and focus the existing assistant window rather than creating competing background listeners.
+3. **Windows User AppData Isolation**:
+   - In desktop mode, SQLite databases and logs are stored strictly inside `%APPDATA%\HEVIKA\`.
+   - Never requests administrative privileges, ensuring complete compatibility with standard enterprise and personal user profiles.
+4. **Backend Sidecar Containment**:
+   - The backend process is bound strictly to `127.0.0.1:8000`.
+   - Child process PID is tracked by Tauri and terminated upon application shutdown.

@@ -11,11 +11,12 @@
 flowchart TD
     P1["Phase 1: Project Foundation (COMPLETED)"] --> P2["Phase 2: Local AI Intelligence - Ollama (COMPLETED)"]
     P2 --> P3["Phase 3: Hardware Voice Engine & Speaker Verification (COMPLETED)"]
-    P3 --> P4["Phase 4: Windows Telemetry & Workflow Automation"]
-    P4 --> P5["Phase 5: Desktop App & Semantic File Intelligence"]
-    P5 --> P6["Phase 6: Email, Calendar & Browser Integration"]
-    P6 --> P7["Phase 7: Long-Term Memory & Knowledge Graphs"]
-    P7 --> P8["Phase 8: Desktop Packaging & Mobile Companion"]
+    P3 --> P4["Phase 4: Native Windows Desktop Integration - Tauri 2 (COMPLETED)"]
+    P4 --> P5["Phase 5: Windows Telemetry & Workflow Automation"]
+    P5 --> P6["Phase 6: Desktop App & Semantic File Intelligence"]
+    P6 --> P7["Phase 7: Email, Calendar & Browser Integration"]
+    P7 --> P8["Phase 8: Long-Term Memory & Knowledge Graphs"]
+    P8 --> P9["Phase 9: Mobile Companion & Cloud Synchronization"]
 ```
 
 ---
@@ -63,10 +64,23 @@ flowchart TD
 
 ---
 
-## Phase 4: Windows Telemetry & Workflow Automation
-**Status: Planned**
+## Phase 4: Native Windows Desktop Integration (Tauri 2)
+**Status: COMPLETED**
+- [x] Tauri 2 native Windows shell integration (`hevika-desktop` v0.4.0).
+- [x] Frameless, transparent, always-on-top floating voice assistant window (`assistant`).
+- [x] Separate on-demand management dashboard window (`dashboard`).
+- [x] Window close prevention: closing the dashboard hides it instead of quitting HEVIKA.
+- [x] Native Windows system tray with HP monogram icon and contextual controls.
+- [x] Global Windows shortcut (`Alt + Space`) to summon/focus the floating assistant.
+- [x] Backend lifecycle manager: monitors health, spawns PyInstaller sidecar (`hevika-backend.exe`), prevents orphaned processes.
+- [x] Windows user AppData persistence path resolution (`%APPDATA%/HEVIKA/hevika.db`).
+- [x] Single-instance enforcement preventing duplicate background instances.
+- [x] PyInstaller standalone sidecar specification and automated PowerShell build scripts.
+- [x] 35 unit tests passing across all core, AI, voice, and desktop configurations.
 
-## Phase 4: Windows Telemetry & Workflow Automation
+---
+
+## Phase 5: Windows Telemetry & Workflow Automation
 **Status: Planned**
 - [ ] Windows Management Instrumentation (WMI) performance monitor.
 - [ ] Declarative multi-step task execution engine.

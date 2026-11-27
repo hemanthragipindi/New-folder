@@ -1,0 +1,21 @@
+[package]
+name = "hevika-desktop"
+version = "0.4.0"
+description = "HEVIKA AI - Premium Personal AI Desktop Assistant for Windows 10/11"
+authors = ["HEVIKA Team"]
+edition = "2021"
+
+[lib]
+name = "hevika_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.0", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2.0"
+tauri-plugin-autostart = "2.0"
+tauri-plugin-single-instance = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

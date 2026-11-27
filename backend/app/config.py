@@ -13,15 +13,20 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "HEVIKA AI"
     APP_NAME: str = "HEVIKA Desktop"
     TAGLINE: str = "Your Intelligence. Your Control."
-    VERSION: str = "0.3.0"
+    VERSION: str = "0.4.0"
     API_V1_STR: str = "/api/v1"
-    PLATFORM: str = "Windows 10/11"
+    PLATFORM: str = "Windows 10/11 Desktop (Tauri 2)"
 
     # Server Configuration
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
     HOST: str = "127.0.0.1"
     PORT: int = 8000
+
+    # Desktop Shell & Integration (Phase 4)
+    NATIVE_DESKTOP_MODE: bool = True
+    GLOBAL_SHORTCUT: str = "Alt+Space"
+    AUTOSTART_ENABLED: bool = False
 
     # CORS Policy (restricted to local development frontend)
     ALLOWED_ORIGINS: List[str] = Field(

@@ -15,6 +15,7 @@
 *A Siri-first, private, local-first personal AI desktop assistant engineered for Windows 10 and 11.*
 
 [![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078d4.svg)](#)
+[![Desktop: Tauri 2](https://img.shields.io/badge/Desktop-Tauri%202-e5653b.svg)](#)
 [![Python: 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](#)
 [![Backend: FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg)](#)
 [![Frontend: React + Vite](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-61dafb.svg)](#)
@@ -113,12 +114,25 @@ ollama pull llama3.2
 - **Backend API**: `http://127.0.0.1:8000`
 - **Swagger Documentation**: `http://127.0.0.1:8000/docs`
 
+### 4. Native Desktop Shell (Tauri 2)
+```powershell
+# Run the native desktop app with live reload:
+cd frontend
+npx tauri dev
+
+# Package standalone backend sidecar:
+.\scripts\build_backend_sidecar.ps1
+
+# Build complete Windows desktop installer (.msi / .exe):
+.\scripts\build_desktop.ps1
+```
+
 ---
 
 ## 🧪 Testing
 
 ```powershell
-# Run backend pytest suite (all 33 unit tests passing):
+# Run backend pytest suite (all 35 unit tests passing):
 cd backend; .\.venv\Scripts\pytest -v
 
 # Run direct 20-endpoint API probe:

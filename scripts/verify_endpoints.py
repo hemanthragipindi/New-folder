@@ -8,11 +8,17 @@ import wave
 import numpy as np
 from pathlib import Path
 
+# Force unbuffered stdout for instant streaming feedback
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(line_buffering=True)
+
 # Add backend directory to sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
 import httpx
 from app.main import app
+
+
 
 
 def create_test_wav(duration: float = 1.0) -> bytes:

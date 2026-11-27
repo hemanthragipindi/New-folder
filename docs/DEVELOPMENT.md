@@ -103,12 +103,42 @@ Visit:
 
 ---
 
-## 5. Automated Testing
+## 5. Tauri 2 Desktop Shell Development & Packaging
+
+### Prerequisites for Native Desktop Builds
+1. **Rust Toolchain**: Install `rustup` from [https://rustup.rs](https://rustup.rs) or via `winget`:
+   ```powershell
+   winget install Rustlang.Rustup
+   ```
+2. **Microsoft C++ Build Tools**: Required by `cargo` on Windows (Visual Studio 2022 Build Tools with C++ workload).
+
+### Running in Native Desktop Mode (Dev)
+```powershell
+cd frontend
+npx tauri dev
+```
+This launches the native desktop window (`assistant` orb) and proxy to the Vite dev server with native shortcuts and tray icon active.
+
+### Packaging the Backend Sidecar (`hevika-backend.exe`)
+```powershell
+.\scripts\build_backend_sidecar.ps1
+```
+This invokes PyInstaller with `backend/hevika-backend.spec` and outputs a standalone executable to `frontend/src-tauri/binaries/hevika-backend.exe`.
+
+### Packaging the Complete Windows Desktop Installer
+```powershell
+.\scripts\build_desktop.ps1
+```
+This builds the production frontend (`npm run build`), bundles the backend sidecar, and invokes `tauri build` to produce `.msi` and `.exe` installers in `frontend/src-tauri/target/release/bundle/`.
+
+---
+
+## 6. Automated Testing
 
 All tests use mocks for external services so they pass even when Ollama is not running:
 
 ```powershell
-# Run backend pytest suite (33 tests covering STT, TTS, Wake-Word, Biometrics, AI, and conversations):
+# Run backend pytest suite (35 tests covering Desktop, STT, TTS, Wake-Word, Biometrics, AI, and conversations):
 cd backend
 .\.venv\Scripts\pytest -v
 

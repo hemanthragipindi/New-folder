@@ -9,9 +9,11 @@ def test_default_settings() -> None:
     assert settings.PROJECT_NAME == "HEVIKA AI"
     assert settings.APP_NAME == "HEVIKA Desktop"
     assert settings.TAGLINE == "Your Intelligence. Your Control."
-    assert settings.VERSION == "0.3.0"
+    assert settings.VERSION == "0.4.0"
     assert settings.HOST == "127.0.0.1"
     assert settings.PORT == 8000
+    assert settings.GLOBAL_SHORTCUT == "Alt+Space"
+    assert settings.NATIVE_DESKTOP_MODE is True
     assert "http://localhost:5173" in settings.ALLOWED_ORIGINS
     assert "http://127.0.0.1:5173" in settings.ALLOWED_ORIGINS
     assert settings.OLLAMA_HOST == "http://127.0.0.1:11434"

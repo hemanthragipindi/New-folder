@@ -1,0 +1,79 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "HEVIKA AI",
+  "version": "0.4.0",
+  "identifier": "com.hevika.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "assistant",
+        "title": "HEVIKA Assistant",
+        "url": "index.html?window=assistant",
+        "width": 780,
+        "height": 740,
+        "minWidth": 480,
+        "minHeight": 520,
+        "resizable": true,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "shadow": true,
+        "center": true,
+        "visible": true
+      },
+      {
+        "label": "dashboard",
+        "title": "HEVIKA AI — Control Dashboard",
+        "url": "index.html?window=dashboard",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 650,
+        "resizable": true,
+        "decorations": false,
+        "transparent": false,
+        "alwaysOnTop": false,
+        "shadow": true,
+        "center": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://127.0.0.1:* http://localhost:* data: blob: ws://127.0.0.1:* ws://localhost:*;"
+    },
+    "trayIcon": {
+      "id": "hevika-tray",
+      "iconPath": "icons/icon.png",
+      "tooltip": "HEVIKA AI Desktop Assistant (Your Intelligence. Your Control.)"
+    }
+  },
+  "plugins": {
+    "globalShortcut": {},
+    "autostart": {
+      "macAllowed": false
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}

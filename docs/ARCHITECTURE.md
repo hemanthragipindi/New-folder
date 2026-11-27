@@ -1,10 +1,10 @@
-# HEVIKA AI — Architecture Specification (Phase 2: Local AI Intelligence)
+# HEVIKA AI — Architecture Specification (Phase 4: Native Windows Desktop Integration)
 
 > **Product**: HEVIKA AI  
 > **Application**: HEVIKA Desktop  
 > **Tagline**: *Your Intelligence. Your Control.*  
 > **Platform**: Windows 10/11  
-> **Milestone**: Phase 2 — Local AI Intelligence (Ollama + SQLite Conversation Memory)  
+> **Milestone**: Phase 4 — Native Windows Desktop Integration (Tauri 2 + Multi-Window + Tray + Sidecar)  
 
 ---
 
@@ -156,3 +156,64 @@ The assistant behavior is governed by the system prompt:
 ### 5.4 Biometric Speaker Verification
 - **Methodology**: Local Acoustic Spectrogram Cosine Embedding.
 - **Security Scope**: Biometrics are advisory only. Destructive actions require explicit UI approval.
+
+---
+
+## 6. Native Windows Desktop Integration (Phase 4 — Tauri 2)
+
+```
++---------------------------------------------------------------------------------------+
+|                               TAURI 2 NATIVE DESKTOP SHELL                            |
+|                                                                                       |
+|  [Single Instance Guard]   [Global Shortcut: Alt+Space]   [Native Windows Tray]       |
+|  - Prevents multi-process   - HWND-level OS key hook       - HP Monogram Icon         |
+|  - Focuses existing window  - Toggles floating assistant   - Context menu & summon    |
+|                                                                                       |
+|  +--------------------------------+       +-----------------------------------------+ |
+|  |       "assistant" WINDOW       |       |           "dashboard" WINDOW            | |
+|  | - Label: assistant             |       | - Label: dashboard                      | |
+|  | - Frameless, Transparent (ARGB)|       | - Standard Framed / Frameless Titlebar  | |
+|  | - Always-on-Top (Z-Order Top)  |       | - Centered (1200x800)                   | |
+|  | - Position: Bottom-Right       |       | - Hidden on Close (prevent_close hook)  | |
+|  | - data-tauri-drag-region       |       | - Multi-view management & settings      | |
+|  +--------------------------------+       +-----------------------------------------+ |
+|                                   |       |                                           |
+|                     React 18 + Vite Frontend (dist/index.html)                        |
+|                     - Query Routing: ?window=assistant vs ?window=dashboard           |
+|                     - Custom TitleBar with minimize/maximize/hide                     |
+|                     - TauriService wrapper with graceful browser fallback             |
++---------------------------------------------------------------------------------------+
+                                    │
+                                    │ Backend Lifecycle Management
+                                    ▼
++---------------------------------------------------------------------------------------+
+|                       STANDALONE PYTHON BACKEND SIDECAR                               |
+|                               (hevika-backend.exe)                                    |
+|  - Checked on launch via http://127.0.0.1:8000/health                                 |
+|  - Spawns compiled PyInstaller binary if port 8000 is inactive                        |
+|  - Child process gracefully terminated when Tauri shell exits                         |
+|  - Database path automatically directed to %APPDATA%/HEVIKA/hevika.db                 |
++---------------------------------------------------------------------------------------+
+```
+
+### 6.1 Multi-Window Architecture
+HEVIKA implements a multi-window native architecture configured in `tauri.conf.json`:
+1. **Assistant Window (`assistant`)**:
+   - Frameless (`decorations: false`), transparent (`transparent: true`), and pinned (`always_on_top: true`).
+   - Sized at 420x580 px and positioned at the bottom right corner of the primary display.
+   - Hosts the floating Sphere orb, real-time audio waveforms, and streaming response bubbles.
+2. **Dashboard Window (`dashboard`)**:
+   - Secondary full-featured workspace (1200x800 px) with full configuration, conversation management, and telemetry.
+   - **Close Interception**: When the user clicks the close button (`X`) on the dashboard, Tauri intercepts `WindowEvent::CloseRequested`, calls `api.prevent_close()`, and invokes `dashboard.hide()`. HEVIKA continues running quietly in the background without quitting.
+
+### 6.2 System Tray & Global Shortcuts
+- **Native System Tray**: Pinned to the Windows taskbar tray with a custom HP monogram icon. Right-click context menu provides *Show Assistant*, *Open Dashboard*, *Pause/Resume Voice*, *Settings*, and *Exit HEVIKA*. Left-clicking the icon toggles the assistant window.
+- **Global Shortcut**: `Alt + Space` is registered natively with Windows via `tauri-plugin-global-shortcut`. Pressing it from any application brings the assistant window to the foreground.
+
+### 6.3 Backend Lifecycle & Sidecar Management
+- On startup, Tauri queries `http://127.0.0.1:8000/health`. If already alive (e.g. during development), it connects directly.
+- If not running, Tauri spawns the `hevika-backend.exe` sidecar binary.
+- On application exit (`RunEvent::ExitRequested`), Tauri cleanly terminates the spawned child process to ensure no orphaned processes remain.
+
+### 6.4 Windows User AppData Persistence
+In desktop mode, HEVIKA dynamically resolves storage paths to `%APPDATA%\HEVIKA\hevika.db` using `APPDATA` environment variables, ensuring write permissions across standard user accounts without requiring administrator elevation.
