@@ -526,3 +526,17 @@ sqlite3.OperationalError: no such table: conversations
 [2026-11-27 17:13:10] [INFO] [hevika.main] Starting HEVIKA AI (HEVIKA Desktop v0.4.0) on 127.0.0.1:8000
 [2026-11-27 17:13:10] [INFO] [hevika.main] Environment: development | Platform: Windows 10/11 Desktop (Tauri 2)
 [2026-11-27 17:13:10] [INFO] [hevika.main] Allowed CORS Origins: ['http://localhost:5173', 'http://127.0.0.1:5173']
+[2026-11-27 17:16:48] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-11-27 17:16:48] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-11-27 17:45:00] [INFO] [hevika.main] Shutting down HEVIKA AI backend gracefully.
+[2026-11-27 17:45:09] [INFO] [hevika.main] Starting HEVIKA AI (HEVIKA Desktop v0.4.0) on 127.0.0.1:8000
+[2026-11-27 17:45:09] [INFO] [hevika.main] Environment: development | Platform: Windows 10/11 Desktop (Tauri 2)
+[2026-11-27 17:45:09] [INFO] [hevika.main] Allowed CORS Origins: ['http://localhost:5173', 'http://127.0.0.1:5173']
+[2026-11-27 17:45:27] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-11-27 17:45:27] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-11-27 17:55:04] [INFO] [hevika.main] Shutting down HEVIKA AI backend gracefully.
+[2026-11-27 17:55:15] [INFO] [hevika.main] Starting HEVIKA AI (HEVIKA Desktop v0.4.0) on 127.0.0.1:8000
+[2026-11-27 17:55:15] [INFO] [hevika.main] Environment: development | Platform: Windows 10/11 Desktop (Tauri 2)
+[2026-11-27 17:55:15] [INFO] [hevika.main] Allowed CORS Origins: ['http://localhost:5173', 'http://127.0.0.1:5173']
+[2026-11-27 17:55:26] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-11-27 17:55:26] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'

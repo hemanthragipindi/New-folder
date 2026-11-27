@@ -2,14 +2,10 @@ import React, { useState, useEffect } from 'react';
 import {
   Settings,
   Monitor,
-  Command,
   Shield,
-  HardDrive,
   Cpu,
   Layers,
-  Sparkles,
   CheckCircle,
-  ExternalLink,
 } from 'lucide-react';
 import { SectionHeader } from '../components/SectionHeader';
 import { tauriService } from '../services/tauri';

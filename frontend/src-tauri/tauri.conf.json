@@ -53,12 +53,7 @@
       "tooltip": "HEVIKA AI Desktop Assistant (Your Intelligence. Your Control.)"
     }
   },
-  "plugins": {
-    "globalShortcut": {},
-    "autostart": {
-      "macAllowed": false
-    }
-  },
+  "plugins": {},
   "bundle": {
     "active": true,
     "targets": "all",

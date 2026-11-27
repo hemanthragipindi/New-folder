@@ -18,7 +18,7 @@ pub async fn is_backend_alive() -> bool {
     false
 }
 
-pub async fn start_or_verify_backend(app: &AppHandle) {
+pub async fn start_or_verify_backend(_app: &AppHandle) {
     if is_backend_alive().await {
         println!("[HEVIKA Desktop] Backend already running on http://127.0.0.1:8000");
         return;

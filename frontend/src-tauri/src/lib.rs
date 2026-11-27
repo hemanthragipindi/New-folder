@@ -1,11 +1,11 @@
 pub mod backend;
 pub mod tray;
 
-use tauri::{AppHandle, Manager, State, WindowEvent};
+use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 #[tauri::command]
-pub fn open_dashboard_window(app: AppHandle) -> Result<(), String> {
+fn open_dashboard_window(app: AppHandle) -> Result<(), String> {
     if let Some(dashboard) = app.get_webview_window("dashboard") {
         dashboard.show().map_err(|e| e.to_string())?;
         dashboard.unminimize().map_err(|e| e.to_string())?;
@@ -17,7 +17,7 @@ pub fn open_dashboard_window(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn toggle_assistant_window(app: AppHandle) -> Result<(), String> {
+fn toggle_assistant_window(app: AppHandle) -> Result<(), String> {
     if let Some(assistant) = app.get_webview_window("assistant") {
         let is_visible = assistant.is_visible().unwrap_or(false);
         if is_visible {
@@ -32,7 +32,7 @@ pub fn toggle_assistant_window(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn set_always_on_top(app: AppHandle, window_label: String, always_on_top: bool) -> Result<(), String> {
+fn set_always_on_top(app: AppHandle, window_label: String, always_on_top: bool) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(&window_label) {
         window.set_always_on_top(always_on_top).map_err(|e| e.to_string())?;
     }
@@ -40,7 +40,7 @@ pub fn set_always_on_top(app: AppHandle, window_label: String, always_on_top: bo
 }
 
 #[tauri::command]
-pub async fn check_backend_status() -> Result<bool, String> {
+async fn check_backend_status() -> Result<bool, String> {
     Ok(backend::is_backend_alive().await)
 }
 
@@ -54,10 +54,7 @@ pub fn run() {
                 let _ = assistant.set_focus();
             }
         }))
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacPreferredPath::Default,
-            Some(vec!["--minimized"]),
-        ))
+        .plugin(tauri_plugin_autostart::Builder::new().arg("--minimized").build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             // Initialize tray menu and icon

@@ -12,8 +12,6 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({
   title = 'HEVIKA AI',
   isFloatingAssistant = false,
 }) => {
-  const isTauri = tauriService.isTauri();
-
   return (
     <div
       data-tauri-drag-region
