@@ -39,14 +39,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info(f"Shutting down {settings.PROJECT_NAME} backend gracefully.")
 
 
+import os
+
 # Create FastAPI application instance
+enable_docs = settings.DEBUG or settings.CLOUD_MODE or bool(os.environ.get("RENDER"))
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="HEVIKA AI - Premium Personal AI Desktop Assistant for Windows 10/11",
     version=settings.VERSION,
     lifespan=lifespan,
-    docs_url="/docs" if settings.DEBUG else None,
-    redoc_url="/redoc" if settings.DEBUG else None,
+    docs_url="/docs" if enable_docs else None,
+    redoc_url="/redoc" if enable_docs else None,
 )
 
 # Configure CORS for local development, native desktop, and production web origins
@@ -138,8 +141,9 @@ register_exception_handlers(app)
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
 
-@app.get(
+@app.api_route(
     "/",
+    methods=["GET", "HEAD"],
     response_model=RootResponse,
     status_code=status.HTTP_200_OK,
     tags=["Root"],
@@ -150,8 +154,9 @@ async def read_root() -> RootResponse:
     return SystemService.get_root_response()
 
 
-@app.get(
+@app.api_route(
     "/health",
+    methods=["GET", "HEAD"],
     response_model=HealthResponse,
     status_code=status.HTTP_200_OK,
     tags=["Health"],
@@ -160,6 +165,13 @@ async def read_root() -> RootResponse:
 async def health_check() -> HealthResponse:
     """Health check endpoint indicating server uptime and status."""
     return SystemService.get_health_response()
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    """Return empty 204 for browser favicon requests."""
+    from fastapi.responses import Response
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 if __name__ == "__main__":

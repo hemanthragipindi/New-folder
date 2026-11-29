@@ -145,6 +145,8 @@ class LANSecurityManager:
         "/docs",
         "/openapi.json",
         "/redoc",
+        "/favicon.ico",
+        "/robots.txt",
     ]
 
     ALLOWED_LAN_PREFIXES: List[str] = [
