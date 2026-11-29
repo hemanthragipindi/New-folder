@@ -85,6 +85,9 @@ export const resolveDefaultApiBaseUrl = (): string => {
   // 2. Production web origin inspection
   if (typeof window !== 'undefined' && window.location) {
     const hostname = window.location.hostname.toLowerCase();
+    if (hostname.includes('onrender.com')) {
+      return 'https://hevika-ai.onrender.com';
+    }
     if (hostname.includes('hevikafunds.in')) {
       return 'https://api.hevikafunds.in';
     }

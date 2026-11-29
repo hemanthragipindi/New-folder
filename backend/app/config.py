@@ -51,8 +51,10 @@ class Settings(BaseSettings):
             "https://hevikafunds.in",
             "https://www.hevikafunds.in",
             "https://api.hevikafunds.in",
+            "https://ai.hevikafunds.in",
             "https://hevika-backend.onrender.com",
             "https://hevika-frontend.onrender.com",
+            "https://hevika-ai.onrender.com",
             "https://hevika.onrender.com",
         ]
     )
