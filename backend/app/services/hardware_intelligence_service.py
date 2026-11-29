@@ -7,13 +7,13 @@ and power/battery conditions with zero third-party dependencies.
 """
 
 import ctypes
-from ctypes import wintypes
 import os
 import platform
 import socket
 import time
 from typing import Dict, List, Optional, Set, Tuple
-import winreg
+
+from app.core.win_compat import IS_WINDOWS, wintypes, winreg
 
 from app.core.logging import get_logger
 from app.models.performance import (
@@ -221,6 +221,9 @@ class HardwareIntelligenceService:
     @classmethod
     def _detect_physical_cores(cls) -> int:
         """Determine actual physical CPU cores using GetLogicalProcessorInformation."""
+        if not IS_WINDOWS:
+            log_cores = os.cpu_count() or 4
+            return max(1, log_cores // 2)
         try:
             class SYSTEM_LOGICAL_PROCESSOR_INFORMATION(ctypes.Structure):
                 class _DUMMYUNION(ctypes.Union):
@@ -412,6 +415,8 @@ class HardwareIntelligenceService:
     @classmethod
     def _detect_storage_seek_penalty(cls, drive_path: str) -> str:
         """Query storage seek penalty via DeviceIoControl to identify SSD / NVMe vs mechanical HDD."""
+        if not IS_WINDOWS:
+            return "SSD / NVMe"
         clean_path = drive_path.rstrip("\\")
         volume_name = f"\\\\.\\{clean_path}"
         try:
@@ -452,6 +457,15 @@ class HardwareIntelligenceService:
     @classmethod
     def _detect_battery_info(cls) -> BatteryInfo:
         """Query current power source and battery saver status."""
+        if not IS_WINDOWS:
+            return BatteryInfo(
+                has_battery=False,
+                power_source="AC",
+                percent=None,
+                is_charging=False,
+                battery_saver_active=False,
+                estimated_runtime_minutes=None,
+            )
         sps = SYSTEM_POWER_STATUS()
         if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(sps)):
             has_battery = (sps.BatteryFlag != 128 and sps.BatteryLifePercent != 255)

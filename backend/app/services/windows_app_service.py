@@ -5,7 +5,6 @@ validates launch targets, and provides confirmation-gated graceful termination.
 """
 
 import ctypes
-from ctypes import wintypes
 import json
 import os
 from pathlib import Path
@@ -14,7 +13,8 @@ import secrets
 import subprocess
 import time
 from typing import Dict, List, Optional, Set, Tuple
-import winreg
+
+from app.core.win_compat import IS_WINDOWS, wintypes, winreg
 
 from app.core.logging import get_logger
 from app.db.database import get_connection
@@ -147,6 +147,9 @@ class WindowsAppService:
     @classmethod
     def discover_installed_applications(cls, force_refresh: bool = False) -> List[AppItem]:
         """Discover installed software via Registry uninstall keys, Start Menu shortcuts, and built-in tools."""
+        if not IS_WINDOWS:
+            return []
+
         now = time.time()
         if not force_refresh and cls._cached_apps and (now - cls._last_cache_time < cls._cache_ttl_seconds):
             logger.debug("Returning cached application discovery results.")
@@ -306,6 +309,8 @@ class WindowsAppService:
     def list_running_processes(cls) -> List[ProcessItem]:
         """Enumerate active processes using native Windows Toolhelp32 & PSAPI."""
         processes: List[ProcessItem] = []
+        if not IS_WINDOWS:
+            return processes
         h_snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
         if h_snapshot == -1 or not h_snapshot:
             logger.error("Failed to create Toolhelp32 process snapshot.")
@@ -350,6 +355,8 @@ class WindowsAppService:
     @classmethod
     def _get_process_memory_mb(cls, pid: int) -> float:
         """Query working set memory size for a given PID in MB."""
+        if not IS_WINDOWS:
+            return 0.0
         h_proc = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
         if not h_proc:
             return 0.0
@@ -366,6 +373,8 @@ class WindowsAppService:
     @classmethod
     def _get_process_executable_path(cls, pid: int) -> Optional[str]:
         """Retrieve full image path for a process."""
+        if not IS_WINDOWS:
+            return None
         h_proc = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
         if not h_proc:
             return None
@@ -382,6 +391,8 @@ class WindowsAppService:
     @classmethod
     def _get_process_creation_time(cls, pid: int) -> Optional[int]:
         """Retrieve 64-bit creation timestamp ticks for a process."""
+        if not IS_WINDOWS:
+            return None
         h_proc = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
         if not h_proc:
             return None
@@ -726,6 +737,8 @@ class WindowsAppService:
                 return False, msg
 
         logger.warning(f"Executing authorized force termination of PID {pid} ({process_name})...")
+        if not IS_WINDOWS:
+            return False, "Process termination is only supported on Windows hosts."
         h_proc = ctypes.windll.kernel32.OpenProcess(PROCESS_TERMINATE, False, pid)
         if h_proc:
             try:
@@ -743,6 +756,8 @@ class WindowsAppService:
     @classmethod
     def _send_wm_close_to_process_windows(cls, target_pid: int) -> None:
         """Enumerate top-level windows and dispatch WM_CLOSE messages to windows belonging to target_pid."""
+        if not IS_WINDOWS:
+            return
         WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
         def enum_windows_callback(hwnd, lparam):

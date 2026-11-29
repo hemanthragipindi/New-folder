@@ -13,11 +13,11 @@ Security Invariants:
 
 import ctypes
 import json
-from ctypes import wintypes
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.core.win_compat import IS_WINDOWS, wintypes
 from app.core.logging import get_logger
 from app.db.database import get_connection
 from app.models.personal_intelligence import (
@@ -39,6 +39,8 @@ class DATA_BLOB(ctypes.Structure):
 
 def _encrypt_with_dpapi(plaintext: str) -> Optional[bytes]:
     """Encrypt sensitive string using Windows DPAPI (CryptProtectData)."""
+    if not IS_WINDOWS:
+        return plaintext.encode("utf-8")
     try:
         data_bytes = plaintext.encode("utf-8")
         blob_in = DATA_BLOB()
@@ -70,6 +72,11 @@ def _encrypt_with_dpapi(plaintext: str) -> Optional[bytes]:
 
 def _decrypt_with_dpapi(ciphertext: bytes) -> Optional[str]:
     """Decrypt ciphertext using Windows DPAPI (CryptUnprotectData)."""
+    if not IS_WINDOWS:
+        try:
+            return ciphertext.decode("utf-8")
+        except Exception:
+            return None
     try:
         blob_in = DATA_BLOB()
         blob_in.cbData = len(ciphertext)

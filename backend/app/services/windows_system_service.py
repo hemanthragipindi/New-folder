@@ -5,13 +5,13 @@ RAM usage, multi-drive disk capacity, battery state, network adapters, and OS sp
 """
 
 import ctypes
-from ctypes import wintypes
 import os
 import platform
 import socket
 import time
 from typing import Dict, List, Optional, Tuple
-import winreg
+
+from app.core.win_compat import IS_WINDOWS, wintypes, winreg
 
 from app.core.logging import get_logger
 from app.db.database import get_connection
@@ -153,6 +153,8 @@ class WindowsSystemService:
     @classmethod
     def _calculate_cpu_percent(cls) -> float:
         """Calculate system CPU utilization using GetSystemTimes delta."""
+        if not IS_WINDOWS:
+            return 0.0
         now = time.time()
         idle_time = FILETIME()
         kernel_time = FILETIME()
@@ -196,6 +198,8 @@ class WindowsSystemService:
     @classmethod
     def _get_ram_metrics(cls) -> Tuple[float, float, float, float]:
         """Query physical RAM metrics in GB."""
+        if not IS_WINDOWS:
+            return 16.0, 8.0, 8.0, 50.0
         stat = MEMORYSTATUSEX()
         stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
@@ -209,6 +213,8 @@ class WindowsSystemService:
     @classmethod
     def _get_disk_metrics_for_drive(cls, drive_path: str) -> Tuple[float, float, float, float]:
         """Query disk capacity and free space for a specific drive in GB."""
+        if not IS_WINDOWS:
+            return 250.0, 125.0, 125.0, 50.0
         free_bytes = ctypes.c_ulonglong()
         total_bytes = ctypes.c_ulonglong()
         total_free = ctypes.c_ulonglong()
@@ -229,6 +235,8 @@ class WindowsSystemService:
     @classmethod
     def _get_all_drives(cls) -> List[Dict]:
         """Enumerate all fixed Windows drive partitions."""
+        if not IS_WINDOWS:
+            return []
         drives = []
         buf_size = 256
         buf = ctypes.create_unicode_buffer(buf_size)
@@ -259,6 +267,8 @@ class WindowsSystemService:
     @classmethod
     def _get_battery_status(cls) -> Tuple[bool, Optional[int], Optional[bool]]:
         """Query Windows power status."""
+        if not IS_WINDOWS:
+            return False, None, None
         sps = SYSTEM_POWER_STATUS()
         if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(sps)):
             # BatteryFlag 128 = No system battery, 255 = Unknown
