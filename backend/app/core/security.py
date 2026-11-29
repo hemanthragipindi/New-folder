@@ -160,9 +160,15 @@ class LANSecurityManager:
         "/api/v1/chat",
         "/api/v1/pairing/",
         "/api/v1/sync/",
+        "/api/v1/info",
+        "/api/v1/voice/",
+        "/api/v1/personal/",
+        "/api/v1/performance/",
+        "/api/v1/assistant/",
+        "/api/v1/system/telemetry",
+        "/api/v1/system/permissions",
         "/api/v1/system/health",
         "/api/v1/system/info",
-        "/api/v1/assistant/",
     ]
 
     @classmethod
