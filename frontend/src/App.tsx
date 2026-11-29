@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { FloatingAssistantOverlay } from './components/FloatingAssistantOverlay';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { DesktopTitleBar } from './components/DesktopTitleBar';
+import { RuntimeStatusModal } from './components/RuntimeStatusModal';
 import { useBackendStatus } from './hooks/useBackendStatus';
+import { useRuntimeStatus } from './hooks/useRuntimeStatus';
 import { NavSectionId, AppViewMode } from './types';
 import { tauriService } from './services/tauri';
 
@@ -17,15 +19,26 @@ import { FilesPage } from './pages/FilesPage';
 import { EmailPage } from './pages/EmailPage';
 import { BrowserPage } from './pages/BrowserPage';
 import { MemoryPage } from './pages/MemoryPage';
+import { WorkflowsPage } from './pages/WorkflowsPage';
+import { PerformancePage } from './pages/PerformancePage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { ActivityPage } from './pages/ActivityPage';
+import { DevicesPage } from './pages/DevicesPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export const App: React.FC = () => {
   const initialMode = tauriService.getInitialWindowMode();
   const [viewMode, setViewMode] = useState<AppViewMode>(initialMode === 'dashboard' ? 'dashboard' : 'overlay');
   const [currentSection, setCurrentSection] = useState<NavSectionId>('home');
+  const [isRuntimeModalOpen, setIsRuntimeModalOpen] = useState<boolean>(false);
+
   const backendStatus = useBackendStatus(8000);
+  const {
+    status: runtimeStatus,
+    isRetrying,
+    retryStartup,
+    setStopOllamaOnExit,
+  } = useRuntimeStatus();
 
   // Synchronize hash changes (e.g. from native tray menu shortcuts like #/settings or #/voice)
   useEffect(() => {
@@ -36,6 +49,7 @@ export const App: React.FC = () => {
         'chat',
         'voice',
         'system',
+        'workflows',
         'automation',
         'applications',
         'files',
@@ -44,6 +58,7 @@ export const App: React.FC = () => {
         'memory',
         'permissions',
         'activity',
+        'devices',
         'settings',
       ];
       if (validSections.includes(hash as NavSectionId)) {
@@ -81,9 +96,18 @@ export const App: React.FC = () => {
         <div className="flex-1 overflow-hidden">
           <FloatingAssistantOverlay
             backendStatus={backendStatus}
+            runtimeStatus={runtimeStatus}
             onOpenDashboard={handleOpenDashboard}
+            onOpenRuntimeModal={() => setIsRuntimeModalOpen(true)}
           />
         </div>
+        <RuntimeStatusModal
+          isOpen={isRuntimeModalOpen}
+          onClose={() => setIsRuntimeModalOpen(false)}
+          status={runtimeStatus}
+          onRetry={retryStartup}
+          isRetrying={isRetrying}
+        />
       </div>
     );
   }
@@ -92,13 +116,24 @@ export const App: React.FC = () => {
   const renderSection = () => {
     switch (currentSection) {
       case 'home':
-        return <HomePage status={backendStatus} onNavigate={setCurrentSection} />;
+        return (
+          <HomePage
+            status={backendStatus}
+            runtimeStatus={runtimeStatus}
+            onNavigate={setCurrentSection}
+            onOpenRuntimeModal={() => setIsRuntimeModalOpen(true)}
+          />
+        );
       case 'chat':
         return <ChatPage />;
       case 'voice':
         return <VoicePage />;
       case 'system':
         return <SystemPage />;
+      case 'performance':
+        return <PerformancePage />;
+      case 'workflows':
+        return <WorkflowsPage />;
       case 'automation':
         return <AutomationPage />;
       case 'applications':
@@ -115,10 +150,25 @@ export const App: React.FC = () => {
         return <PermissionsPage />;
       case 'activity':
         return <ActivityPage />;
+      case 'devices':
+        return <DevicesPage />;
       case 'settings':
-        return <SettingsPage />;
+        return (
+          <SettingsPage
+            runtimeStatus={runtimeStatus}
+            onSetStopOllamaOnExit={setStopOllamaOnExit}
+            onOpenRuntimeModal={() => setIsRuntimeModalOpen(true)}
+          />
+        );
       default:
-        return <HomePage status={backendStatus} onNavigate={setCurrentSection} />;
+        return (
+          <HomePage
+            status={backendStatus}
+            runtimeStatus={runtimeStatus}
+            onNavigate={setCurrentSection}
+            onOpenRuntimeModal={() => setIsRuntimeModalOpen(true)}
+          />
+        );
     }
   };
 
@@ -130,12 +180,21 @@ export const App: React.FC = () => {
           currentSection={currentSection}
           onSelectSection={setCurrentSection}
           status={backendStatus}
+          runtimeStatus={runtimeStatus}
+          onOpenRuntimeModal={() => setIsRuntimeModalOpen(true)}
           onRefreshStatus={backendStatus.refetch}
           onReturnToAssistant={handleReturnToAssistant}
         >
           {renderSection()}
         </DashboardLayout>
       </div>
+      <RuntimeStatusModal
+        isOpen={isRuntimeModalOpen}
+        onClose={() => setIsRuntimeModalOpen(false)}
+        status={runtimeStatus}
+        onRetry={retryStartup}
+        isRetrying={isRetrying}
+      />
     </div>
   );
 };

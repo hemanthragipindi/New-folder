@@ -12,8 +12,10 @@ from app.services.conversation_service import ConversationService
 @pytest.mark.asyncio
 async def test_chat_message_success(async_client: httpx.AsyncClient) -> None:
     """Verify synchronous chat response generation and persistence."""
-    with patch("app.services.ollama_service.OllamaService.chat", new_callable=AsyncMock) as mock_chat:
-        mock_chat.return_value = "Hello! I am HEVIKA, your local assistant."
+    with patch("app.services.ollama_service.OllamaService.chat", new_callable=AsyncMock) as mock_ollama, \
+         patch("app.services.groq_service.GroqService.chat", new_callable=AsyncMock) as mock_groq:
+        mock_ollama.return_value = "Hello! I am HEVIKA, your local assistant."
+        mock_groq.return_value = "Hello! I am HEVIKA, your local assistant."
 
         response = await async_client.post(
             "/api/v1/ai/chat",
@@ -54,7 +56,8 @@ async def test_chat_context_preservation(async_client: httpx.AsyncClient) -> Non
         captured_payloads.append(messages)
         return "I recall your favorite color is cyan."
 
-    with patch("app.services.ollama_service.OllamaService.chat", side_effect=fake_chat):
+    with patch("app.services.ollama_service.OllamaService.chat", side_effect=fake_chat), \
+         patch("app.services.groq_service.GroqService.chat", side_effect=fake_chat):
         res = await async_client.post(
             "/api/v1/ai/chat",
             json={"conversation_id": conv.id, "message": "What is my favorite color?"},
@@ -79,7 +82,8 @@ async def test_chat_stream_sse_output(async_client: httpx.AsyncClient) -> None:
         for token in ["Hello", " ", "world", "!"]:
             yield token
 
-    with patch("app.services.ollama_service.OllamaService.chat_stream", side_effect=fake_stream):
+    with patch("app.services.ollama_service.OllamaService.chat_stream", side_effect=fake_stream), \
+         patch("app.services.groq_service.GroqService.chat_stream", side_effect=fake_stream):
         response = await async_client.post(
             "/api/v1/ai/chat/stream",
             json={"message": "Stream to me"},

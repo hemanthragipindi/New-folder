@@ -23,28 +23,61 @@ class Settings(BaseSettings):
     HOST: str = "127.0.0.1"
     PORT: int = 8000
 
+    # LAN & Transport Security (Phase 10 Module 2)
+    LAN_ACCESS_ENABLED: bool = False  # Strict default: localhost-only
+    MAX_REQUEST_BODY_SIZE_BYTES: int = 10 * 1024 * 1024  # 10 MB limit against DoS
+    SSL_KEYFILE: Optional[str] = None
+    SSL_CERTFILE: Optional[str] = None
+
     # Desktop Shell & Integration (Phase 4)
     NATIVE_DESKTOP_MODE: bool = True
     GLOBAL_SHORTCUT: str = "Alt+Space"
     AUTOSTART_ENABLED: bool = False
 
-    # CORS Policy (restricted to local development frontend)
+    # CORS Policy (supporting local development, Tauri native desktop, and production domains)
     ALLOWED_ORIGINS: List[str] = Field(
-        default=["http://localhost:5173", "http://127.0.0.1:5173"]
+        default=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:4173",
+            "http://127.0.0.1:4173",
+            "http://tauri.localhost",
+            "https://tauri.localhost",
+            "tauri://localhost",
+            "http://localhost",
+            "http://127.0.0.1",
+            "http://localhost:8000",
+            "http://127.0.0.1:8000",
+            "https://hevikafunds.in",
+            "https://www.hevikafunds.in",
+            "https://api.hevikafunds.in",
+            "https://hevika-backend.onrender.com",
+            "https://hevika-frontend.onrender.com",
+            "https://hevika.onrender.com",
+        ]
     )
 
     # Logging
     LOG_LEVEL: str = "INFO"
     LOG_FILE_PATH: str = "logs/hevika.log"
 
-    # Ollama Local AI Configuration (Phase 2)
+    # Cloud & Database Configuration (Neon PostgreSQL & Local SQLite)
+    DATABASE_URL: Optional[str] = None
+    SQLITE_DB_PATH: str = "data/hevika.db"
+    CLOUD_MODE: bool = False
+
+    # AI Provider & Routing (Groq Cloud & Local Ollama)
+    AI_PROVIDER: str = "groq"
+    GROQ_API_KEY: Optional[str] = None
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
+    GROQ_BACKUP_MODEL: str = "openai/gpt-oss-20b"
+    GROQ_TIMEOUT_SECONDS: float = 30.0
+
+    # Ollama Local AI Configuration (Phase 2 Fallback)
     OLLAMA_HOST: str = "http://127.0.0.1:11434"
     DEFAULT_OLLAMA_MODEL: str = "llama3.2:latest"
     OLLAMA_TIMEOUT_SECONDS: float = 60.0
     OLLAMA_CONNECT_TIMEOUT: float = 3.0
-
-    # Local Storage & Context Limits
-    SQLITE_DB_PATH: str = "data/hevika.db"
     MAX_CONTEXT_MESSAGES: int = 10
     MAX_PROMPT_LENGTH: int = 4000
 
@@ -88,7 +121,7 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=[".env", "backend/.env"],
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",

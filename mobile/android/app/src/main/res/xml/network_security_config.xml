@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- By default, disallow all cleartext HTTP traffic to protect Bearer tokens (HVK-NET-002) -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+    <!-- Loopback exceptions for local debugging only if needed -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">hevika.local</domain>
+    </domain-config>
+</network-security-config>

@@ -540,3 +540,1002 @@ sqlite3.OperationalError: no such table: conversations
 [2026-11-27 17:55:15] [INFO] [hevika.main] Allowed CORS Origins: ['http://localhost:5173', 'http://127.0.0.1:5173']
 [2026-11-27 17:55:26] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
 [2026-11-27 17:55:26] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-11-27 18:08:01] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:01] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:02] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:02] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:02] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:11] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:11] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:11] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:13] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:13] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:13] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:14] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:14] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:27] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:27] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:37] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:37] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:38] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:38] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:40] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:51] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:51] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:52] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:53] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 18:08:53] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 18:08:56] [ERROR] [hevika.api.ai] Error during streaming: Server disconnected without sending a response.
+[2026-11-27 18:15:38] [INFO] [hevika.main] Shutting down HEVIKA AI backend gracefully.
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status?model=deepseek-r1:latest "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/wake "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/dismiss "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_9fb07844030d "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: DELETE http://127.0.0.1:8000/api/v1/ai/conversations/conv_9fb07844030d "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_9fb07844030d: Conversation 'conv_9fb07844030d' was not found.
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_9fb07844030d "HTTP/1.1 404 Not Found"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://test/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/devices "HTTP/1.1 200 OK"
+[2026-11-27 19:21:28] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-11-27 19:21:28] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/interact "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/status "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/speaker/status "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [hevika.voice.speaker] Enrolled speaker profile 'spk_74622f7529' for 'Test Commander'.
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/enroll "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/verify "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/stt/status "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt/upload "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [ERROR] [hevika.voice.stt] Base64 audio decode failed: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 19:21:29] [WARNING] [app.core.errors] HTTP exception on /api/v1/voice/stt: Invalid base64 audio data: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 400 Bad Request"
+[2026-11-27 19:21:29] [INFO] [hevika.voice.stt] faster-whisper model unloaded.
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/tts/voices "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts/stream "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [WARNING] [app.core.errors] Validation error on /api/v1/voice/tts: [{'type': 'string_too_short', 'loc': ('body', 'text'), 'msg': 'String should have at least 1 character', 'input': '', 'ctx': {'min_length': 1}}]
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 422 Unprocessable Entity"
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/wakeword/status "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 19:21:29] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 19:21:29] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 19:21:29] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 19:21:29] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 19:21:29] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 19:21:29] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 19:21:29] [INFO] [hevika.voice.wakeword] Wake word 'Hey HEVIKA' detected! Confidence: 0.72
+[2026-11-27 19:21:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/detect "HTTP/1.1 200 OK"
+[2026-11-27 19:21:29] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 20:01:47] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 20:01:48] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status?model=deepseek-r1:latest "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/wake "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/dismiss "HTTP/1.1 200 OK"
+[2026-11-27 20:01:49] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-11-27 20:01:50] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-11-27 20:01:50] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_163ef9022953 "HTTP/1.1 200 OK"
+[2026-11-27 20:01:50] [INFO] [httpx] HTTP Request: DELETE http://127.0.0.1:8000/api/v1/ai/conversations/conv_163ef9022953 "HTTP/1.1 200 OK"
+[2026-11-27 20:01:50] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_163ef9022953: Conversation 'conv_163ef9022953' was not found.
+[2026-11-27 20:01:50] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_163ef9022953 "HTTP/1.1 404 Not Found"
+[2026-11-27 20:01:51] [INFO] [httpx] HTTP Request: GET http://test/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 20:01:51] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-27 20:01:51] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 20:01:51] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-27 20:01:51] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/devices "HTTP/1.1 200 OK"
+[2026-11-27 20:01:53] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-11-27 20:01:53] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-11-27 20:01:57] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/interact "HTTP/1.1 200 OK"
+[2026-11-27 20:01:58] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/status "HTTP/1.1 200 OK"
+[2026-11-27 20:01:58] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/speaker/status "HTTP/1.1 200 OK"
+[2026-11-27 20:01:59] [INFO] [hevika.voice.speaker] Enrolled speaker profile 'spk_74622f7529' for 'Test Commander'.
+[2026-11-27 20:01:59] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/enroll "HTTP/1.1 200 OK"
+[2026-11-27 20:01:59] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/verify "HTTP/1.1 200 OK"
+[2026-11-27 20:01:59] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/stt/status "HTTP/1.1 200 OK"
+[2026-11-27 20:01:59] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 200 OK"
+[2026-11-27 20:01:59] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt/upload "HTTP/1.1 200 OK"
+[2026-11-27 20:01:59] [ERROR] [hevika.voice.stt] Base64 audio decode failed: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 20:01:59] [WARNING] [app.core.errors] HTTP exception on /api/v1/voice/stt: Invalid base64 audio data: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 20:01:59] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 400 Bad Request"
+[2026-11-27 20:01:59] [INFO] [hevika.voice.stt] faster-whisper model unloaded.
+[2026-11-27 20:02:00] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/tts/voices "HTTP/1.1 200 OK"
+[2026-11-27 20:02:01] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 200 OK"
+[2026-11-27 20:02:02] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts/stream "HTTP/1.1 200 OK"
+[2026-11-27 20:02:02] [WARNING] [app.core.errors] Validation error on /api/v1/voice/tts: [{'type': 'string_too_short', 'loc': ('body', 'text'), 'msg': 'String should have at least 1 character', 'input': '', 'ctx': {'min_length': 1}}]
+[2026-11-27 20:02:02] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 422 Unprocessable Entity"
+[2026-11-27 20:02:02] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/wakeword/status "HTTP/1.1 200 OK"
+[2026-11-27 20:02:02] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 20:02:02] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 20:02:02] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 20:02:02] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 20:02:02] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 20:02:02] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 20:02:02] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 20:02:02] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 20:02:02] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 20:02:02] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 20:02:02] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 20:02:02] [INFO] [hevika.voice.wakeword] Wake word 'Hey HEVIKA' detected! Confidence: 0.72
+[2026-11-27 20:02:02] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/detect "HTTP/1.1 200 OK"
+[2026-11-27 20:02:02] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 20:55:00] [INFO] [httpx2] HTTP Request: OPTIONS http://testserver/api/v1/ai/chat/stream "HTTP/1.1 400 Bad Request"
+[2026-11-27 22:10:41] [INFO] [httpx2] HTTP Request: OPTIONS http://testserver/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 22:10:41] [INFO] [httpx2] HTTP Request: OPTIONS http://testserver/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 22:10:41] [INFO] [httpx2] HTTP Request: OPTIONS http://testserver/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 22:10:41] [INFO] [httpx2] HTTP Request: OPTIONS http://testserver/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 22:10:42] [INFO] [httpx2] HTTP Request: OPTIONS http://testserver/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 22:27:38] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status?model=deepseek-r1:latest "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/wake "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/dismiss "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_a4f38badfd4a "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: DELETE http://127.0.0.1:8000/api/v1/ai/conversations/conv_a4f38badfd4a "HTTP/1.1 200 OK"
+[2026-11-27 22:27:39] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_a4f38badfd4a: Conversation 'conv_a4f38badfd4a' was not found.
+[2026-11-27 22:27:39] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_a4f38badfd4a "HTTP/1.1 404 Not Found"
+[2026-11-27 22:27:40] [INFO] [httpx] HTTP Request: GET http://test/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 22:27:40] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-27 22:27:40] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 22:27:40] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-27 22:27:40] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/devices "HTTP/1.1 200 OK"
+[2026-11-27 22:27:40] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-11-27 22:27:40] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/interact "HTTP/1.1 200 OK"
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/status "HTTP/1.1 200 OK"
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/speaker/status "HTTP/1.1 200 OK"
+[2026-11-27 22:27:42] [INFO] [hevika.voice.speaker] Enrolled speaker profile 'spk_74622f7529' for 'Test Commander'.
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/enroll "HTTP/1.1 200 OK"
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/verify "HTTP/1.1 200 OK"
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/stt/status "HTTP/1.1 200 OK"
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 200 OK"
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt/upload "HTTP/1.1 200 OK"
+[2026-11-27 22:27:42] [ERROR] [hevika.voice.stt] Base64 audio decode failed: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 22:27:42] [WARNING] [app.core.errors] HTTP exception on /api/v1/voice/stt: Invalid base64 audio data: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 400 Bad Request"
+[2026-11-27 22:27:42] [INFO] [hevika.voice.stt] faster-whisper model unloaded.
+[2026-11-27 22:27:42] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/tts/voices "HTTP/1.1 200 OK"
+[2026-11-27 22:27:43] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 200 OK"
+[2026-11-27 22:27:43] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts/stream "HTTP/1.1 200 OK"
+[2026-11-27 22:27:43] [WARNING] [app.core.errors] Validation error on /api/v1/voice/tts: [{'type': 'string_too_short', 'loc': ('body', 'text'), 'msg': 'String should have at least 1 character', 'input': '', 'ctx': {'min_length': 1}}]
+[2026-11-27 22:27:43] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 422 Unprocessable Entity"
+[2026-11-27 22:27:44] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/wakeword/status "HTTP/1.1 200 OK"
+[2026-11-27 22:27:44] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 22:27:44] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 22:27:44] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 22:27:44] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 22:27:44] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 22:27:44] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 22:27:44] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 22:27:44] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 22:27:44] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 22:27:44] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 22:27:44] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 22:27:44] [INFO] [hevika.voice.wakeword] Wake word 'Hey HEVIKA' detected! Confidence: 0.72
+[2026-11-27 22:27:44] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/detect "HTTP/1.1 200 OK"
+[2026-11-27 22:27:44] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status?model=deepseek-r1:latest "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/wake "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/dismiss "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_f97a5b1b3ef9 "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: DELETE http://127.0.0.1:8000/api/v1/ai/conversations/conv_f97a5b1b3ef9 "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_f97a5b1b3ef9: Conversation 'conv_f97a5b1b3ef9' was not found.
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_f97a5b1b3ef9 "HTTP/1.1 404 Not Found"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://test/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-27 22:52:10] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/devices "HTTP/1.1 200 OK"
+[2026-11-27 22:52:11] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-11-27 22:52:11] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-11-27 22:52:11] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/interact "HTTP/1.1 200 OK"
+[2026-11-27 22:52:11] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/status "HTTP/1.1 200 OK"
+[2026-11-27 22:52:11] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/speaker/status "HTTP/1.1 200 OK"
+[2026-11-27 22:52:11] [INFO] [hevika.voice.speaker] Enrolled speaker profile 'spk_74622f7529' for 'Test Commander'.
+[2026-11-27 22:52:11] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/enroll "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/verify "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/stt/status "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt/upload "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [ERROR] [hevika.voice.stt] Base64 audio decode failed: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 22:52:12] [WARNING] [app.core.errors] HTTP exception on /api/v1/voice/stt: Invalid base64 audio data: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 400 Bad Request"
+[2026-11-27 22:52:12] [INFO] [hevika.voice.stt] faster-whisper model unloaded.
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/tts/voices "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts/stream "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [WARNING] [app.core.errors] Validation error on /api/v1/voice/tts: [{'type': 'string_too_short', 'loc': ('body', 'text'), 'msg': 'String should have at least 1 character', 'input': '', 'ctx': {'min_length': 1}}]
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 422 Unprocessable Entity"
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/wakeword/status "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 22:52:12] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 22:52:12] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 22:52:12] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 22:52:12] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 22:52:12] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 22:52:12] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 22:52:12] [INFO] [hevika.voice.wakeword] Wake word 'Hey HEVIKA' detected! Confidence: 0.72
+[2026-11-27 22:52:12] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/detect "HTTP/1.1 200 OK"
+[2026-11-27 22:52:12] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status?model=deepseek-r1:latest "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/wake "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/dismiss "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_095caa0ec335 "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: DELETE http://127.0.0.1:8000/api/v1/ai/conversations/conv_095caa0ec335 "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_095caa0ec335: Conversation 'conv_095caa0ec335' was not found.
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_095caa0ec335 "HTTP/1.1 404 Not Found"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://test/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 23:02:18] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:02:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:20] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:11434/api/pull "HTTP/1.1 200 OK"
+[2026-11-27 23:02:21] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:22] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:22] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:22] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:22] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:22] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:22] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:22] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:22] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:02:22] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:02:23] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:02:23] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/devices "HTTP/1.1 200 OK"
+[2026-11-27 23:02:24] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-11-27 23:02:24] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-11-27 23:02:28] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/interact "HTTP/1.1 200 OK"
+[2026-11-27 23:02:29] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/status "HTTP/1.1 200 OK"
+[2026-11-27 23:02:29] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/speaker/status "HTTP/1.1 200 OK"
+[2026-11-27 23:02:29] [INFO] [hevika.voice.speaker] Enrolled speaker profile 'spk_74622f7529' for 'Test Commander'.
+[2026-11-27 23:02:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/enroll "HTTP/1.1 200 OK"
+[2026-11-27 23:02:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/verify "HTTP/1.1 200 OK"
+[2026-11-27 23:02:30] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/stt/status "HTTP/1.1 200 OK"
+[2026-11-27 23:02:30] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 200 OK"
+[2026-11-27 23:02:30] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt/upload "HTTP/1.1 200 OK"
+[2026-11-27 23:02:30] [ERROR] [hevika.voice.stt] Base64 audio decode failed: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 23:02:30] [WARNING] [app.core.errors] HTTP exception on /api/v1/voice/stt: Invalid base64 audio data: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 23:02:30] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 400 Bad Request"
+[2026-11-27 23:02:30] [INFO] [hevika.voice.stt] faster-whisper model unloaded.
+[2026-11-27 23:02:31] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/tts/voices "HTTP/1.1 200 OK"
+[2026-11-27 23:02:33] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 200 OK"
+[2026-11-27 23:02:34] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts/stream "HTTP/1.1 200 OK"
+[2026-11-27 23:02:34] [WARNING] [app.core.errors] Validation error on /api/v1/voice/tts: [{'type': 'string_too_short', 'loc': ('body', 'text'), 'msg': 'String should have at least 1 character', 'input': '', 'ctx': {'min_length': 1}}]
+[2026-11-27 23:02:34] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 422 Unprocessable Entity"
+[2026-11-27 23:02:34] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/wakeword/status "HTTP/1.1 200 OK"
+[2026-11-27 23:02:34] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 23:02:34] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 23:02:34] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 23:02:34] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 23:02:34] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 23:02:34] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 23:02:34] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 23:02:34] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 23:02:34] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 23:02:34] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 23:02:34] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 23:02:34] [INFO] [hevika.voice.wakeword] Wake word 'Hey HEVIKA' detected! Confidence: 0.72
+[2026-11-27 23:02:34] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/detect "HTTP/1.1 200 OK"
+[2026-11-27 23:02:34] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 23:03:24] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 23:03:24] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-11-27 23:03:24] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-11-27 23:03:24] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 23:03:24] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-11-27 23:03:24] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status?model=deepseek-r1:latest "HTTP/1.1 200 OK"
+[2026-11-27 23:03:24] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/wake "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/dismiss "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_c4db02d2cb11 "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: DELETE http://127.0.0.1:8000/api/v1/ai/conversations/conv_c4db02d2cb11 "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_c4db02d2cb11: Conversation 'conv_c4db02d2cb11' was not found.
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_c4db02d2cb11 "HTTP/1.1 404 Not Found"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://test/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:03:25] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:26] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:03:26] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:26] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:26] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:03:26] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:26] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:03:26] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:26] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:11434/api/pull "HTTP/1.1 200 OK"
+[2026-11-27 23:03:29] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-11-27 23:03:29] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:30] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:03:30] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models/info "HTTP/1.1 200 OK"
+[2026-11-27 23:03:30] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:30] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:30] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:30] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:30] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:31] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:31] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:31] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:32] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:03:32] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/version "HTTP/1.1 200 OK"
+[2026-11-27 23:03:33] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+[2026-11-27 23:03:33] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/devices "HTTP/1.1 200 OK"
+[2026-11-27 23:03:35] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-11-27 23:03:35] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-11-27 23:03:38] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/interact "HTTP/1.1 200 OK"
+[2026-11-27 23:03:39] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/status "HTTP/1.1 200 OK"
+[2026-11-27 23:03:39] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/speaker/status "HTTP/1.1 200 OK"
+[2026-11-27 23:03:39] [INFO] [hevika.voice.speaker] Enrolled speaker profile 'spk_74622f7529' for 'Test Commander'.
+[2026-11-27 23:03:39] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/enroll "HTTP/1.1 200 OK"
+[2026-11-27 23:03:39] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/verify "HTTP/1.1 200 OK"
+[2026-11-27 23:03:39] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/stt/status "HTTP/1.1 200 OK"
+[2026-11-27 23:03:40] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 200 OK"
+[2026-11-27 23:03:40] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt/upload "HTTP/1.1 200 OK"
+[2026-11-27 23:03:40] [ERROR] [hevika.voice.stt] Base64 audio decode failed: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 23:03:40] [WARNING] [app.core.errors] HTTP exception on /api/v1/voice/stt: Invalid base64 audio data: Audio buffer is empty or too short to contain audible speech.
+[2026-11-27 23:03:40] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 400 Bad Request"
+[2026-11-27 23:03:40] [INFO] [hevika.voice.stt] faster-whisper model unloaded.
+[2026-11-27 23:03:40] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/tts/voices "HTTP/1.1 200 OK"
+[2026-11-27 23:03:41] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 200 OK"
+[2026-11-27 23:03:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts/stream "HTTP/1.1 200 OK"
+[2026-11-27 23:03:42] [WARNING] [app.core.errors] Validation error on /api/v1/voice/tts: [{'type': 'string_too_short', 'loc': ('body', 'text'), 'msg': 'String should have at least 1 character', 'input': '', 'ctx': {'min_length': 1}}]
+[2026-11-27 23:03:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 422 Unprocessable Entity"
+[2026-11-27 23:03:42] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/wakeword/status "HTTP/1.1 200 OK"
+[2026-11-27 23:03:42] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 23:03:42] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 23:03:42] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 23:03:42] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 23:03:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 23:03:42] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-27 23:03:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-11-27 23:03:42] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-11-27 23:03:42] [WARNING] [root] Tried to import the tflite runtime, but it was not found. Trying to switching to onnxruntime instead, if appropriate models are available.
+[2026-11-27 23:03:42] [WARNING] [hevika.voice.wakeword] openWakeWord model load error: Tried to import the tflite runtime for provided tflite models, but it was not found. Please install it using `pip install tflite-runtime`. Falling back to acoustic scoring.
+[2026-11-27 23:03:42] [INFO] [hevika.voice.wakeword] Wake-word background listening activated for phrase 'Hey HEVIKA' (Threshold: 0.6).
+[2026-11-27 23:03:42] [INFO] [hevika.voice.wakeword] Wake word 'Hey HEVIKA' detected! Confidence: 0.72
+[2026-11-27 23:03:42] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/detect "HTTP/1.1 200 OK"
+[2026-11-27 23:03:42] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-11-28 01:06:53] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:06:56] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:06:56] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:06:56] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:06:56] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:08:12] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:09:37] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:09:37] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 01:09:37] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:09:37] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 01:13:37] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:13:37] [INFO] [hevika.services.windows_app] Discovered 290 unique applications.
+[2026-11-28 01:13:37] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/apps "HTTP/1.1 200 OK"
+[2026-11-28 01:15:59] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:15:59] [INFO] [hevika.services.windows_app] Discovered 290 unique applications.
+[2026-11-28 01:15:59] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:15:59] [INFO] [hevika.services.windows_app] Discovered 290 unique applications.
+[2026-11-28 01:16:00] [INFO] [hevika.services.windows_app] Launching application target: calc.exe
+[2026-11-28 01:16:00] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/apps "HTTP/1.1 200 OK"
+[2026-11-28 01:16:00] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/processes "HTTP/1.1 200 OK"
+[2026-11-28 01:16:00] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/permissions "HTTP/1.1 200 OK"
+[2026-11-28 01:16:00] [INFO] [httpx2] HTTP Request: PUT http://testserver/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-11-28 01:16:00] [INFO] [httpx2] HTTP Request: PUT http://testserver/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-11-28 01:16:46] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:16:46] [INFO] [hevika.services.windows_app] Discovered 290 unique applications.
+[2026-11-28 01:16:46] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:16:46] [INFO] [hevika.services.windows_app] Discovered 290 unique applications.
+[2026-11-28 01:16:47] [INFO] [hevika.services.windows_app] Launching application target: calc.exe
+[2026-11-28 01:16:47] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/apps "HTTP/1.1 200 OK"
+[2026-11-28 01:16:47] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/processes "HTTP/1.1 200 OK"
+[2026-11-28 01:16:47] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/permissions "HTTP/1.1 200 OK"
+[2026-11-28 01:16:47] [INFO] [httpx2] HTTP Request: PUT http://testserver/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-11-28 01:16:47] [INFO] [httpx2] HTTP Request: PUT http://testserver/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-11-28 01:25:17] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:25:17] [INFO] [hevika.services.windows_app] Discovered 290 unique applications.
+[2026-11-28 01:25:17] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:25:17] [INFO] [hevika.services.windows_app] Discovered 290 unique applications.
+[2026-11-28 01:25:18] [INFO] [hevika.services.windows_app] Launching application target: calc.exe
+[2026-11-28 01:25:18] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/apps "HTTP/1.1 200 OK"
+[2026-11-28 01:25:18] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/processes "HTTP/1.1 200 OK"
+[2026-11-28 01:25:18] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/permissions "HTTP/1.1 200 OK"
+[2026-11-28 01:25:18] [INFO] [httpx2] HTTP Request: PUT http://testserver/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-11-28 01:25:18] [INFO] [httpx2] HTTP Request: PUT http://testserver/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-11-28 01:25:18] [WARNING] [app.core.errors] HTTP exception on /api/v1/system/apps/close/force: Invalid or expired force termination token. Please request to close the application again.
+[2026-11-28 01:25:18] [INFO] [httpx2] HTTP Request: POST http://testserver/api/v1/system/apps/close/force "HTTP/1.1 400 Bad Request"
+[2026-11-28 01:26:07] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:26:07] [INFO] [hevika.services.windows_app] Discovered 290 unique applications.
+[2026-11-28 01:26:07] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 01:26:07] [INFO] [hevika.services.windows_app] Discovered 290 unique applications.
+[2026-11-28 01:26:08] [INFO] [hevika.services.windows_app] Launching application target: calc.exe
+[2026-11-28 01:26:08] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/apps "HTTP/1.1 200 OK"
+[2026-11-28 01:26:08] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/processes "HTTP/1.1 200 OK"
+[2026-11-28 01:26:08] [INFO] [httpx2] HTTP Request: GET http://testserver/api/v1/system/permissions "HTTP/1.1 200 OK"
+[2026-11-28 01:26:08] [INFO] [httpx2] HTTP Request: PUT http://testserver/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-11-28 01:26:08] [INFO] [httpx2] HTTP Request: PUT http://testserver/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-11-28 01:26:08] [WARNING] [app.core.errors] HTTP exception on /api/v1/system/apps/close/force: Invalid or expired force termination token. Please request to close the application again.
+[2026-11-28 01:26:08] [INFO] [httpx2] HTTP Request: POST http://testserver/api/v1/system/apps/close/force "HTTP/1.1 400 Bad Request"
+[2026-11-28 03:10:02] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 03:10:02] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 03:10:02] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 03:10:03] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 03:10:03] [INFO] [hevika.services.windows_app] Launching application target: calc.exe
+[2026-11-28 03:20:06] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 03:20:06] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 03:20:06] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 03:20:06] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 03:20:07] [INFO] [hevika.services.windows_app] Launching application target: calc.exe
+[2026-11-28 03:22:08] [INFO] [hevika.services.memory] Created memory a349b55a-e84b-4c65-9b9a-a9bb872e31f8 (category=personal_facts, status=approved)
+[2026-11-28 03:22:08] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:22:08] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:22:08] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:22:08] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:22:08] [INFO] [hevika.services.memory] Created memory 5a31c883-e292-4a04-866a-6e9536415157 (category=preferences, status=approved)
+[2026-11-28 03:22:08] [INFO] [hevika.services.memory] Duplicate memory detected: existing ID 5a31c883-e292-4a04-866a-6e9536415157
+[2026-11-28 03:22:09] [INFO] [hevika.services.memory] Created memory 7dfc5ea9-9fe3-4688-a8e3-8b152d7c5622 (category=projects, status=pending_approval)
+[2026-11-28 03:22:09] [INFO] [hevika.services.memory] Created memory d1917bf1-8ee8-4316-b114-f443df4806bc (category=preferences, status=approved)
+[2026-11-28 03:22:09] [INFO] [hevika.services.memory] Created memory 5a7e7c53-321d-4762-8f53-ae67d0611f76 (category=education, status=approved)
+[2026-11-28 03:22:09] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-11-28 03:22:09] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-11-28 03:22:09] [INFO] [hevika.services.profile] Personal profile reset to factory defaults.
+[2026-11-28 03:22:10] [INFO] [hevika.services.tasks] Created task f9074c6a-959d-4e7c-bcc5-4a52bfdd7d8c: 'Complete Phase 6 test suite' (priority=high)
+[2026-11-28 03:22:10] [INFO] [hevika.services.tasks] Updated task f9074c6a-959d-4e7c-bcc5-4a52bfdd7d8c: status=completed
+[2026-11-28 03:22:10] [INFO] [hevika.services.tasks] Updated task f9074c6a-959d-4e7c-bcc5-4a52bfdd7d8c: status=todo
+[2026-11-28 03:22:10] [INFO] [hevika.services.tasks] Deleted task f9074c6a-959d-4e7c-bcc5-4a52bfdd7d8c
+[2026-11-28 03:22:10] [INFO] [hevika.services.reminders] Created scheduled reminder 4dbe24b2-0452-48c4-af99-c493fb762c5c for 2026-11-28T00:52:10.467670+00:00
+[2026-11-28 03:22:10] [INFO] [hevika.services.tasks] Created task 71a7b869-f8de-4c99-860a-b2bbb30a1d61: 'Submit quarterly report' (priority=medium)
+[2026-11-28 03:22:10] [INFO] [hevika.services.tasks] Deleted task 71a7b869-f8de-4c99-860a-b2bbb30a1d61
+[2026-11-28 03:22:10] [INFO] [hevika.services.reminders] Created scheduled reminder aca1ac8c-a4de-43bc-b9c4-13709cddab02 for 2026-11-27T21:47:10.912160+00:00
+[2026-11-28 03:22:10] [ERROR] [hevika.services.reminders] Failed to dispatch toast notification for reminder aca1ac8c-a4de-43bc-b9c4-13709cddab02: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+[2026-11-28 03:22:11] [INFO] [hevika.services.reminders] Created scheduled reminder a741e30a-6151-4f0e-8cb6-fdb68893782d for 2026-11-27T21:57:11.069998+00:00
+[2026-11-28 03:22:11] [INFO] [hevika.services.reminders] Snoozed reminder a741e30a-6151-4f0e-8cb6-fdb68893782d by 15 minutes to 2026-11-27T22:07:11.107831+00:00
+[2026-11-28 03:22:11] [INFO] [hevika.services.reminders] Dismissed reminder a741e30a-6151-4f0e-8cb6-fdb68893782d
+[2026-11-28 03:22:11] [INFO] [hevika.services.reminders] Created scheduled reminder e7cbe43d-ea28-4693-8407-1c9290e8d704 for 2026-11-28T05:07:11.244416+05:30
+[2026-11-28 03:22:11] [INFO] [hevika.services.calendar] Created calendar event 8dab376f-ad3f-4f76-8ce2-8ecde8b330d5: 'Sprint Planning' (2026-11-28T05:22:11.244416+05:30 - 2026-11-28T06:22:11.244416+05:30)
+[2026-11-28 03:22:11] [INFO] [hevika.services.calendar] Deleted calendar event 8dab376f-ad3f-4f76-8ce2-8ecde8b330d5
+[2026-11-28 03:22:11] [INFO] [hevika.services.integrations] Secured DPAPI token vault for google_calendar
+[2026-11-28 03:22:11] [INFO] [hevika.services.integrations] Connected service 'google_calendar' for user@hevika.internal
+[2026-11-28 03:22:11] [INFO] [hevika.services.integrations] Purged token vault file for google_calendar
+[2026-11-28 03:22:11] [INFO] [hevika.services.integrations] Disconnected service 'google_calendar'
+[2026-11-28 03:22:11] [INFO] [hevika.services.memory] Created memory ab27fe0c-da61-47a5-90d7-266f373e4361 (category=preferences, status=approved)
+[2026-11-28 03:22:11] [INFO] [hevika.services.memory] Created memory cb4b2b50-e427-4cd9-99e3-14de75f82903 (category=personal_facts, status=approved)
+[2026-11-28 03:22:11] [INFO] [hevika.services.tasks] Created task ba1355f4-1b33-4f58-8268-d1ee7463898f: 'review system architecture' (priority=medium)
+[2026-11-28 03:22:12] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-11-28 03:23:46] [INFO] [hevika.services.memory] Created memory ba3c7580-7731-4788-a454-0c991125ff74 (category=personal_facts, status=approved)
+[2026-11-28 03:23:46] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:23:46] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:23:46] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:23:46] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:23:46] [INFO] [hevika.services.memory] Created memory 11703720-c5fc-47a2-8cbe-1e3fb12b8e7b (category=preferences, status=approved)
+[2026-11-28 03:23:46] [INFO] [hevika.services.memory] Duplicate memory detected: existing ID 11703720-c5fc-47a2-8cbe-1e3fb12b8e7b
+[2026-11-28 03:23:46] [INFO] [hevika.services.memory] Created memory f894daaa-debf-4b18-a261-349c83919cfc (category=projects, status=pending_approval)
+[2026-11-28 03:23:47] [INFO] [hevika.services.memory] Duplicate memory detected: existing ID d1917bf1-8ee8-4316-b114-f443df4806bc
+[2026-11-28 03:23:47] [INFO] [hevika.services.memory] Duplicate memory detected: existing ID 5a7e7c53-321d-4762-8f53-ae67d0611f76
+[2026-11-28 03:23:47] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-11-28 03:23:47] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-11-28 03:23:47] [INFO] [hevika.services.profile] Personal profile reset to factory defaults.
+[2026-11-28 03:23:48] [INFO] [hevika.services.tasks] Created task 87fdfc33-26a0-4361-894a-2bc0032fd214: 'Complete Phase 6 test suite' (priority=high)
+[2026-11-28 03:23:48] [INFO] [hevika.services.tasks] Updated task 87fdfc33-26a0-4361-894a-2bc0032fd214: status=completed
+[2026-11-28 03:23:48] [INFO] [hevika.services.tasks] Updated task 87fdfc33-26a0-4361-894a-2bc0032fd214: status=todo
+[2026-11-28 03:23:48] [INFO] [hevika.services.tasks] Deleted task 87fdfc33-26a0-4361-894a-2bc0032fd214
+[2026-11-28 03:23:48] [INFO] [hevika.services.reminders] Created scheduled reminder 7dd9c542-3fb3-4eca-8830-019e8bf9dd00 for 2026-11-28T00:53:48.470070+00:00
+[2026-11-28 03:23:48] [INFO] [hevika.services.tasks] Created task 8bad0a72-0d0d-4326-897e-6dc907ea9040: 'Submit quarterly report' (priority=medium)
+[2026-11-28 03:23:48] [INFO] [hevika.services.tasks] Deleted task 8bad0a72-0d0d-4326-897e-6dc907ea9040
+[2026-11-28 03:23:48] [INFO] [hevika.services.reminders] Created scheduled reminder 8ef93bd5-c7a1-4db7-b2dc-4c3ae19b66db for 2026-11-27T21:48:48.676983+00:00
+[2026-11-28 03:23:48] [ERROR] [hevika.services.reminders] Failed to dispatch toast notification for reminder 8ef93bd5-c7a1-4db7-b2dc-4c3ae19b66db: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+[2026-11-28 03:23:48] [INFO] [hevika.services.reminders] Created scheduled reminder e2b8575d-b9a1-49b1-aa6e-48092c553a19 for 2026-11-27T21:58:48.824228+00:00
+[2026-11-28 03:23:48] [INFO] [hevika.services.reminders] Snoozed reminder e2b8575d-b9a1-49b1-aa6e-48092c553a19 by 15 minutes to 2026-11-27T22:08:48.863519+00:00
+[2026-11-28 03:23:48] [INFO] [hevika.services.reminders] Dismissed reminder e2b8575d-b9a1-49b1-aa6e-48092c553a19
+[2026-11-28 03:23:49] [INFO] [hevika.services.reminders] Created scheduled reminder 964d3d7d-f4e2-4d93-b5f1-4138534fdcb8 for 2026-11-28T05:08:48.986414+05:30
+[2026-11-28 03:23:49] [INFO] [hevika.services.calendar] Created calendar event 09fde681-e3ad-4c03-b046-6d088310a163: 'Sprint Planning' (2026-11-28T05:23:48.986414+05:30 - 2026-11-28T06:23:48.986414+05:30)
+[2026-11-28 03:23:49] [INFO] [hevika.services.calendar] Deleted calendar event 09fde681-e3ad-4c03-b046-6d088310a163
+[2026-11-28 03:23:49] [INFO] [hevika.services.integrations] Secured DPAPI token vault for google_calendar
+[2026-11-28 03:23:49] [INFO] [hevika.services.integrations] Connected service 'google_calendar' for user@hevika.internal
+[2026-11-28 03:23:49] [INFO] [hevika.services.integrations] Purged token vault file for google_calendar
+[2026-11-28 03:23:49] [INFO] [hevika.services.integrations] Disconnected service 'google_calendar'
+[2026-11-28 03:23:49] [INFO] [hevika.services.memory] Created memory ae82726f-0ef3-4442-b66f-d20d4b67cda6 (category=preferences, status=approved)
+[2026-11-28 03:23:49] [INFO] [hevika.services.memory] Created memory 3020d113-49c3-4482-9acc-9e7d4c677fd5 (category=personal_facts, status=approved)
+[2026-11-28 03:23:49] [INFO] [hevika.services.tasks] Created task b2a0b3e1-0787-44c3-9b05-035b9d77585b: 'review system architecture' (priority=medium)
+[2026-11-28 03:23:49] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-11-28 03:26:14] [INFO] [hevika.db] Database backed up successfully to: A:\New folder\backend\data\backups\hevika_backup_20261128_032614.db
+[2026-11-28 03:26:14] [INFO] [hevika.services.memory] Created memory 232f78f9-0ad0-42fe-862e-8df0fcd3b6d0 (category=personal_facts, status=approved)
+[2026-11-28 03:26:16] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:26:16] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:26:16] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:26:16] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-11-28 03:26:17] [INFO] [hevika.services.memory] Created memory e65b560b-447b-4a5a-b7b1-863d3b325a30 (category=preferences, status=approved)
+[2026-11-28 03:26:17] [INFO] [hevika.services.memory] Duplicate memory detected: existing ID e65b560b-447b-4a5a-b7b1-863d3b325a30
+[2026-11-28 03:26:17] [INFO] [hevika.services.memory] Created memory 68fa516d-a054-4a38-a84c-363689ae1392 (category=projects, status=pending_approval)
+[2026-11-28 03:26:18] [INFO] [hevika.services.memory] Duplicate memory detected: existing ID d1917bf1-8ee8-4316-b114-f443df4806bc
+[2026-11-28 03:26:18] [INFO] [hevika.services.memory] Duplicate memory detected: existing ID 5a7e7c53-321d-4762-8f53-ae67d0611f76
+[2026-11-28 03:26:18] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-11-28 03:26:19] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-11-28 03:26:19] [INFO] [hevika.services.profile] Personal profile reset to factory defaults.
+[2026-11-28 03:26:19] [INFO] [hevika.services.tasks] Created task 6aff90a4-0f4d-4ab4-98ab-e4f7097f39a6: 'Complete Phase 6 test suite' (priority=high)
+[2026-11-28 03:26:20] [INFO] [hevika.services.tasks] Updated task 6aff90a4-0f4d-4ab4-98ab-e4f7097f39a6: status=completed
+[2026-11-28 03:26:20] [INFO] [hevika.services.tasks] Updated task 6aff90a4-0f4d-4ab4-98ab-e4f7097f39a6: status=todo
+[2026-11-28 03:26:20] [INFO] [hevika.services.tasks] Deleted task 6aff90a4-0f4d-4ab4-98ab-e4f7097f39a6
+[2026-11-28 03:26:21] [INFO] [hevika.services.reminders] Created scheduled reminder 3f6a6083-d0f5-405f-9fa8-189a85a4d154 for 2026-11-28T00:56:21.113114+00:00
+[2026-11-28 03:26:21] [INFO] [hevika.services.tasks] Created task 8b9e6727-175c-413b-8019-becebd4721e3: 'Submit quarterly report' (priority=medium)
+[2026-11-28 03:26:21] [INFO] [hevika.services.tasks] Deleted task 8b9e6727-175c-413b-8019-becebd4721e3
+[2026-11-28 03:26:21] [INFO] [hevika.services.reminders] Created scheduled reminder 6ec7afaf-1988-4412-b585-627c06ab673e for 2026-11-27T21:51:21.762620+00:00
+[2026-11-28 03:26:21] [ERROR] [hevika.services.reminders] Failed to dispatch toast notification for reminder 6ec7afaf-1988-4412-b585-627c06ab673e: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+[2026-11-28 03:26:22] [INFO] [hevika.services.reminders] Created scheduled reminder 6eb92991-63ab-4ed7-9d7c-dd01d0c889b3 for 2026-11-27T22:01:22.289828+00:00
+[2026-11-28 03:26:22] [INFO] [hevika.services.reminders] Snoozed reminder 6eb92991-63ab-4ed7-9d7c-dd01d0c889b3 by 15 minutes to 2026-11-27T22:11:22.334546+00:00
+[2026-11-28 03:26:22] [INFO] [hevika.services.reminders] Dismissed reminder 6eb92991-63ab-4ed7-9d7c-dd01d0c889b3
+[2026-11-28 03:26:22] [INFO] [hevika.services.reminders] Created scheduled reminder e5568d7e-fc01-4db1-b6d3-47f90dd98864 for 2026-11-28T05:11:22.513382+05:30
+[2026-11-28 03:26:22] [INFO] [hevika.services.calendar] Created calendar event a30293b7-b8d6-4294-ac3a-c1e746180f16: 'Sprint Planning' (2026-11-28T05:26:22.513382+05:30 - 2026-11-28T06:26:22.513382+05:30)
+[2026-11-28 03:26:22] [INFO] [hevika.services.calendar] Deleted calendar event a30293b7-b8d6-4294-ac3a-c1e746180f16
+[2026-11-28 03:26:22] [INFO] [hevika.services.integrations] Secured DPAPI token vault for google_calendar
+[2026-11-28 03:26:23] [INFO] [hevika.services.integrations] Connected service 'google_calendar' for user@hevika.internal
+[2026-11-28 03:26:23] [INFO] [hevika.services.integrations] Purged token vault file for google_calendar
+[2026-11-28 03:26:23] [INFO] [hevika.services.integrations] Disconnected service 'google_calendar'
+[2026-11-28 03:26:23] [INFO] [hevika.services.memory] Created memory ec70ec94-2186-4814-98dd-5c5787a60aaf (category=preferences, status=approved)
+[2026-11-28 03:26:23] [INFO] [hevika.services.memory] Created memory bd128b4a-0c08-44ab-8bb8-dff6e53f47da (category=personal_facts, status=approved)
+[2026-11-28 03:26:23] [INFO] [hevika.services.tasks] Created task 154518d6-1a3d-4d26-9491-edc331c7f80b: 'review system architecture' (priority=medium)
+[2026-11-28 03:26:24] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-11-28 04:19:17] [ERROR] [hevika.services.tool_registry] Error executing tool 'retrieve_tasks': type object 'PersonalTaskService' has no attribute 'list_tasks'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 253, in <lambda>
+    t.dict() for t in PersonalTaskService.list_tasks(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'PersonalTaskService' has no attribute 'list_tasks'
+[2026-11-28 04:19:17] [INFO] [hevika.services.agent_orchestrator] Transient error on step 2: Tool 'retrieve_tasks' failed during execution: type object 'PersonalTaskService' has no attribute 'list_tasks'. Retrying (1/2)...
+[2026-11-28 04:19:17] [ERROR] [hevika.services.tool_registry] Error executing tool 'retrieve_tasks': type object 'PersonalTaskService' has no attribute 'list_tasks'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 253, in <lambda>
+    t.dict() for t in PersonalTaskService.list_tasks(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'PersonalTaskService' has no attribute 'list_tasks'
+[2026-11-28 04:19:17] [INFO] [hevika.services.agent_orchestrator] Transient error on step 2: Tool 'retrieve_tasks' failed during execution: type object 'PersonalTaskService' has no attribute 'list_tasks'. Retrying (2/2)...
+[2026-11-28 04:19:18] [ERROR] [hevika.services.tool_registry] Error executing tool 'retrieve_tasks': type object 'PersonalTaskService' has no attribute 'list_tasks'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 253, in <lambda>
+    t.dict() for t in PersonalTaskService.list_tasks(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'PersonalTaskService' has no attribute 'list_tasks'
+[2026-11-28 04:19:19] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 04:19:19] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 04:22:27] [ERROR] [hevika.services.tool_registry] Error executing tool 'retrieve_tasks': type object 'PersonalTaskService' has no attribute 'list_tasks'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 253, in <lambda>
+    t.dict() for t in PersonalTaskService.list_tasks(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'PersonalTaskService' has no attribute 'list_tasks'
+[2026-11-28 04:22:27] [INFO] [hevika.services.agent_orchestrator] Transient error on step 2: Tool 'retrieve_tasks' failed during execution: type object 'PersonalTaskService' has no attribute 'list_tasks'. Retrying (1/2)...
+[2026-11-28 04:22:27] [ERROR] [hevika.services.tool_registry] Error executing tool 'retrieve_tasks': type object 'PersonalTaskService' has no attribute 'list_tasks'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 253, in <lambda>
+    t.dict() for t in PersonalTaskService.list_tasks(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'PersonalTaskService' has no attribute 'list_tasks'
+[2026-11-28 04:22:28] [INFO] [hevika.services.agent_orchestrator] Transient error on step 2: Tool 'retrieve_tasks' failed during execution: type object 'PersonalTaskService' has no attribute 'list_tasks'. Retrying (2/2)...
+[2026-11-28 04:22:28] [ERROR] [hevika.services.tool_registry] Error executing tool 'retrieve_tasks': type object 'PersonalTaskService' has no attribute 'list_tasks'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 253, in <lambda>
+    t.dict() for t in PersonalTaskService.list_tasks(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'PersonalTaskService' has no attribute 'list_tasks'
+[2026-11-28 04:26:40] [INFO] [hevika.services.workflow_approval] Approval appr_2c26c99d8e4e decided as 'approved' by user.
+[2026-11-28 04:26:40] [INFO] [hevika.services.workflow_approval] Approval appr_4cef58ac5937 decided as 'approved' by user.
+[2026-11-28 04:26:40] [ERROR] [hevika.services.tool_registry] Error executing tool 'send_notification': type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 329, in <lambda>
+    handler=lambda params: WindowsNotificationService.send_toast_notification(
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Did you mean: 'send_notification'?
+[2026-11-28 04:26:40] [INFO] [hevika.services.agent_orchestrator] Transient error on step 2: Tool 'send_notification' failed during execution: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Retrying (1/2)...
+[2026-11-28 04:26:41] [ERROR] [hevika.services.tool_registry] Error executing tool 'send_notification': type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 329, in <lambda>
+    handler=lambda params: WindowsNotificationService.send_toast_notification(
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Did you mean: 'send_notification'?
+[2026-11-28 04:26:41] [INFO] [hevika.services.agent_orchestrator] Transient error on step 2: Tool 'send_notification' failed during execution: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Retrying (2/2)...
+[2026-11-28 04:26:41] [ERROR] [hevika.services.tool_registry] Error executing tool 'send_notification': type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 329, in <lambda>
+    handler=lambda params: WindowsNotificationService.send_toast_notification(
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Did you mean: 'send_notification'?
+[2026-11-28 04:26:42] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 04:26:42] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 04:28:17] [ERROR] [hevika.services.tool_registry] Error executing tool 'send_notification': type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 329, in <lambda>
+    handler=lambda params: WindowsNotificationService.send_toast_notification(
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Did you mean: 'send_notification'?
+[2026-11-28 04:28:17] [INFO] [hevika.services.agent_orchestrator] Transient error on step 2: Tool 'send_notification' failed during execution: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Retrying (1/2)...
+[2026-11-28 04:28:18] [ERROR] [hevika.services.tool_registry] Error executing tool 'send_notification': type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 329, in <lambda>
+    handler=lambda params: WindowsNotificationService.send_toast_notification(
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Did you mean: 'send_notification'?
+[2026-11-28 04:28:18] [INFO] [hevika.services.agent_orchestrator] Transient error on step 2: Tool 'send_notification' failed during execution: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Retrying (2/2)...
+[2026-11-28 04:28:18] [ERROR] [hevika.services.tool_registry] Error executing tool 'send_notification': type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 561, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 329, in <lambda>
+    handler=lambda params: WindowsNotificationService.send_toast_notification(
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'. Did you mean: 'send_notification'?
+[2026-11-28 04:30:11] [INFO] [hevika.services.workflow_approval] Approval appr_3fac95771427 decided as 'approved' by user.
+[2026-11-28 04:30:11] [INFO] [hevika.services.workflow_approval] Approval appr_e5035c9e9fe8 decided as 'approved' by user.
+[2026-11-28 04:30:13] [WARNING] [hevika.services.windows_notification] Native toast display had limitation: PowerShell returned code 1. Recorded in Notification Center.
+[2026-11-28 04:30:14] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 04:30:14] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 04:30:14] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+[2026-11-28 04:30:14] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?. Retrying (1/2)...
+[2026-11-28 04:30:15] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+[2026-11-28 04:30:15] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?. Retrying (2/2)...
+[2026-11-28 04:30:15] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+[2026-11-28 04:30:18] [INFO] [hevika.services.tasks] Created task 29e5f728-ad2a-4e4a-a5c8-bc104a8665ee: 'Clean Up Temporary Files' (priority=medium)
+[2026-11-28 04:33:37] [INFO] [hevika.services.workflow_approval] Approval appr_330faf6988ed decided as 'approved' by user.
+[2026-11-28 04:33:37] [INFO] [hevika.services.workflow_approval] Approval appr_0ffc4c77f0c5 decided as 'approved' by user.
+[2026-11-28 04:33:37] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 04:33:37] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 04:33:37] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+[2026-11-28 04:33:37] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?. Retrying (1/2)...
+[2026-11-28 04:33:38] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+[2026-11-28 04:33:38] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?. Retrying (2/2)...
+[2026-11-28 04:33:38] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'directory_key'. Did you mean 'directory_id'?
+[2026-11-28 04:33:39] [INFO] [hevika.services.tasks] Created task 45cd3eee-3433-43fc-b5e9-b62df0bc4364: 'Clean Up Temporary Files' (priority=medium)
+[2026-11-28 04:37:02] [INFO] [hevika.services.workflow_approval] Approval appr_d5ad63fc960f decided as 'approved' by user.
+[2026-11-28 04:37:02] [INFO] [hevika.services.workflow_approval] Approval appr_75747ed03b7b decided as 'approved' by user.
+[2026-11-28 04:37:03] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 04:37:03] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 04:37:04] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-11-28 04:37:04] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?. Retrying (1/2)...
+[2026-11-28 04:37:04] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-11-28 04:37:04] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?. Retrying (2/2)...
+[2026-11-28 04:37:05] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-11-28 04:37:05] [INFO] [hevika.services.tasks] Created task 34524edc-6d5c-4a68-ae8f-1cccfc8ae68e: 'Clean Up Temporary Files' (priority=medium)
+[2026-11-28 04:38:40] [INFO] [hevika.services.workflow_approval] Approval appr_687c172cc88a decided as 'approved' by user.
+[2026-11-28 04:38:40] [INFO] [hevika.services.workflow_approval] Approval appr_9605b1ba5bf0 decided as 'approved' by user.
+[2026-11-28 04:38:41] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 04:38:41] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 04:38:41] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-11-28 04:38:41] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?. Retrying (1/2)...
+[2026-11-28 04:38:41] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-11-28 04:38:41] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?. Retrying (2/2)...
+[2026-11-28 04:38:42] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-11-28 04:38:42] [INFO] [hevika.services.tasks] Created task 3365bf83-a56f-429e-9056-925a6073b22a: 'Clean Up Temporary Files' (priority=medium)
+[2026-11-28 04:40:54] [INFO] [hevika.services.workflow_approval] Approval appr_10f04f27c2ca decided as 'approved' by user.
+[2026-11-28 04:40:55] [INFO] [hevika.services.workflow_approval] Approval appr_54fe6d5487cf decided as 'approved' by user.
+[2026-11-28 04:40:55] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-11-28 04:40:55] [INFO] [hevika.services.windows_app] Discovered 145 unique applications.
+[2026-11-28 04:40:56] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-11-28 04:40:56] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?. Retrying (1/2)...
+[2026-11-28 04:40:56] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-11-28 04:40:56] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?. Retrying (2/2)...
+[2026-11-28 04:40:57] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 566, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 379, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-11-28 04:40:57] [INFO] [hevika.services.tasks] Created task aa361a79-6513-41ab-9795-e77ecd1ccf16: 'Clean Up Temporary Files' (priority=medium)
+[2026-11-28 17:15:14] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:15:14] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 10.87 ms
+[2026-11-28 17:15:14] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:17:30] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:17:30] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 2.29 ms
+[2026-11-28 17:17:30] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:20:37] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:20:40] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 21.53 ms
+[2026-11-28 17:20:40] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:24:10] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:24:10] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:24:10] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 17:24:10] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:24:10] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:24:10] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 17:24:10] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 2.1 ms
+[2026-11-28 17:24:10] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:25:51] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:29:43] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:29:43] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:29:43] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 17:29:43] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:29:43] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:29:43] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 17:29:43] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 3.99 ms
+[2026-11-28 17:29:43] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:29:43] [INFO] [hevika.benchmarks] Comprehensive benchmark suite completed in 33.8 ms with 11 metrics verified.
+[2026-11-28 17:31:37] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:31:37] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:31:38] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 17:31:38] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:31:38] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:31:38] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 17:31:38] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 2.52 ms
+[2026-11-28 17:31:38] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:31:38] [INFO] [hevika.benchmarks] Comprehensive benchmark suite completed in 23.9 ms with 11 metrics verified.
+[2026-11-28 17:36:19] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:36:19] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:36:19] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 17:36:19] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:36:19] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:36:19] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 17:36:19] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 1.8 ms
+[2026-11-28 17:36:19] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:36:19] [INFO] [hevika.benchmarks] Comprehensive benchmark suite completed in 29.1 ms with 11 metrics verified.
+[2026-11-28 17:49:58] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:49:58] [INFO] [hevika.benchmarks] Comprehensive benchmark suite completed in 181.1 ms with 11 metrics verified.
+[2026-11-28 17:58:41] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:58:41] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:58:43] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 17:58:43] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 17:58:43] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 4.19 ms
+[2026-11-28 17:58:43] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 17:58:43] [INFO] [hevika.benchmarks] Comprehensive benchmark suite completed in 93.3 ms with 11 metrics verified.
+[2026-11-28 18:00:49] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 18:00:49] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 18:00:49] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 18:01:50] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 18:01:50] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 18:01:50] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 18:18:06] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 18:18:06] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 18:18:06] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 18:18:06] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-11-28 18:18:06] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-11-28 18:18:06] [INFO] [hevika.performance_mode] Performance settings updated: mode=balanced
+[2026-11-28 18:18:06] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 2.34 ms
+[2026-11-28 18:18:06] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-11-28 18:18:06] [INFO] [hevika.benchmarks] Comprehensive benchmark suite completed in 28.1 ms with 11 metrics verified.

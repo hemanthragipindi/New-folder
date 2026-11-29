@@ -5,6 +5,8 @@ import {
   Mic,
   Cpu,
   Workflow,
+  Zap,
+  Gauge,
   AppWindow,
   FolderTree,
   Mail,
@@ -14,6 +16,7 @@ import {
   History,
   Settings,
   ChevronRight,
+  Smartphone,
 } from 'lucide-react';
 import { NavSectionId } from '../types';
 import { HPLogo } from './HPLogo';
@@ -49,13 +52,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'home', label: 'Home', icon: Home },
         { id: 'chat', label: 'AI Chat', icon: MessageSquare },
         { id: 'voice', label: 'Voice', icon: Mic },
+        { id: 'devices', label: 'Devices & Mobile', icon: Smartphone },
       ],
     },
     {
       groupName: 'DESKTOP & AUTOMATION',
       items: [
         { id: 'system', label: 'System', icon: Cpu },
-        { id: 'automation', label: 'Automation', icon: Workflow },
+        { id: 'performance', label: 'Performance', icon: Gauge },
+        { id: 'workflows', label: 'Workflows', icon: Workflow },
+        { id: 'automation', label: 'Quick Actions', icon: Zap },
         { id: 'applications', label: 'Applications', icon: AppWindow },
         { id: 'files', label: 'Files', icon: FolderTree },
         { id: 'email', label: 'Email', icon: Mail },
@@ -65,7 +71,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       groupName: 'GOVERNANCE & COGNITION',
       items: [
-        { id: 'memory', label: 'Memory', icon: Brain },
+        { id: 'memory', label: 'Personal Intelligence', icon: Brain },
         { id: 'permissions', label: 'Permissions', icon: ShieldCheck },
         { id: 'activity', label: 'Activity', icon: History },
         { id: 'settings', label: 'Settings', icon: Settings },

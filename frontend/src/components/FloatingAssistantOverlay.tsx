@@ -33,15 +33,20 @@ import { HPLogo } from './HPLogo';
 import { SystemTrayWidget } from './SystemTrayWidget';
 import { apiService } from '../services/api';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
+import { UnifiedRuntimeStatus } from '../types';
 
 interface FloatingAssistantOverlayProps {
   backendStatus: BackendStatusState;
+  runtimeStatus?: UnifiedRuntimeStatus;
   onOpenDashboard: () => void;
+  onOpenRuntimeModal?: () => void;
 }
 
 export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> = ({
   backendStatus,
+  runtimeStatus,
   onOpenDashboard,
+  onOpenRuntimeModal,
 }) => {
   const [state, setState] = useState<AssistantState>('idle');
   const [transcript, setTranscript] = useState<string>('');
@@ -431,6 +436,22 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
           </button>
         </div>
       </header>
+
+      {/* Runtime Manager Alert Banner if not fully ready */}
+      {runtimeStatus && !runtimeStatus.ai_ready && (
+        <div className="mx-6 mt-3 px-4 py-2.5 rounded-2xl bg-amber-950/40 border border-amber-600/50 flex items-center justify-between gap-3 text-xs animate-fadeIn">
+          <div className="flex items-center gap-2 text-amber-300 font-mono">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="truncate">{runtimeStatus.status_message}</span>
+          </div>
+          <button
+            onClick={onOpenRuntimeModal}
+            className="px-2.5 py-1 rounded-xl bg-amber-900/80 hover:bg-amber-800 text-white font-mono text-[11px] shrink-0 border border-amber-700 transition-colors shadow-sm"
+          >
+            Runtime Manager
+          </button>
+        </div>
+      )}
 
       {/* VOICE SETTINGS MODAL / POPOVER */}
       {showVoiceSettings && (

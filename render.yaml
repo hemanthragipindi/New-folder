@@ -1,0 +1,68 @@
+services:
+  # =========================================================================
+  # 1. HEVIKA AI - FastAPI Production Backend Web Service
+  # =========================================================================
+  - type: web
+    name: hevika-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 2
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: CLOUD_MODE
+        value: true
+      - key: HOST
+        value: 0.0.0.0
+      - key: ALLOWED_ORIGINS
+        value: '["https://hevikafunds.in","https://www.hevikafunds.in","https://api.hevikafunds.in","https://hevika-frontend.onrender.com","https://hevika-backend.onrender.com","http://localhost:5173","tauri://localhost"]'
+      - key: AI_PROVIDER
+        value: groq
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_BACKUP_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_TIMEOUT_SECONDS
+        value: "30.0"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+
+  # =========================================================================
+  # 2. HEVIKA AI - Web Frontend & Landing Page Static Site
+  # =========================================================================
+  - type: web
+    name: hevika-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    autoDeploy: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: "camera=(), microphone=(), geolocation=()"
+    envVars:
+      - key: VITE_API_URL
+        value: https://api.hevikafunds.in

@@ -90,6 +90,32 @@ class OllamaService:
         return False
 
     @classmethod
+    async def pull_model_stream(cls, model_name: str) -> AsyncGenerator[Dict, None]:
+        """Stream progress updates for downloading an Ollama model."""
+        is_connected, _ = await cls.check_connection()
+        if not is_connected:
+            raise OllamaConnectionError("Ollama is not running. Cannot pull model.")
+
+        payload = {"name": model_name, "stream": True}
+        # Model pull can take several minutes depending on network bandwidth
+        async with cls._get_client(timeout=1800.0) as client:
+            async with client.stream("POST", "/api/pull", json=payload) as response:
+                if response.status_code != 200:
+                    err_msg = await response.aread()
+                    raise OllamaConnectionError(
+                        f"Ollama pull returned {response.status_code}: {err_msg.decode('utf-8', errors='ignore')}"
+                    )
+
+                async for line in response.aiter_lines():
+                    if not line:
+                        continue
+                    try:
+                        chunk = json.loads(line)
+                        yield chunk
+                    except json.JSONDecodeError:
+                        continue
+
+    @classmethod
     async def get_status(cls, preferred_model: Optional[str] = None) -> AIStatusResponse:
         """Provide comprehensive diagnostics for the local AI engine."""
         settings = get_settings()
@@ -150,9 +176,17 @@ class OllamaService:
         if not model_avail:
             raise OllamaModelNotFoundError(target_model)
 
+        # Apply bounded context management according to current performance mode
+        from app.services.ai_inference_optimizer import AIInferenceOptimizer
+        from app.services.performance_mode_service import PerformanceModeService
+        throttle = PerformanceModeService.get_runtime_throttle_parameters()
+        bounded_messages = AIInferenceOptimizer.prune_context_history(
+            messages, max_turns=throttle.get("max_context_history_turns", 10)
+        )
+
         payload = {
             "model": target_model,
-            "messages": messages,
+            "messages": bounded_messages,
             "stream": False,
             "options": {
                 "temperature": 0.7,
@@ -187,14 +221,26 @@ class OllamaService:
         if not model_avail:
             raise OllamaModelNotFoundError(target_model)
 
+        # Apply bounded context management
+        import time
+        from app.services.ai_inference_optimizer import AIInferenceOptimizer
+        from app.services.performance_mode_service import PerformanceModeService
+        throttle = PerformanceModeService.get_runtime_throttle_parameters()
+        bounded_messages = AIInferenceOptimizer.prune_context_history(
+            messages, max_turns=throttle.get("max_context_history_turns", 10)
+        )
+
         payload = {
             "model": target_model,
-            "messages": messages,
+            "messages": bounded_messages,
             "stream": True,
             "options": {
                 "temperature": 0.7,
             },
         }
+
+        t_start = time.perf_counter()
+        first_token_time: Optional[float] = None
 
         async with cls._get_client() as client:
             async with client.stream("POST", "/api/chat", json=payload) as response:
@@ -211,8 +257,13 @@ class OllamaService:
                         chunk = json.loads(line)
                         content = chunk.get("message", {}).get("content", "")
                         if content:
+                            if first_token_time is None:
+                                first_token_time = time.perf_counter()
                             yield content
                         if chunk.get("done", False):
+                            AIInferenceOptimizer.record_stream_chunk(
+                                target_model, first_token_time, t_start, chunk
+                            )
                             break
                     except json.JSONDecodeError:
                         continue

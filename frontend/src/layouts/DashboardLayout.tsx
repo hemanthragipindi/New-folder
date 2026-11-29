@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { Sidebar } from '../components/Sidebar';
 import { Header } from '../components/Header';
 import { StatusBar } from '../components/StatusBar';
-import { NavSectionId, BackendStatusState } from '../types';
+import { NavSectionId, BackendStatusState, UnifiedRuntimeStatus } from '../types';
 
 interface DashboardLayoutProps {
   currentSection: NavSectionId;
   onSelectSection: (section: NavSectionId) => void;
   status: BackendStatusState;
+  runtimeStatus?: UnifiedRuntimeStatus;
+  onOpenRuntimeModal?: () => void;
   onRefreshStatus: () => void;
   onReturnToAssistant?: () => void;
   children: React.ReactNode;
@@ -17,6 +19,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   currentSection,
   onSelectSection,
   status,
+  runtimeStatus,
+  onOpenRuntimeModal,
   onRefreshStatus,
   onReturnToAssistant,
   children,
@@ -45,7 +49,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           <div className="max-w-7xl mx-auto">{children}</div>
         </main>
 
-        <StatusBar status={status} />
+        <StatusBar
+          status={status}
+          runtimeStatus={runtimeStatus}
+          onOpenRuntimeModal={onOpenRuntimeModal}
+        />
       </div>
     </div>
   );

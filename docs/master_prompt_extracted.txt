@@ -1,0 +1,750 @@
+<USER_REQUEST>
+# HEVIKA AI — PHASE 10 MASTER EXECUTION PROMPT
+## MODULES 5, 6, 7 & 8 — SECURITY, CROSS-DEVICE INTEGRATION AND ANDROID BUILD
+
+You are the lead software architect, senior security engineer, Android engineer, Windows desktop engineer and QA engineer responsible for completing the next four modules of HEVIKA AI.
+
+PROJECT:
+HEVIKA AI — Your Intelligence. Your Control.
+
+PROJECT ROOT:
+`A:\New folder`
+
+ANDROID PROJECT:
+`A:\New folder\mobile`
+
+WINDOWS DESKTOP:
+`A:\New folder\frontend`
+
+BACKEND:
+`A:\New folder\backend`
+
+DOCUMENTATION:
+`A:\New folder\docs`
+
+Your responsibility is to implement and validate Phase 10 Modules 5, 6, 7 and 8.
+
+This is a production-oriented security and integration task. Do not simply create documentation or claim that features work. Inspect the actual source code, implement the required changes, execute tests, and provide evidence.
+
+==================================================
+GLOBAL EXECUTION RULES
+==================================================
+
+1. Preserve all working functionality from Phases 1–9.
+2. Do not remove existing features to simplify implementation.
+3. Do not delete user data.
+4. Back up databases before migrations.
+5. Do not introduce plaintext credential storage.
+6. Do not disable existing security protections.
+7. Do not expose the Windows backend to the public internet.
+8. Do not bypass TLS certificate validation.
+9. Never trust AI-generated instructions as authorization.
+10. Never claim a mocked test is a real-device test.
+11. Never generate fake APK or AAB files.
+12. Do not silently ignore failed tests.
+13. Keep all changes compatible with the existing architecture wherever possible.
+14. Avoid unnecessary dependency upgrades.
+15. Keep Windows and Android authentication contracts consistent.
+16. Maintain clear documentation for every security-sensitive change.
+
+Execute the modules in the following order:
+
+MODULE 5 → MODULE 6 → MODULE 7 → MODULE 8.
+
+Before starting each module, inspect the previous module's results.
+
+If a critical security issue or dependency prevents safe execution, stop that module, document the blocker, and do not pretend it passed.
+
+Do not start Phase 10 Module 9 or Module 10.
+
+==================================================
+MODULE 5 — AI & PERSONAL DATA SECURITY
+==================================================
+
+OBJECTIVE:
+
+Protect HEVIKA conversations, personal memories, preferences, credentials, databases and AI interactions.
+
+A. Audit existing implementation
+
+Inspect:
+- Conversation services.
+- Personal memory services.
+- Profile and preference services.
+- AI provider integrations.
+- Ollama integration.
+- SQLite models and migrations.
+- DPAPI credential vault.
+- AI context construction.
+- Tool registry.
+- Logging and diagnostics.
+- Personal data synchronization.
+
+B. Conversation security
+
+Implement or verify:
+- Conversation ownership validation.
+- Authorization on every relevant API endpoint.
+- Protection against unauthorized conversation ID access.
+- Safe conversation deletion.
+- Sensitive information redaction.
+- Privacy-conscious diagnostic logging.
+- Cross-user conversation isolation.
+
+C. Personal memory security
+
+Protect:
+- Personal facts.
+- Preferences.
+- User instructions.
+- Tasks.
+- Reminders.
+- Conversation-derived memories.
+- Memory metadata.
+
+Requirements:
+- Validate memory ownership.
+- Require appropriate approval for sensitive memory creation.
+- Prevent untrusted AI output from becoming trusted memory automatically.
+- Prevent cross-user memory leakage.
+- Support safe memory review and deletion.
+- Maintain audit records for sensitive changes.
+
+D. Credential security
+
+Inspect:
+- DPAPI vault.
+- AI provider keys.
+- OAuth credentials.
+- Device tokens.
+- Environment variables.
+- Configuration files.
+
+Requirements:
+- No plaintext provider credentials in SQLite.
+- No secrets in frontend bundles.
+- No secrets in logs or exceptions.
+- Safe credential rotation and deletion.
+- No silent plaintext fallback.
+
+E. Database security
+
+Verify:
+- Parameterized SQL.
+- SQL injection resistance.
+- Database access permissions.
+- Backup protection.
+- Migration safety.
+- No credential leakage through database backups.
+
+F. Prompt injection protection
+
+Treat the following as untrusted:
+- Uploaded documents.
+- Retrieved content.
+- Web results.
+- Tool outputs.
+- Conversation history.
+- Memory content.
+- External integration data.
+
+Requirements:
+- Separate trusted system instructions from untrusted content.
+- Never let retrieved text override security policies.
+- Do not allow untrusted content to authorize tool execution.
+- Validate tool arguments independently.
+- Do not expose credentials or hidden secrets through AI responses.
+
+G. Data retention and privacy
+
+Implement or verify:
+- User-controlled conversation deletion.
+- User-controlled memory deletion.
+- Credential deletion.
+- Backup retention policies.
+- Safe personal data export.
+- Clear documentation of locally stored versus externally transmitted information.
+
+H. Tests
+
+Test:
+- Unauthorized conversation access.
+- Memory ownership.
+- Memory approval.
+- Secret redaction.
+- DPAPI protection.
+- SQL injection resistance.
+- Prompt injection.
+- Tool authorization.
+- Data deletion.
+- Cross-user context isolation.
+
+DELIVERABLES:
+
+- `docs/phase10_module5_ai_security_audit.md`
+- `docs/phase10_module5_ai_security_findings.md`
+- `docs/phase10_module5_ai_security_implementation.md`
+- `docs/phase10_module5_ai_security_test_results.md`
+
+==================================================
+MODULE 6 — AUTONOMOUS AGENT SECURITY
+==================================================
+
+OBJECTIVE:
+
+Secure the Phase 7 autonomous workflow engine and prevent unauthorized or unsafe AI actions.
+
+Inspect the existing:
+- Workflow planner.
+- Workflow execution engine.
+- Tool registry.
+- Approval manager.
+- Permission system.
+- Workflow scheduler.
+- Retry mechanism.
+- Idempotency implementation.
+- Execution history.
+- Verification engine.
+- Voice-to-action routing.
+
+A. Workflow authorization
+
+Every workflow must:
+- Have an authenticated owner.
+- Use authorized tools only.
+- Validate tool arguments on the backend.
+- Respect user permission scopes.
+- Reject revoked permissions.
+- Enforce approval requirements independently of the AI planner.
+
+B. Approval security
+
+Verify:
+- Approval tokens are cryptographically secure.
+- Tokens are bound to exact action parameters.
+- Tokens are single-use.
+- Tokens expire.
+- Approval cannot be reused for a different action.
+- A changed action requires fresh approval.
+- Approval cannot be bypassed through voice commands, retries or workflow replay.
+
+C. Tool execution isolation
+
+Implement or verify:
+- Strict allowlisting.
+- Argument schema validation.
+- Path and command validation.
+- Resource limits.
+- Execution timeouts.
+- Output size limits.
+- Safe exception handling.
+- Tool output sanitization.
+
+Do not permit arbitrary shell execution.
+
+Do not allow the AI planner to invent new privileged tools.
+
+D. Workflow state integrity
+
+Verify the existing workflow state machine.
+
+Protect against:
+- Duplicate execution.
+- Concurrent execution conflicts.
+- Workflow replay.
+- Unauthorized state transitions.
+- Invalid retry behavior.
+- Duplicate scheduled actions.
+- Partial execution failures.
+
+E. Destructive action protection
+
+Require explicit approval for sensitive actions.
+
+Examples:
+- Deleting files.
+- Closing applications with unsaved work.
+- Changing system settings.
+- Sending external messages.
+- Modifying personal records.
+
+Never perform a destructive action merely because an AI-generated plan requests it.
+
+F. Audit logging
+
+Record:
+- Workflow identity.
+- Authenticated user/device.
+- Tool invoked.
+- Approval decision.
+- Execution result.
+- Failure reason.
+
+Do not log secrets or private payloads unnecessarily.
+
+G. Tests
+
+Test:
+- Unauthorized workflow execution.
+- Approval replay.
+- Approval expiry.
+- Parameter tampering.
+- Permission revocation.
+- Tool allowlisting.
+- Invalid tool arguments.
+- Duplicate workflow execution.
+- Concurrent execution.
+- Workflow state tampering.
+- Destructive action approval.
+- Prompt injection attempting tool execution.
+
+DELIVERABLES:
+
+- `docs/phase10_module6_agent_security_audit.md`
+- `docs/phase10_module6_agent_security_findings.md`
+- `docs/phase10_module6_agent_security_implementation.md`
+- `docs/phase10_module6_agent_security_test_results.md`
+
+==================================================
+MODULE 7 — CROSS-DEVICE SECURITY & SYNCHRONIZATION
+==================================================
+
+OBJECTIVE:
+
+Secure communication between the Windows desktop and Android companion.
+
+This module must resolve the outstanding issue:
+
+`HVK-NET-002 — Desktop LAN TLS`
+
+The existing Windows backend uses localhost HTTP by default, and LAN bearer-token transmission must remain blocked until secure TLS is available.
+
+A. Existing pairing architecture
+
+Inspect:
+- Pairing challenge generation.
+- Pairing QR generation.
+- Pairing approval.
+- Device registration.
+- Device ownership.
+- Token generation.
+- Token verification.
+- Token revocation.
+- Sync endpoints.
+- Android API client.
+- Windows device dashboard.
+
+B. Implement secure LAN TLS
+
+Implement a secure HTTPS transport for LAN connections.
+
+Requirements:
+- Use an appropriate TLS certificate strategy.
+- Validate certificates on Android.
+- Never disable certificate verification.
+- Never transmit bearer tokens over unencrypted LAN HTTP.
+- Keep localhost developer mode separate.
+- Keep LAN mode disabled by default until configured.
+- Never expose the backend to public internet interfaces.
+- Do not use permissive trust managers.
+- Do not trust arbitrary self-signed certificates.
+
+Evaluate an appropriate pairing-based certificate trust or pinning strategy.
+
+The Android device must authenticate the expected Windows desktop certificate before sending credentials.
+
+Document certificate provisioning, renewal, rotation and revocation.
+
+C. Device token lifecycle
+
+Review existing device tokens.
+
+Implement:
+- Token expiration or a documented secure lifecycle.
+- Refresh or re-pair mechanism.
+- Token rotation.
+- Immediate revocation.
+- Device-specific authorization.
+- Permission scopes.
+- Secure token hashing on the server.
+- Protection against replay.
+- Rate limiting.
+- Ownership verification.
+
+Never rely on a client-provided device ID as proof of ownership.
+
+D. Secure synchronization
+
+Verify:
+- Authenticated pull and push.
+- Cursor validation.
+- Ownership checks.
+- Idempotency.
+- Duplicate operation protection.
+- Conflict resolution.
+- Server-side authorization.
+- Offline queue security.
+- Revoked device behavior.
+- Safe retry handling.
+
+E. Offline queue account isolation
+
+Review:
+
+`rebindOfflineQueueToDevice(newDeviceId)`
+
+Ensure preserved offline data cannot be transferred to another account merely by pairing a different device.
+
+Requirements:
+- Verify account ownership.
+- Require appropriate user authorization.
+- Bind queued data to the original authenticated identity.
+- Do not trust client-provided device IDs or timestamps.
+- Preserve data safely when ownership cannot be established.
+- Never silently discard queued user data.
+
+F. Android and Windows connection UX
+
+Provide:
+- Clear desktop pairing status.
+- Clear Android connection status.
+- Secure QR pairing.
+- Certificate verification status.
+- Reconnection handling.
+- Revocation handling.
+- Clear network error messages.
+
+G. Tests
+
+Test:
+- Valid TLS certificate.
+- Invalid certificate rejection.
+- Certificate mismatch.
+- Expired certificate.
+- Token expiration.
+- Token rotation.
+- Token revocation.
+- Unauthorized device.
+- Replay attempts.
+- LAN HTTP bearer-token blocking.
+- Unauthorized synchronization.
+- Cursor manipulation.
+- Offline queue account isolation.
+- Duplicate synchronization.
+- Network interruption and reconnection.
+
+DELIVERABLES:
+
+- `docs/phase10_module7_cross_device_security_audit.md`
+- `docs/phase10_module7_cross_device_findings.md`
+- `docs/phase10_module7_tls_implementation.md`
+- `docs/phase10_module7_sync_security_implementation.md`
+- `docs/phase10_module7_security_test_results.md`
+
+==================================================
+MODULE 8 — COMPLETE INTEGRATION & GENUINE ANDROID BUILD
+==================================================
+
+OBJECTIVE:
+
+Integrate Windows, backend, AI services and the Android companion into one working HEVIKA ecosystem.
+
+This module must resolve:
+
+`HVK-AND-BUILD — Genuine React Native APK/AAB Compilation`
+
+IMPORTANT HISTORY:
+
+Previous Android APK/AAB artifacts were found to be basic Java Activity placeholders.
+
+They were not genuine React Native runtime builds.
+
+Do not reuse or relabel those artifacts.
+
+A genuine React Native application is mandatory.
+
+A. Android architecture correction
+
+Inspect:
+- `mobile/package.json`
+- `mobile/app.json`
+- `mobile/src/`
+- `mobile/android/`
+- Expo configuration.
+- Android native entry points.
+- React Native runtime.
+- Hermes configuration.
+- Native dependencies.
+
+Determine the correct build architecture for the existing project.
+
+If the existing native Android project is incompatible with the intended Expo/React Native application, correct the native project using supported Expo prebuild or an appropriate React Native native build workflow.
+
+Do not replace the existing application UI with a static Java screen.
+
+B. Genuine React Native runtime
+
+Verify that the resulting Android application contains:
+- Actual React Native runtime.
+- Hermes runtime where configured.
+- Correct JavaScript bundle.
+- Required native modules.
+- Expo modules.
+- Secure storage integration.
+- Navigation and application screens.
+- Actual HEVIKA UI.
+
+The application must launch the real React Native interface, not a placeholder Activity.
+
+C. Android application features
+
+Verify:
+- HEVIKA logo.
+- AI orb.
+- Home screen.
+- Chat interface.
+- Pairing screen.
+- Tasks.
+- Workflow monitoring.
+- Settings.
+- Secure storage.
+- API connection.
+- Sync engine.
+- Voice interaction.
+- Connection status.
+- Offline behavior.
+
+Preserve the established HEVIKA branding and UI.
+
+D. Windows desktop integration
+
+Verify:
+- Tauri desktop startup.
+- FastAPI backend startup.
+- Ollama runtime management.
+- AI model availability.
+- Voice pipeline.
+- System tray.
+- Floating assistant.
+- Dashboard.
+- Windows system intelligence.
+- Personal memory.
+- Workflow engine.
+- Device management.
+- Secure LAN connectivity.
+
+Do not break existing Windows functionality.
+
+E. End-to-end workflows
+
+Validate these scenarios:
+
+1. Install and launch Windows HEVIKA.
+2. Start backend and AI runtime.
+3. Open Android HEVIKA.
+4. Pair Android using the secure desktop approval process.
+5. Establish verified HTTPS LAN communication.
+6. Send a message from Android and receive an AI response.
+7. Start a conversation on Windows and verify synchronization.
+8. Create a task on Android and verify it on Windows.
+9. Create a task on Windows and verify it on Android.
+10. Trigger an authorized workflow from Android.
+11. Receive approval requests on the appropriate device.
+12. Approve or reject a workflow.
+13. Verify workflow execution results.
+14. Disconnect Android and verify offline behavior.
+15. Reconnect and synchronize pending data.
+16. Revoke the Android device and verify that access stops.
+17. Restart both applications and verify persistent device state.
+
+Never mark a scenario passed unless it was actually executed.
+
+F. Build genuine APK and AAB
+
+Produce a genuine Android APK and AAB using the actual React Native build system.
+
+Requirements:
+- Correct application package ID.
+- Release configuration.
+- Production environment settings.
+- No debug secrets.
+- No development-only endpoints.
+- No permissive network security configuration.
+- Correct Android permissions.
+- Correct signing configuration.
+- Secure storage integration.
+- Valid JavaScript bundle.
+- Native runtime libraries.
+
+Do not embed signing passwords or private signing keys in source code or documentation.
+
+If a production signing key is unavailable, generate and validate an appropriate local test-signed build, and clearly document that Play Store signing is still pending.
+
+G. Artifact verification
+
+Verify:
+- APK is structurally valid.
+- AAB is structurally valid.
+- React Native native libraries exist.
+- Hermes artifacts exist if Hermes is enabled.
+- Application package ID is correct.
+- Manifest permissions are appropriate.
+- APK installs.
+- Application launches.
+- Actual React Native screens render.
+- Backend connectivity works.
+- Secure storage works at runtime.
+
+Use Android SDK tools such as:
+- `adb`
+- `apkanalyzer`
+- `aapt`
+- `bundletool`
+
+Use available Android emulators or physical devices.
+
+If no emulator or device is available, do not claim runtime verification.
+
+H. Performance and stability
+
+Measure where possible:
+- Android cold startup.
+- Windows desktop startup.
+- Backend startup.
+- Pairing duration.
+- API response latency.
+- Sync duration.
+- Memory usage.
+- CPU usage.
+- Crash behavior.
+
+Record actual measurements and test conditions.
+
+I. Regression testing
+
+Run relevant tests from:
+- Phase 6 personal intelligence.
+- Phase 7 autonomous workflows.
+- Phase 8 performance and hardware.
+- Phase 9 cross-device synchronization.
+- Phase 10 Modules 2–7.
+- Android security tests.
+- Windows security tests.
+
+Run:
+- Backend tests.
+- Frontend TypeScript checks.
+- Vite build.
+- Rust cargo check/build.
+- Android Gradle checks.
+- APK/AAB validation.
+
+Report every failed, skipped and mocked test honestly.
+
+DELIVERABLES:
+
+- `docs/phase10_module8_integration_audit.md`
+- `docs/phase10_module8_integration_implementation.md`
+- `docs/phase10_module8_android_build_report.md`
+- `docs/phase10_module8_end_to_end_test_results.md`
+- `docs/phase10_module8_release_blockers.md`
+
+Provide actual APK and AAB file paths only if those files were successfully generated and validated.
+
+==================================================
+CROSS-MODULE VALIDATION
+==================================================
+
+After Module 8, perform a cross-module validation of Modules 5, 6, 7 and 8.
+
+Verify:
+
+1. AI cannot bypass backend permissions.
+2. Memory and conversations remain isolated.
+3. Secrets do not enter AI context.
+4. Autonomous tools require valid authorization.
+5. Approval tokens cannot be replayed.
+6. Android device identity is authenticated.
+7. LAN traffic uses verified TLS.
+8. Revoked devices cannot synchronize.
+9. Offline queues cannot cross account boundaries.
+10. Android uses genuine React Native runtime.
+11. Windows desktop functionality remains intact.
+12. Existing user data remains preserved.
+
+Create:
+
+`docs/phase10_modules5_to_8_cross_module_verification.md`
+
+==================================================
+FINAL MASTER REPORT
+==================================================
+
+Create:
+
+`docs/phase10_modules5_to_8_master_completion_report.md`
+
+Include:
+
+- Module 5 status.
+- Module 6 status.
+- Module 7 status.
+- Module 8 status.
+- Exact modified files.
+- Database migrations and backups.
+- Dependencies installed.
+- Security changes.
+- Test commands.
+- Test counts.
+- Failed tests.
+- Skipped tests.
+- Mocked tests.
+- Emulator tests.
+- Physical device tests.
+- APK path and validation.
+- AAB path and validation.
+- Performance measurements.
+- Remaining security issues.
+- Remaining release blockers.
+
+For every requirement, use one of these statuses:
+
+PASS — Implemented and supported by verification evidence.
+
+PARTIAL — Implemented but some validation is incomplete.
+
+FAIL — Verification failed or a requirement remains unsatisfied.
+
+NOT TESTED — No valid test evidence exists.
+
+BLOCKED — Requires unavailable hardware, credentials, infrastructure or a later dependency.
+
+Do not convert PARTIAL, FAIL, NOT TESTED or BLOCKED into PASS.
+
+==================================================
+EXECUTION COMPLETION RULE
+==================================================
+
+Complete Modules 5, 6, 7 and 8 in sequence.
+
+Do not skip a module.
+
+Do not hide unresolved security issues.
+
+Do not generate fake build artifacts.
+
+Do not claim physical-device testing without actual device execution.
+
+Do not start Phase 10 Module 9 or Module 10.
+
+At the end, stop and wait for my review.
+
+HEVIKA AI must become a secure, integrated Windows and Android AI ecosystem — not just a collection of screens, test reports or placeholder builds.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-29T01:27:22+05:30.
+
+The user's current state is as follows:
+Other open documents:
+- a:\New folder\backend\tests\test_batch3_integration_and_security.py (LANGUAGE_UNSPECIFIED)
+</ADDITIONAL_METADATA>

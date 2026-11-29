@@ -9,15 +9,22 @@ import {
   Clock,
   Sparkles,
 } from 'lucide-react';
-import { BackendStatusState, NavSectionId } from '../types';
+import { BackendStatusState, NavSectionId, UnifiedRuntimeStatus } from '../types';
 import { HPLogo } from '../components/HPLogo';
 
 interface HomePageProps {
   status: BackendStatusState;
+  runtimeStatus?: UnifiedRuntimeStatus;
   onNavigate: (section: NavSectionId) => void;
+  onOpenRuntimeModal?: () => void;
 }
 
-export const HomePage: React.FC<HomePageProps> = ({ status, onNavigate }) => {
+export const HomePage: React.FC<HomePageProps> = ({
+  status,
+  runtimeStatus,
+  onNavigate,
+  onOpenRuntimeModal,
+}) => {
   return (
     <div className="space-y-8 animate-fadeIn">
       {/* Hero Welcome Card */}
@@ -62,6 +69,15 @@ export const HomePage: React.FC<HomePageProps> = ({ status, onNavigate }) => {
               <Shield className="w-3.5 h-3.5 text-cyan-400" />
               <span>Review Security Matrix</span>
             </button>
+            {onOpenRuntimeModal && (
+              <button
+                onClick={onOpenRuntimeModal}
+                className="px-5 py-2 rounded-xl bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-300 text-xs font-mono border border-cyan-800 flex items-center justify-center gap-2 transition-colors"
+              >
+                <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Runtime Manager {runtimeStatus ? `(${runtimeStatus.ai_ready ? 'Ready' : 'Init'})` : ''}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

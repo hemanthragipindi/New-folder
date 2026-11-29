@@ -2,7 +2,6 @@
 
 from typing import AsyncGenerator
 import pytest
-import pytest_asyncio
 import httpx
 
 from app.db.database import init_db
@@ -15,9 +14,14 @@ def setup_test_db() -> None:
     init_db()
 
 
-@pytest_asyncio.fixture
-async def async_client() -> AsyncGenerator[httpx.AsyncClient, None]:
-    """Fixture providing an async httpx test client."""
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as client:
-        yield client
+try:
+    import pytest_asyncio
+
+    @pytest_asyncio.fixture
+    async def async_client() -> AsyncGenerator[httpx.AsyncClient, None]:
+        """Fixture providing an async httpx test client."""
+        transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 50000))
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as client:
+            yield client
+except ImportError:
+    pass

@@ -1,4 +1,4 @@
-"""Conversation service managing persistent chat history and context retrieval."""
+"""Conversation service managing persistent chat history, context retrieval, and personal data security."""
 
 import uuid
 from datetime import datetime, timezone
@@ -15,11 +15,14 @@ from app.models.ai import (
 
 
 class ConversationService:
-    """Data access and context management for conversations."""
+    """Data access, security, and context management for conversations."""
 
     @classmethod
     def create_conversation(
-        cls, title: Optional[str] = None, model: Optional[str] = None
+        cls,
+        title: Optional[str] = None,
+        model: Optional[str] = None,
+        owner_id: str = "primary_user",
     ) -> Conversation:
         settings = get_settings()
         conv_id = f"conv_{uuid.uuid4().hex[:12]}"
@@ -30,10 +33,10 @@ class ConversationService:
         with get_connection() as conn:
             conn.execute(
                 """
-                INSERT INTO conversations (id, title, model, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO conversations (id, title, model, created_at, updated_at, owner_id)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (conv_id, assigned_title, assigned_model, now, now),
+                (conv_id, assigned_title, assigned_model, now, now, owner_id),
             )
             conn.commit()
 
@@ -47,19 +50,33 @@ class ConversationService:
         )
 
     @classmethod
-    def list_conversations(cls) -> List[Conversation]:
-        """List all conversations ordered by updated_at descending."""
+    def list_conversations(cls, owner_id: Optional[str] = None) -> List[Conversation]:
+        """List conversations ordered by updated_at descending, filtered by owner if provided."""
         with get_connection() as conn:
-            cursor = conn.execute(
-                """
-                SELECT c.id, c.title, c.model, c.created_at, c.updated_at,
-                       COUNT(m.id) as message_count
-                FROM conversations c
-                LEFT JOIN messages m ON c.id = m.conversation_id
-                GROUP BY c.id
-                ORDER BY c.updated_at DESC
-                """
-            )
+            if owner_id:
+                cursor = conn.execute(
+                    """
+                    SELECT c.id, c.title, c.model, c.created_at, c.updated_at,
+                           COUNT(m.id) as message_count
+                    FROM conversations c
+                    LEFT JOIN messages m ON c.id = m.conversation_id
+                    WHERE c.owner_id = ?
+                    GROUP BY c.id
+                    ORDER BY c.updated_at DESC
+                    """,
+                    (owner_id,),
+                )
+            else:
+                cursor = conn.execute(
+                    """
+                    SELECT c.id, c.title, c.model, c.created_at, c.updated_at,
+                           COUNT(m.id) as message_count
+                    FROM conversations c
+                    LEFT JOIN messages m ON c.id = m.conversation_id
+                    GROUP BY c.id
+                    ORDER BY c.updated_at DESC
+                    """
+                )
             rows = cursor.fetchall()
 
         return [
@@ -75,12 +92,22 @@ class ConversationService:
         ]
 
     @classmethod
-    def get_conversation(cls, conversation_id: str) -> Optional[ConversationWithMessages]:
-        """Retrieve conversation by ID along with its chronological message history."""
+    def get_conversation(
+        cls, conversation_id: str, owner_id: Optional[str] = None
+    ) -> Optional[ConversationWithMessages]:
+        """Retrieve conversation by ID along with its chronological message history.
+        Enforces ownership validation if owner_id is provided.
+        """
         with get_connection() as conn:
-            conv_row = conn.execute(
-                "SELECT * FROM conversations WHERE id = ?", (conversation_id,)
-            ).fetchone()
+            if owner_id:
+                conv_row = conn.execute(
+                    "SELECT * FROM conversations WHERE id = ? AND owner_id = ?",
+                    (conversation_id, owner_id),
+                ).fetchone()
+            else:
+                conv_row = conn.execute(
+                    "SELECT * FROM conversations WHERE id = ?", (conversation_id,)
+                ).fetchone()
 
             if not conv_row:
                 return None
@@ -118,14 +145,30 @@ class ConversationService:
         )
 
     @classmethod
-    def delete_conversation(cls, conversation_id: str) -> bool:
-        """Delete a conversation and its messages. Returns False if not found."""
+    def delete_conversation(cls, conversation_id: str, owner_id: Optional[str] = None) -> bool:
+        """Delete a conversation and its messages. Returns False if not found or unauthorized."""
         with get_connection() as conn:
-            cursor = conn.execute(
-                "DELETE FROM conversations WHERE id = ?", (conversation_id,)
-            )
+            if owner_id:
+                cursor = conn.execute(
+                    "DELETE FROM conversations WHERE id = ? AND owner_id = ?",
+                    (conversation_id, owner_id),
+                )
+            else:
+                cursor = conn.execute(
+                    "DELETE FROM conversations WHERE id = ?", (conversation_id,)
+                )
             conn.commit()
             return cursor.rowcount > 0
+
+    @classmethod
+    def delete_all_conversations(cls, owner_id: str = "primary_user") -> int:
+        """Data retention purge: deletes all conversations and cascade messages for an owner."""
+        with get_connection() as conn:
+            cursor = conn.execute(
+                "DELETE FROM conversations WHERE owner_id = ?", (owner_id,)
+            )
+            conn.commit()
+            return cursor.rowcount
 
     @classmethod
     def add_message(
@@ -135,12 +178,15 @@ class ConversationService:
         content: str,
         tokens: Optional[int] = None,
     ) -> ChatMessage:
-        """Append a message to a conversation and update conversation timestamp/title."""
+        """Append a message to a conversation with sensitive credential scrubbing."""
+        # Scrub credentials from chat message history
+        from app.services.personal_memory_service import PersonalMemoryService
+        sanitized_content = PersonalMemoryService.sanitize_content(content)
+
         msg_id = f"msg_{uuid.uuid4().hex[:12]}"
         now = datetime.now(timezone.utc).isoformat()
 
         with get_connection() as conn:
-            # Check if conversation exists
             conv_row = conn.execute(
                 "SELECT id, title FROM conversations WHERE id = ?", (conversation_id,)
             ).fetchone()
@@ -148,20 +194,18 @@ class ConversationService:
             if not conv_row:
                 raise ResourceNotFoundError(f"Conversation '{conversation_id}' does not exist.")
 
-            # Insert message
             conn.execute(
                 """
                 INSERT INTO messages (id, conversation_id, role, content, created_at, tokens)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (msg_id, conversation_id, role.value, content, now, tokens),
+                (msg_id, conversation_id, role.value, sanitized_content, now, tokens),
             )
 
             # Auto-update title from first user message if title is default
             new_title = conv_row["title"]
             if conv_row["title"] == "New Conversation" and role == MessageRole.USER:
-                # Derive title from first 40 chars of message
-                clean_content = " ".join(content.strip().split())
+                clean_content = " ".join(sanitized_content.strip().split())
                 new_title = clean_content[:40] + ("..." if len(clean_content) > 40 else "")
 
             conn.execute(
@@ -178,7 +222,7 @@ class ConversationService:
             id=msg_id,
             conversation_id=conversation_id,
             role=role,
-            content=content,
+            content=sanitized_content,
             created_at=now,
             tokens=tokens,
         )
@@ -192,7 +236,6 @@ class ConversationService:
         actual_limit = limit or settings.MAX_CONTEXT_MESSAGES
 
         with get_connection() as conn:
-            # Query last N messages ordered by created_at DESC, then reverse to ASC
             cursor = conn.execute(
                 """
                 SELECT id, conversation_id, role, content, created_at, tokens

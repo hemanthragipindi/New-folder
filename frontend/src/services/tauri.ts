@@ -163,6 +163,71 @@ class TauriService {
     }
     return false;
   }
+
+  public async getRuntimeStatus(): Promise<import('../types').UnifiedRuntimeStatus | null> {
+    if (this.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        return await invoke<import('../types').UnifiedRuntimeStatus>('get_runtime_status');
+      } catch (err) {
+        console.warn('Failed to get runtime status from Tauri:', err);
+      }
+    }
+    return null;
+  }
+
+  public async retryRuntimeStartup(): Promise<void> {
+    if (this.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('retry_runtime_startup');
+      } catch (err) {
+        console.warn('Failed to retry runtime startup:', err);
+      }
+    }
+  }
+
+  public async getRuntimeDiagnostics(): Promise<string> {
+    if (this.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        return await invoke<string>('get_runtime_diagnostics');
+      } catch (err) {
+        console.warn('Failed to get runtime diagnostics:', err);
+        return `Diagnostic retrieval failed: ${String(err)}`;
+      }
+    }
+    return 'Diagnostics not available in web preview mode.';
+  }
+
+  public async setStopOllamaOnExit(stop: boolean): Promise<void> {
+    if (this.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('set_stop_ollama_on_exit', { stop });
+      } catch (err) {
+        console.warn('Failed to set stop_ollama_on_exit:', err);
+      }
+    }
+  }
+
+  public async listenToRuntimeStatus(
+    callback: (status: import('../types').UnifiedRuntimeStatus) => void
+  ): Promise<() => void> {
+    if (this.isTauri()) {
+      try {
+        const { listen } = await import('@tauri-apps/api/event');
+        const unlisten = await listen<import('../types').UnifiedRuntimeStatus>(
+          'runtime://status-updated',
+          (event) => callback(event.payload)
+        );
+        return unlisten;
+      } catch (err) {
+        console.warn('Failed to listen to runtime status event:', err);
+      }
+    }
+    return () => {};
+  }
 }
 
 export const tauriService = new TauriService();

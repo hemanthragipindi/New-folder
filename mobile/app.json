@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "HEVIKA AI",
+    "slug": "hevika-ai",
+    "version": "0.5.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#07090e"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ai.hevika.companion"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#07090e"
+      },
+      "package": "ai.hevika.companion",
+      "versionCode": 1,
+      "allowBackup": false,
+      "permissions": [
+        "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "CAMERA",
+        "RECORD_AUDIO",
+        "VIBRATE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

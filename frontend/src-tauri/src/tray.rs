@@ -78,15 +78,21 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             "exit" => {
-                // Terminate backend and exit
-                let client = reqwest::Client::new();
-                tauri::async_runtime::spawn(async move {
-                    let _ = client
-                        .post("http://127.0.0.1:8000/api/v1/assistant/dismiss")
-                        .send()
-                        .await;
-                });
+                crate::runtime_manager::RuntimeLogger::log("DESKTOP", "Tray menu 'Exit HEVIKA' clicked by user.");
+                crate::IS_EXITING.store(true, std::sync::atomic::Ordering::SeqCst);
+
+                // Terminate runtime services (backend tree + managed Ollama per policy)
+                crate::runtime_manager::RuntimeManager::shutdown();
+
+                // Destroy all windows so CloseRequested is not intercepted
+                for (label, window) in app.webview_windows() {
+                    crate::runtime_manager::RuntimeLogger::log("DESKTOP", &format!("Destroying window '{}' before exit.", label));
+                    let _ = window.destroy();
+                }
+
+                crate::runtime_manager::RuntimeLogger::log("DESKTOP", "Invoking app.exit(0) and terminating process cleanly.");
                 app.exit(0);
+                std::process::exit(0);
             }
             _ => {}
         })

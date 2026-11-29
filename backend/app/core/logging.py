@@ -27,7 +27,7 @@ def setup_logging(log_level: str = "INFO", log_file: str | None = None) -> None:
     root_logger.setLevel(level)
 
     # Avoid duplicate handlers if setup_logging is called multiple times
-    if not root_logger.handlers:
+    if not root_logger.handlers and sys.stdout is not None:
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setLevel(level)
         console_handler.setFormatter(formatter)
@@ -36,6 +36,10 @@ def setup_logging(log_level: str = "INFO", log_file: str | None = None) -> None:
     if log_file:
         try:
             log_path = Path(log_file)
+            if not log_path.is_absolute() and getattr(sys, "frozen", False):
+                appdata = os.environ.get("APPDATA")
+                if appdata:
+                    log_path = Path(appdata) / "HEVIKA" / log_path
             log_path.parent.mkdir(parents=True, exist_ok=True)
             file_handler = logging.FileHandler(str(log_path), encoding="utf-8")
             file_handler.setLevel(level)
