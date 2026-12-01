@@ -105,3 +105,17 @@ test('Withdrawn release, downgrade prevention, and offline fallback work safely'
   assert.equal(offline.shouldBlockApp, false);
   assert.equal(offline.showBanner, true);
 });
+
+test('Unsigned Windows release never triggers mandatory automatic updater block', () => {
+  const unsignedWin = basePolicy({
+    platform: 'windows',
+    signed: false,
+    updater_eligible: false,
+    mandatory_update: true,
+    enforcement_level: 'mandatory',
+  });
+  const gate = evaluateClientUpdateGate(unsignedWin, '0.4.0', null);
+  assert.equal(gate.shouldBlockApp, false);
+  assert.equal(gate.status, 'reminder');
+  assert.equal(gate.canDismiss, true);
+});

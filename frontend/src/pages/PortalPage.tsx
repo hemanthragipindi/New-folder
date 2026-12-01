@@ -324,7 +324,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard }) =>
                   </div>
                 </div>
                 <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-cyan-950/60 border border-cyan-500/30 text-cyan-300">
-                  NSIS (.exe)
+                  {manifest.windows.signed ? 'Signed NSIS (.exe)' : 'NSIS (.exe) • Unsigned'}
                 </span>
               </div>
 
@@ -373,6 +373,14 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard }) =>
               )}
 
               {renderDownloadButton(manifest.windows, 'Windows Installer')}
+
+              {manifest.windows.verified && manifest.windows.download_url && !manifest.windows.signed && (
+                <p className="text-[11px] text-amber-300/90">
+                  Integrity verified via SHA-256 checksum. Authenticode publisher code signing is not
+                  yet attached (`NotSigned`), so Windows SmartScreen may ask for confirmation and
+                  automatic in-app mandatory updates remain paused.
+                </p>
+              )}
             </div>
 
             {/* Android APK Card */}

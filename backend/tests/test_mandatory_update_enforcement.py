@@ -257,3 +257,37 @@ async def test_admin_endpoints_reject_ordinary_users_and_preserve_user_data(monk
             f"/api/v1/ai/conversations/{conv_id}",
             headers={"Authorization": f"Bearer {user_token}"},
         )
+
+
+def test_unsigned_windows_release_keeps_download_url_but_blocks_mandatory_updater():
+    """Verify SHA-256 verified unsigned Windows package is downloadable without enabling mandatory auto-install."""
+    old_pub = datetime(2026, 12, 1, 0, 0, 0, tzinfo=timezone.utc)
+    UpdatePolicyService.publish_release(
+        platform="windows",
+        latest_version="0.5.0",
+        minimum_supported_version="0.4.0",
+        release_published_at=old_pub.isoformat(),
+        download_url="https://github.com/hemanthragipindi/New-folder/releases/download/v1.0.0/HEVIKA.AI_0.4.0_x64-setup.exe",
+        sha256="3" * 64,
+        verified=True,
+        signed=False,
+        updated_by="release_pipeline",
+    )
+
+    manifest = UpdatePolicyService.get_full_manifest()
+    assert manifest["windows"]["verified"] is True
+    assert manifest["windows"]["signed"] is False
+    assert manifest["windows"]["updater_eligible"] is False
+    assert manifest["windows"]["download_url"] is not None
+
+    eval_res = UpdatePolicyService.evaluate_update(
+        "windows",
+        "0.4.0",
+        now_utc=old_pub + timedelta(hours=72),
+    )
+    assert eval_res["update_available"] is True
+    assert eval_res["verified"] is True
+    assert eval_res["signed"] is False
+    assert eval_res["updater_eligible"] is False
+    assert eval_res["mandatory_update"] is False
+    assert eval_res["enforcement_level"] == "reminder"

@@ -68,6 +68,12 @@ export const UpdateGateOverlay: React.FC<UpdateGateOverlayProps> = ({
 
   const handleDownloadAndInstall = async () => {
     if (!policy) return;
+    if (policy.platform === 'windows' && (!policy.signed || policy.updater_eligible === false)) {
+      setErrorMsg(
+        'Automatic native installation is disabled because the current Windows installer is Authenticode NotSigned. Please download manually from the official portal and verify the SHA-256 checksum.'
+      );
+      return;
+    }
     if (!policy.verified || !policy.download_url || !policy.sha256) {
       setErrorMsg(
         'A verified installer download URL or SHA-256 checksum is not available yet. Please open the official portal or retry shortly.'
@@ -84,13 +90,13 @@ export const UpdateGateOverlay: React.FC<UpdateGateOverlayProps> = ({
         expectedSha256: policy.sha256,
         targetVersion: policy.latest_version,
         expectedThumbprint: policy.signature_thumbprint,
-        requireSignature: Boolean(policy.signed),
+        requireSignature: true,
       });
       setVerifiedArtifact(artifact);
       await tauriService.installVerifiedUpdate(
         artifact.installer_path,
         artifact.sha256,
-        Boolean(policy.signed)
+        true
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -266,7 +272,9 @@ export const UpdateGateOverlay: React.FC<UpdateGateOverlayProps> = ({
 
           {verifiedArtifact && (
             <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/35 px-3.5 py-2.5 text-xs text-emerald-200">
-              Verified SHA-256 &amp; Signature ({verifiedArtifact.signature_status}). Launching installer...
+              {verifiedArtifact.signature_verified
+                ? `Verified SHA-256 & Authenticode Signature (${verifiedArtifact.signature_status}). Launching installer...`
+                : `Verified SHA-256 checksum (Authenticode: ${verifiedArtifact.signature_status}).`}
             </div>
           )}
 

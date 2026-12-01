@@ -27,6 +27,7 @@ export interface ServerUpdateCheckResponse {
   message?: string;
   verified: boolean;
   signed: boolean;
+  updater_eligible?: boolean;
   filename?: string | null;
   size_bytes?: number;
   sha256?: string | null;
@@ -139,8 +140,28 @@ export function evaluateClientUpdateGate(
     };
   }
 
+  const windowsUnsignedAutoInstallBlocked =
+    policy.platform === 'windows' && (!policy.signed || policy.updater_eligible === false);
+
   const hasMandatoryDeadlineOrCritical =
-    policy.mandatory_update === true || policy.enforcement_level === 'mandatory';
+    (policy.mandatory_update === true || policy.enforcement_level === 'mandatory') &&
+    !windowsUnsignedAutoInstallBlocked;
+
+  if (windowsUnsignedAutoInstallBlocked && (policy.mandatory_update === true || policy.enforcement_level === 'mandatory')) {
+    return {
+      status: 'reminder',
+      shouldBlockApp: false,
+      showBanner: true,
+      canDismiss: true,
+      headline: `HEVIKA AI v${policy.latest_version} Available on Portal`,
+      detail:
+        policy.message ||
+        'Download manually from https://ai.hevikafunds.in (SHA-256 verified; automatic installer requires Authenticode signing).',
+      countdownLabel: 'Manual download',
+      policy,
+      offlineError: null,
+    };
+  }
 
   if (hasMandatoryDeadlineOrCritical) {
     return {

@@ -187,7 +187,14 @@ class UpdatePolicyService:
         win = cls.get_platform_policy("windows")
         and_p = cls.get_platform_policy("android")
 
-        def _public_block(p: Dict[str, Any], orig: Dict[str, Any]) -> Dict[str, Any]:
+        def _public_block(platform_name: str, p: Dict[str, Any], orig: Dict[str, Any]) -> Dict[str, Any]:
+            is_verified = bool(p["verified"])
+            is_signed = bool(p["signed"])
+            has_dl = bool(is_verified and p.get("download_url"))
+            updater_ok = bool(
+                (has_dl and (platform_name != "windows" or is_signed))
+                or (p.get("distribution_channel") == "play_store" and bool(p.get("play_store_url")))
+            )
             merged = dict(orig)
             merged.update({
                 "version": p["latest_version"],
@@ -201,12 +208,13 @@ class UpdatePolicyService:
                 "filename": p["filename"],
                 "size_bytes": p["size_bytes"],
                 "sha256": p["sha256"],
-                "download_url": p["download_url"] if p["verified"] else None,
+                "download_url": p["download_url"] if is_verified else None,
                 "signature_thumbprint": p["signature_thumbprint"],
                 "play_store_url": p["play_store_url"],
                 "distribution_channel": p["distribution_channel"],
-                "verified": p["verified"],
-                "signed": p["signed"],
+                "verified": is_verified,
+                "signed": is_signed,
+                "updater_eligible": updater_ok,
                 "release_notes": p["release_notes"],
             })
             return merged
@@ -216,8 +224,8 @@ class UpdatePolicyService:
             "portal_url": base.get("portal_url", "https://ai.hevikafunds.in"),
             "api_url": base.get("api_url", "https://hevika-ai.onrender.com"),
             "updated_at": max(win.get("updated_at", ""), and_p.get("updated_at", "")) or base.get("updated_at"),
-            "windows": _public_block(win, base.get("windows", {})),
-            "android": _public_block(and_p, base.get("android", {})),
+            "windows": _public_block("windows", win, base.get("windows", {})),
+            "android": _public_block("android", and_p, base.get("android", {})),
         }
 
     @classmethod
@@ -493,9 +501,13 @@ class UpdatePolicyService:
         critical = bool(policy["critical_security_update"])
         withdrawn = bool(policy["withdrawn"])
         verified = bool(policy["verified"])
+        signed = bool(policy["signed"])
         has_verified_download = bool(verified and policy.get("download_url")) or (
             policy.get("distribution_channel") == "play_store" and bool(policy.get("play_store_url"))
         )
+        # Separate public portal download availability (SHA-256 verified) from automatic native-updater
+        # eligibility: Windows native auto-install requires Authenticode signing unless manually downloaded.
+        updater_eligible = bool(has_verified_download and (platform != "windows" or signed))
 
         cur_tuple = parse_version(current_version) if current_version else None
         latest_tuple = parse_version(latest_version)
@@ -551,15 +563,27 @@ class UpdatePolicyService:
                 mandatory_update = False
                 message = f"Optional update available (48h grace window: {hours_remaining:.1f}h remaining)."
 
-            # Safety guard: do not hard-lock users out if no verified downloadable binary or Play Store link exists yet
-            if mandatory_update and not has_verified_download:
-                logger.warning(
-                    f"Mandatory update threshold reached for {platform} v{latest_version}, "
-                    "but no verified download asset is published yet; holding as reminder."
-                )
-                enforcement_level = "reminder"
-                mandatory_update = False
-                message = "Update required soon; awaiting verified installer artifact availability."
+            # Safety guard: do not activate mandatory auto-update without an updater-eligible signed binary
+            if mandatory_update and not updater_eligible:
+                if platform == "windows" and has_verified_download and not signed:
+                    logger.warning(
+                        f"Mandatory update threshold reached for unsigned Windows v{latest_version}; "
+                        "keeping automatic updater enforcement inactive until installer is Authenticode-signed."
+                    )
+                    enforcement_level = "reminder"
+                    mandatory_update = False
+                    message = (
+                        "Update available via official download portal (SHA-256 verified, Authenticode unsigned). "
+                        "Automatic mandatory update installation is paused pending Authenticode signing."
+                    )
+                else:
+                    logger.warning(
+                        f"Mandatory update threshold reached for {platform} v{latest_version}, "
+                        "but no verified download asset is published yet; holding as reminder."
+                    )
+                    enforcement_level = "reminder"
+                    mandatory_update = False
+                    message = "Update required soon; awaiting verified installer artifact availability."
 
         return {
             "success": True,
@@ -582,7 +606,8 @@ class UpdatePolicyService:
             "is_downgrade_blocked": is_downgrade_blocked,
             "message": message,
             "verified": verified,
-            "signed": bool(policy["signed"]),
+            "signed": signed,
+            "updater_eligible": updater_eligible,
             "filename": policy["filename"],
             "size_bytes": policy["size_bytes"],
             "sha256": policy["sha256"],
