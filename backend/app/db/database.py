@@ -42,6 +42,15 @@ def _translate_sql_for_postgres(sql: str) -> str:
         if "ON CONFLICT" not in translated.upper():
             translated = translated.rstrip('; \t\r\n') + " ON CONFLICT DO NOTHING;"
 
+    # Convert INSERT OR REPLACE INTO to INSERT INTO ... ON CONFLICT DO NOTHING (or existing conflict)
+    if "INSERT OR REPLACE INTO" in translated.upper():
+        translated = re.sub(r'INSERT\s+OR\s+REPLACE\s+INTO', 'INSERT INTO', translated, flags=re.IGNORECASE)
+        if "ON CONFLICT" not in translated.upper():
+            if "PRIMARY KEY" in translated.upper() or "ID" in translated.upper():
+                translated = translated.rstrip('; \t\r\n') + " ON CONFLICT (id) DO NOTHING;"
+            else:
+                translated = translated.rstrip('; \t\r\n') + " ON CONFLICT DO NOTHING;"
+
     return translated
 
 
@@ -602,12 +611,67 @@ def _init_postgres_db(database_url: str) -> None:
                 source_device_id TEXT NOT NULL DEFAULT 'desktop'
             );
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                email TEXT NOT NULL UNIQUE,
+                display_name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                device_id TEXT,
+                token_hash TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                last_used_at TEXT NOT NULL,
+                revoked_at TEXT,
+                user_agent TEXT
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS registered_devices (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                device_name TEXT NOT NULL,
+                device_type TEXT NOT NULL DEFAULT 'windows',
+                platform TEXT,
+                app_version TEXT,
+                created_at TEXT NOT NULL,
+                last_seen_at TEXT NOT NULL,
+                revoked_at TEXT
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS wakeword_settings (
+                id TEXT PRIMARY KEY,
+                enabled INTEGER NOT NULL DEFAULT 0,
+                active_model TEXT NOT NULL DEFAULT 'hey_jarvis',
+                wake_phrase TEXT NOT NULL DEFAULT 'Hey HEVIKA',
+                custom_model_path TEXT,
+                threshold REAL NOT NULL DEFAULT 0.5,
+                device_index INTEGER,
+                updated_at TEXT NOT NULL
+            );
+        """)
+
+        try:
+            conn.execute("ALTER TABLE paired_devices ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';")
+        except Exception:
+            pass
 
         # Performance Indexes
         indexes = [
             "CREATE INDEX IF NOT EXISTS idx_personal_audit_created ON personal_data_audit_log(created_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_messages_conversation_id ON messages(conversation_id, created_at);",
             "CREATE INDEX IF NOT EXISTS idx_conversations_updated_at ON conversations(updated_at DESC);",
+            "CREATE INDEX IF NOT EXISTS idx_conversations_owner_id ON conversations(owner_id, updated_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_action_audit_created_at ON action_audit_log(created_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_memories_status_category ON personal_memories(status, category, approval_status);",
@@ -626,6 +690,9 @@ def _init_postgres_db(database_url: str) -> None:
             "CREATE INDEX IF NOT EXISTS idx_pairing_sessions_token ON pairing_sessions(qr_token, status);",
             "CREATE INDEX IF NOT EXISTS idx_sync_log_timestamp ON sync_change_log(timestamp DESC);",
             "CREATE INDEX IF NOT EXISTS idx_sync_log_entity ON sync_change_log(entity_type, entity_id);",
+            "CREATE INDEX IF NOT EXISTS idx_user_sessions_token ON user_sessions(token_hash);",
+            "CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);",
+            "CREATE INDEX IF NOT EXISTS idx_registered_devices_user ON registered_devices(user_id);",
         ]
         for idx in indexes:
             conn.execute(idx)
@@ -1227,6 +1294,63 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
             CREATE INDEX IF NOT EXISTS idx_sync_log_entity
             ON sync_change_log(entity_type, entity_id);
         """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                email TEXT NOT NULL UNIQUE,
+                display_name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                device_id TEXT,
+                token_hash TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                last_used_at TEXT NOT NULL,
+                revoked_at TEXT,
+                user_agent TEXT
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS registered_devices (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                device_name TEXT NOT NULL,
+                device_type TEXT NOT NULL DEFAULT 'windows',
+                platform TEXT,
+                app_version TEXT,
+                created_at TEXT NOT NULL,
+                last_seen_at TEXT NOT NULL,
+                revoked_at TEXT
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS wakeword_settings (
+                id TEXT PRIMARY KEY,
+                enabled INTEGER NOT NULL DEFAULT 0,
+                active_model TEXT NOT NULL DEFAULT 'hey_jarvis',
+                wake_phrase TEXT NOT NULL DEFAULT 'Hey HEVIKA',
+                custom_model_path TEXT,
+                threshold REAL NOT NULL DEFAULT 0.5,
+                device_index INTEGER,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        try:
+            conn.execute("ALTER TABLE paired_devices ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';")
+        except Exception:
+            pass
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_user_sessions_token ON user_sessions(token_hash);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_registered_devices_user ON registered_devices(user_id);")
 
         # Performance Indexes for sub-millisecond query execution
         conn.execute("CREATE INDEX IF NOT EXISTS idx_conversations_updated_at ON conversations(updated_at DESC);")

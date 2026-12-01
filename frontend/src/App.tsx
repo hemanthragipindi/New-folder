@@ -3,6 +3,7 @@ import { FloatingAssistantOverlay } from './components/FloatingAssistantOverlay'
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { DesktopTitleBar } from './components/DesktopTitleBar';
 import { RuntimeStatusModal } from './components/RuntimeStatusModal';
+import { PortalPage } from './pages/PortalPage';
 import { useBackendStatus } from './hooks/useBackendStatus';
 import { useRuntimeStatus } from './hooks/useRuntimeStatus';
 import { NavSectionId, AppViewMode } from './types';
@@ -28,7 +29,9 @@ import { SettingsPage } from './pages/SettingsPage';
 
 export const App: React.FC = () => {
   const initialMode = tauriService.getInitialWindowMode();
-  const [viewMode, setViewMode] = useState<AppViewMode>(initialMode === 'dashboard' ? 'dashboard' : 'overlay');
+  const [viewMode, setViewMode] = useState<AppViewMode>(
+    initialMode === 'dashboard' ? 'dashboard' : initialMode === 'assistant' ? 'overlay' : 'portal'
+  );
   const [currentSection, setCurrentSection] = useState<NavSectionId>('home');
   const [isRuntimeModalOpen, setIsRuntimeModalOpen] = useState<boolean>(false);
 
@@ -37,8 +40,19 @@ export const App: React.FC = () => {
     status: runtimeStatus,
     isRetrying,
     retryStartup,
-    setStopOllamaOnExit,
   } = useRuntimeStatus();
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const body = document.body;
+    if (viewMode === 'overlay') {
+      root.classList.add('hevika-overlay-transparent');
+      body.classList.add('hevika-overlay-transparent');
+    } else {
+      root.classList.remove('hevika-overlay-transparent');
+      body.classList.remove('hevika-overlay-transparent');
+    }
+  }, [viewMode]);
 
   // Synchronize hash changes (e.g. from native tray menu shortcuts like #/settings or #/voice)
   useEffect(() => {
@@ -88,19 +102,21 @@ export const App: React.FC = () => {
     }
   };
 
-  // If in primary floating overlay mode:
+  // If in web portal mode (ai.hevikafunds.in):
+  if (viewMode === 'portal') {
+    return <PortalPage onOpenWebDashboard={() => setViewMode('dashboard')} />;
+  }
+
+  // If in primary floating overlay mode (transparent Siri-style orb):
   if (viewMode === 'overlay') {
     return (
-      <div className="flex flex-col h-screen w-screen overflow-hidden bg-transparent">
-        <DesktopTitleBar title="HEVIKA Assistant" isFloatingAssistant={true} />
-        <div className="flex-1 overflow-hidden">
-          <FloatingAssistantOverlay
-            backendStatus={backendStatus}
-            runtimeStatus={runtimeStatus}
-            onOpenDashboard={handleOpenDashboard}
-            onOpenRuntimeModal={() => setIsRuntimeModalOpen(true)}
-          />
-        </div>
+      <div className="h-screen w-screen overflow-hidden bg-transparent">
+        <FloatingAssistantOverlay
+          backendStatus={backendStatus}
+          runtimeStatus={runtimeStatus}
+          onOpenDashboard={handleOpenDashboard}
+          onOpenRuntimeModal={() => setIsRuntimeModalOpen(true)}
+        />
         <RuntimeStatusModal
           isOpen={isRuntimeModalOpen}
           onClose={() => setIsRuntimeModalOpen(false)}
@@ -156,7 +172,6 @@ export const App: React.FC = () => {
         return (
           <SettingsPage
             runtimeStatus={runtimeStatus}
-            onSetStopOllamaOnExit={setStopOllamaOnExit}
             onOpenRuntimeModal={() => setIsRuntimeModalOpen(true)}
           />
         );

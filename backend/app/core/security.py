@@ -142,6 +142,7 @@ class LANSecurityManager:
     PUBLIC_PREFIXES: List[str] = [
         "/",
         "/health",
+        "/api/v1/health",
         "/docs",
         "/openapi.json",
         "/redoc",
@@ -158,6 +159,8 @@ class LANSecurityManager:
     ALLOWED_CLOUD_PREFIXES: List[str] = [
         "/api/v1/ai/",
         "/api/v1/chat",
+        "/api/v1/auth/",
+        "/api/v1/updates/",
         "/api/v1/pairing/",
         "/api/v1/sync/",
         "/api/v1/info",
@@ -267,6 +270,15 @@ class LANSecurityManager:
 def enforce_loopback_only(request: Request) -> None:
     """FastAPI dependency ensuring an endpoint is strictly callable from localhost."""
     client_ip = request.client.host if request.client else "unknown"
+    raw_xff = request.headers.get("x-forwarded-for") if hasattr(request, "headers") else None
+    if isinstance(raw_xff, str) and raw_xff.strip():
+        origin_ip = raw_xff.split(",")[0].strip()
+        if not LANSecurityManager.is_loopback(origin_ip):
+            logger.warning(f"Security block: forwarded client {origin_ip} attempted administrative desktop endpoint {request.url.path}")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Administrative desktop endpoints are restricted to localhost.",
+            )
     if not LANSecurityManager.is_loopback(client_ip):
         logger.warning(f"Security block: remote client {client_ip} attempted administrative desktop endpoint {request.url.path}")
         raise HTTPException(

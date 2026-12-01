@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { apiService } from '../services/api';
+import { CloudAccountPanel } from '../components/CloudAccountPanel';
 import { PairedDeviceItem, PendingPairingRequest, PairingStartResponse, SyncStatusResponse } from '../types';
 
 export const DevicesPage: React.FC = () => {
@@ -210,6 +211,9 @@ export const DevicesPage: React.FC = () => {
           </button>
         </div>
       )}
+
+      {/* Cloud Account & Owned Devices Panel */}
+      <CloudAccountPanel />
 
       {/* Pending Incoming Approval Banner */}
       {pendingRequests.length > 0 && (

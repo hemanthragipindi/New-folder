@@ -10,8 +10,6 @@ import {
   Square,
   AlertTriangle,
   RefreshCw,
-  Copy,
-  Check,
   Sparkles,
 } from 'lucide-react';
 import { SectionHeader } from '../components/SectionHeader';
@@ -30,11 +28,10 @@ export const ChatPage: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState<string>('');
   const [models, setModels] = useState<ModelInfo[]>([]);
-  const [selectedModel, setSelectedModel] = useState<string>('llama3.2:latest');
+  const [selectedModel, setSelectedModel] = useState<string>('openai/gpt-oss-120b');
   const [aiStatus, setAiStatus] = useState<AIStatusResponse | null>(null);
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [streamBuffer, setStreamBuffer] = useState<string>('');
-  const [copiedCmd, setCopiedCmd] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -233,19 +230,13 @@ export const ChatPage: React.FC = () => {
     }
   };
 
-  const copyToClipboard = (cmd: string) => {
-    navigator.clipboard.writeText(cmd);
-    setCopiedCmd(true);
-    setTimeout(() => setCopiedCmd(false), 2000);
-  };
-
   return (
     <div className="space-y-6 animate-fadeIn">
       <SectionHeader
         icon={MessageSquare}
         title="AI Chat & Memory"
-        subtitle="Private on-device LLM conversations powered by local Ollama and persistent SQLite context"
-        badge="Phase 2 Engine Live"
+        subtitle="Cloud-powered Groq conversations (openai/gpt-oss-120b) via https://ai-api.hevikafunds.in"
+        badge="Cloud AI Live"
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 h-[720px]">
@@ -319,57 +310,50 @@ export const ChatPage: React.FC = () => {
                 {models.length > 0 ? (
                   models.map((m) => (
                     <option key={m.name} value={m.name}>
-                      {m.name} ({m.parameter_size || 'local'})
+                      {m.name} ({m.parameter_size || 'Cloud'})
                     </option>
                   ))
                 ) : (
-                  <option value="llama3.2:latest">llama3.2:latest (Default)</option>
+                  <>
+                    <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (Primary)</option>
+                    <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (Backup)</option>
+                  </>
                 )}
               </select>
             </div>
 
-            {/* Ollama Status Badge */}
+            {/* Cloud AI Status Badge */}
             <div className="flex items-center gap-2">
               {aiStatus?.is_connected ? (
                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/50 border border-emerald-700/50 text-[11px] font-mono text-emerald-300">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Ollama Online</span>
-                  <span className="text-slate-500">v{aiStatus.ollama_version || '0.5'}</span>
+                  <span>Groq Cloud Online</span>
                 </div>
               ) : (
                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-950/40 border border-amber-700/50 text-[11px] font-mono text-amber-300">
                   <AlertTriangle className="w-3 h-3 text-amber-400" />
-                  <span>Ollama Standby</span>
+                  <span>Cloud Reconnecting</span>
                 </div>
               )}
 
               <button
                 onClick={refreshAIInfo}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-slate-900 transition-colors"
-                title="Refresh Model & Engine Status"
+                title="Refresh Cloud AI Status"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          {/* Diagnostic Banner if Ollama is not running */}
+          {/* Diagnostic Banner if Cloud is unreachable */}
           {aiStatus && !aiStatus.is_connected && (
             <div className="px-4 py-2.5 bg-amber-950/30 border-b border-amber-800/40 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 text-amber-300">
                 <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                 <span className="text-[11px]">
-                  Local AI daemon is not running on <code>http://127.0.0.1:11434</code>.
+                  HEVIKA Cloud (<code>{apiService.getCloudBaseUrl()}</code>) is temporarily unreachable. Check internet connectivity.
                 </span>
-              </div>
-              <div className="flex items-center gap-2 font-mono text-[10px]">
-                <button
-                  onClick={() => copyToClipboard('ollama run llama3.2')}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300 hover:border-cyan-500"
-                >
-                  <span>ollama run llama3.2</span>
-                  {copiedCmd ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                </button>
               </div>
             </div>
           )}
@@ -393,9 +377,9 @@ export const ChatPage: React.FC = () => {
               <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-4">
                 <HPLogo size="lg" />
                 <div>
-                  <h3 className="text-base font-semibold text-white">HEVIKA AI Conversation</h3>
+                  <h3 className="text-base font-semibold text-white">HEVIKA Cloud AI</h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Powered by local on-device Ollama. All messages and context are saved locally in SQLite with zero cloud data transmission.
+                    Powered by Groq Cloud inference via Render &amp; Neon PostgreSQL, while keeping Windows OS controls strictly local.
                   </p>
                 </div>
 

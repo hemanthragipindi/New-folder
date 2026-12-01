@@ -95,24 +95,49 @@ class TTSResponse(BaseModel):
 
 # --- Wake Word Detection ---
 
+class WakeWordModelInfo(BaseModel):
+    """Metadata describing a genuinely supported wake-word acoustic model."""
+    id: str
+    display_name: str
+    phrase: str
+    is_custom: bool = False
+    is_available: bool = True
+    file_path: Optional[str] = None
+    description: str
+
+
 class WakeWordStatus(BaseModel):
     """Status and configuration of openWakeWord / wake phrase detector."""
     is_active: bool
     wake_phrase: str
     active_model: str
+    custom_model_path: Optional[str] = None
     threshold: float
     debounce_seconds: float
     engine: str
     microphone_active: bool
+    microphone_status: str = "Standby"
+    microphone_error: Optional[str] = None
+    device_index: Optional[int] = None
+    model_loaded: bool = False
+    last_confidence: float = 0.0
     available_models: List[str]
+    supported_models: List[WakeWordModelInfo] = []
+    custom_phrase_limitation: str = (
+        "openWakeWord requires a trained neural acoustic model (.onnx or .tflite) for any wake phrase. "
+        "Arbitrary typed text alone cannot generate a working detector without importing a trained custom model."
+    )
 
 
 class WakeWordControlRequest(BaseModel):
     """Request to start, stop, or configure background wake-word listening."""
     enabled: bool
     wake_phrase: Optional[str] = None
+    active_model: Optional[str] = None
+    custom_model_path: Optional[str] = None
     threshold: Optional[float] = Field(None, ge=0.1, le=1.0)
     device_index: Optional[int] = None
+    persist: bool = True
 
 
 class WakeWordDetectRequest(BaseModel):

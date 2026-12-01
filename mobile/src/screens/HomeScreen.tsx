@@ -60,12 +60,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onOpenPairin
             {orbState === 'listening'
               ? 'Listening to your voice...'
               : orbState === 'thinking'
-              ? 'Synthesizing response via desktop...'
+              ? 'Thinking via HEVIKA Cloud...'
               : orbState === 'speaking'
               ? 'Speaking response...'
               : orbState === 'offline'
-              ? 'Desktop unreachable. Tap to pair.'
-              : 'Tap the orb or hold the mic to speak'}
+              ? 'Cloud unreachable. Tap Settings to check connection.'
+              : 'Tap the orb to interact with HEVIKA Cloud'}
           </Text>
         </View>
 
@@ -83,7 +83,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onOpenPairin
                 <Text style={[styles.iconText, { color: colors.cyan }]}>💬</Text>
               </View>
               <Text style={styles.cardTitle}>AI Chat</Text>
-              <Text style={styles.cardDesc}>Synchronized Ollama conversations</Text>
+              <Text style={styles.cardDesc}>Cloud AI powered by Groq</Text>
             </TouchableOpacity>
 
             <TouchableOpacity

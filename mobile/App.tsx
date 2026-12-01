@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   SafeAreaView,
   StatusBar,
@@ -9,6 +9,7 @@ import {
   Modal,
 } from 'react-native';
 import { MobileTab } from './src/types';
+import { storage } from './src/services/storage';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
@@ -20,6 +21,12 @@ import { colors, radii, typography, spacing } from './src/theme/tokens';
 export default function App() {
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
   const [isPairingOpen, setIsPairingOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    storage.loadStoredCredentials().catch(() => {
+      // Corrupt credentials quarantined & cleared automatically by StorageService
+    });
+  }, []);
 
   const renderActiveScreen = () => {
     switch (activeTab) {

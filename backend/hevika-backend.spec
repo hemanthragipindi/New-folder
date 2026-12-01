@@ -36,12 +36,17 @@ hiddenimports = [
     "app.api.v1.router",
     "app.api.v1.endpoints.ai",
     "app.api.v1.endpoints.assistant",
+    "app.api.v1.endpoints.auth",
     "app.api.v1.endpoints.info",
     "app.api.v1.endpoints.voice",
     "app.api.v1.endpoints.system_intelligence",
     "app.api.v1.endpoints.personal_intelligence",
     "app.api.v1.endpoints.workflows",
     "app.api.v1.endpoints.performance",
+    "app.api.v1.endpoints.updates",
+    "app.api.v1.endpoints.cross_device",
+    "onnxruntime",
+    "openwakeword",
     "app.services.action_intent_service",
     "app.services.agent_orchestrator_service",
     "app.services.ai_chat_service",
@@ -103,6 +108,18 @@ except Exception:
 try:
     hiddenimports += collect_submodules("faster_whisper")
     datas += collect_data_files("faster_whisper")
+except Exception:
+    pass
+
+try:
+    hiddenimports += collect_submodules("openwakeword")
+    datas += collect_data_files("openwakeword")
+except Exception:
+    pass
+
+try:
+    hiddenimports += collect_submodules("onnxruntime")
+    datas += collect_data_files("onnxruntime")
 except Exception:
     pass
 

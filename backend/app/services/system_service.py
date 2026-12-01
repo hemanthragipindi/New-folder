@@ -51,6 +51,12 @@ class SystemService:
     @classmethod
     def get_system_info(cls) -> SystemInfoResponse:
         settings = get_settings()
+        is_groq = settings.AI_PROVIDER == "groq"
+        ai_feature = (
+            f"Cloud AI Inference via Groq ({settings.GROQ_MODEL} / {settings.GROQ_BACKUP_MODEL})"
+            if is_groq
+            else "Local AI Intelligence Engine (Ollama)"
+        )
         return SystemInfoResponse(
             product=settings.PROJECT_NAME,
             application=settings.APP_NAME,
@@ -63,29 +69,24 @@ class SystemService:
             port=settings.PORT,
             features_enabled=[
                 "FastAPI Modular Backend",
-                "Siri-Style Floating Voice Assistant",
-                "Local AI Intelligence Engine (Ollama)",
-                "Persistent Conversation Memory (SQLite)",
+                "Siri-Style Floating Voice Orb",
+                ai_feature,
+                "Neon PostgreSQL & Local SQLite Persistence",
                 "Real-Time Token Streaming (Server-Sent Events)",
-                "Multi-Conversation Thread Isolation",
-                "Environment-based Configuration",
+                "Multi-Conversation Thread & Account Isolation",
+                "Local openWakeWord & faster-whisper Voice Pipeline",
                 "Structured Logging & Diagnostics",
-                "Restricted CORS Policy",
+                "Restricted CORS & Boundary Security Policy",
             ],
             capabilities_preview=[
                 "Natural voice conversations",
-                "Local AI intelligence through Ollama",
-                "Siri-style floating voice interface",
-                "Hey HEVIKA wake-word activation",
-                "Strict speaker verification",
-                "Windows application automation",
-                "File and folder management",
-                "Browser automation",
-                "Email and calendar integrations",
-                "System monitoring",
-                "Long-term memory",
-                "Multi-step task execution",
-                "User-controlled permissions",
+                "Cloud-powered Groq AI via HEVIKA Cloud",
+                "Siri-style floating voice orb interface",
+                "Configurable local wake-word activation",
+                "Strict Windows local security boundary",
+                "Windows application & file automation",
+                "Account & cross-device synchronization",
+                "Remote workflow approvals",
                 "Background operation and automatic startup",
             ],
             timestamp=datetime.now(timezone.utc).isoformat(),

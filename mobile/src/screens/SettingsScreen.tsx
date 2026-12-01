@@ -7,9 +7,10 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Linking,
 } from 'react-native';
 import { Header } from '../components/Header';
-import { storage } from '../services/storage';
+import { storage, PRODUCTION_SERVER_URL } from '../services/storage';
 import { mobileApi } from '../services/api_client';
 import { syncEngine } from '../services/sync_engine';
 import { colors, radii, typography, spacing } from '../theme/tokens';
@@ -22,11 +23,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenPairing })
   const [serverUrl, setServerUrl] = useState<string>('');
   const [isOnline, setIsOnline] = useState<boolean>(false);
   const [pairingState, setPairingState] = useState(storage.getPairingState());
+  const [cloudAccount, setCloudAccount] = useState(storage.getCloudAccountState());
   const [queueCount, setQueueCount] = useState<number>(0);
+
+  // Cloud Auth Form State
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
+  const [displayName, setDisplayName] = useState<string>('');
+  const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
 
   const refreshState = async () => {
     const state = storage.getPairingState();
     setPairingState(state);
+    setCloudAccount(storage.getCloudAccountState());
     setServerUrl(state.serverUrl);
     setQueueCount(storage.getOfflineQueue().length);
     const online = await mobileApi.checkConnection();
@@ -36,6 +46,58 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenPairing })
   useEffect(() => {
     refreshState();
   }, []);
+
+  const handleAuthSubmit = async () => {
+    if (!email.trim() || !password) {
+      Alert.alert('Missing Credentials', 'Please enter your email and password.');
+      return;
+    }
+    setIsAuthenticating(true);
+    try {
+      const res =
+        authMode === 'register'
+          ? await mobileApi.authRegister(email.trim(), password, displayName.trim() || email.split('@')[0])
+          : await mobileApi.authLogin(email.trim(), password);
+      if (res.success) {
+        setPassword('');
+        await refreshState();
+        Alert.alert('HEVIKA Cloud', res.message);
+      } else {
+        Alert.alert('Authentication Failed', res.message);
+      }
+    } catch (err) {
+      Alert.alert('Authentication Error', mobileApi.sanitizeErrorMessage(String(err)));
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
+  const handleCloudSignOut = async () => {
+    await mobileApi.authLogout();
+    await refreshState();
+    Alert.alert('Signed Out', 'Cloud credentials removed from Android Keystore.');
+  };
+
+  const handleCheckUpdates = async () => {
+    try {
+      const res = await mobileApi.checkForUpdates('0.5.0');
+      const msg = res.update_available
+        ? `Update v${res.latest_version} is available! Visit ai.hevikafunds.in to download the verified APK.`
+        : `You are running the latest version (v${res.latest_version}).`;
+      Alert.alert(
+        'HEVIKA Updates',
+        msg,
+        res.update_available && res.download_url
+          ? [
+              { text: 'Later', style: 'cancel' },
+              { text: 'Open Portal', onPress: () => Linking.openURL(res.portal_url || 'https://ai.hevikafunds.in') },
+            ]
+          : [{ text: 'OK' }]
+      );
+    } catch (err) {
+      Alert.alert('Update Check Failed', mobileApi.sanitizeErrorMessage(String(err)));
+    }
+  };
 
   const handleSaveServerUrl = async () => {
     await storage.setPairingState({ serverUrl: serverUrl.trim() });
@@ -121,25 +183,114 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenPairing })
           </View>
         </View>
 
+        {/* Cloud Account Card (Android Keystore Backed) */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>HEVIKA Cloud Account</Text>
+          {cloudAccount.token ? (
+            <View style={{ gap: 6 }}>
+              <View style={styles.row}>
+                <Text style={styles.label}>Account</Text>
+                <Text style={styles.value}>{cloudAccount.displayName || cloudAccount.email}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.label}>Keystore Protection</Text>
+                <Text style={[styles.value, { color: colors.emerald }]}>Hardware Backed</Text>
+              </View>
+              <TouchableOpacity style={styles.btnUnpair} onPress={handleCloudSignOut}>
+                <Text style={styles.btnUnpairText}>Sign Out of Cloud Account</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={{ gap: 6 }}>
+              <Text style={styles.desc}>
+                Sign in or create an account to access HEVIKA Cloud AI (https://ai-api.hevikafunds.in).
+              </Text>
+              {authMode === 'register' && (
+                <TextInput
+                  style={styles.input}
+                  value={displayName}
+                  onChangeText={setDisplayName}
+                  placeholder="Display Name"
+                  placeholderTextColor={colors.textMuted}
+                />
+              )}
+              <TextInput
+                style={styles.input}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="Email"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+              <TextInput
+                style={styles.input}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Password (min 8 chars)"
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry
+              />
+              <TouchableOpacity
+                style={styles.btnPrimary}
+                onPress={handleAuthSubmit}
+                disabled={isAuthenticating}
+              >
+                <Text style={styles.btnPrimaryText}>
+                  {isAuthenticating ? 'Connecting...' : authMode === 'register' ? 'Create Account' : 'Sign In'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.btnSecondary}
+                onPress={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+              >
+                <Text style={styles.btnSecondaryText}>
+                  {authMode === 'login' ? 'Need an account? Register' : 'Already have an account? Sign In'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
         {/* Server Endpoint Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Desktop Endpoint (Local LAN)</Text>
+          <Text style={styles.cardTitle}>HEVIKA API Endpoint (HTTPS)</Text>
           <Text style={styles.desc}>
-            The IP address where HEVIKA FastAPI backend is running on your Windows computer.
+            Production Cloud API: {PRODUCTION_SERVER_URL}
           </Text>
 
           <TextInput
             style={styles.input}
             value={serverUrl}
             onChangeText={setServerUrl}
-            placeholder="http://192.168.1.150:8000"
+            placeholder={PRODUCTION_SERVER_URL}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
           />
 
           <TouchableOpacity style={styles.btnPrimary} onPress={handleSaveServerUrl}>
-            <Text style={styles.btnPrimaryText}>Save & Test Connection</Text>
+            <Text style={styles.btnPrimaryText}>Save &amp; Test Connection</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.btnSecondary}
+            onPress={() => {
+              setServerUrl(PRODUCTION_SERVER_URL);
+              storage.setPairingState({ serverUrl: PRODUCTION_SERVER_URL }).then(refreshState);
+            }}
+          >
+            <Text style={styles.btnSecondaryText}>Use Production Cloud HTTPS</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Updates Card */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>App Updates &amp; Security</Text>
+          <Text style={styles.desc}>
+            Current Version: v0.5.0 • Updates open in the official portal (never silently installed).
+          </Text>
+          <TouchableOpacity style={styles.btnSecondary} onPress={handleCheckUpdates}>
+            <Text style={styles.btnSecondaryText}>Check for Updates</Text>
           </TouchableOpacity>
         </View>
 

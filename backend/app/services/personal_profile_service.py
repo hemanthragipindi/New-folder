@@ -121,7 +121,7 @@ class PersonalProfileService:
         conn = get_connection()
         try:
             conn.execute("""
-                INSERT OR REPLACE INTO personal_profile (
+                INSERT INTO personal_profile (
                     id, preferred_name, language, response_style, communication_format,
                     learning_preferences, frequently_used_apps_json, work_study_preferences,
                     project_context, notification_preferences_json, personalization_enabled,
@@ -129,6 +129,20 @@ class PersonalProfileService:
                 ) VALUES (
                     'primary', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                 )
+                ON CONFLICT (id) DO UPDATE SET
+                    preferred_name = excluded.preferred_name,
+                    language = excluded.language,
+                    response_style = excluded.response_style,
+                    communication_format = excluded.communication_format,
+                    learning_preferences = excluded.learning_preferences,
+                    frequently_used_apps_json = excluded.frequently_used_apps_json,
+                    work_study_preferences = excluded.work_study_preferences,
+                    project_context = excluded.project_context,
+                    notification_preferences_json = excluded.notification_preferences_json,
+                    personalization_enabled = excluded.personalization_enabled,
+                    memory_retrieval_enabled = excluded.memory_retrieval_enabled,
+                    active_memory_categories_json = excluded.active_memory_categories_json,
+                    updated_at = excluded.updated_at
             """, (
                 DEFAULT_PROFILE["preferred_name"],
                 DEFAULT_PROFILE["language"],

@@ -75,29 +75,40 @@ import {
   SyncStatusResponse,
 } from '../types';
 
-export const resolveDefaultApiBaseUrl = (): string => {
-  // 1. Vite environment variable override (e.g. build time or Render deployment)
+export const PRODUCTION_CLOUD_API_URL = 'https://ai-api.hevikafunds.in';
+export const LOCAL_WINDOWS_AGENT_URL = 'http://127.0.0.1:8000';
+
+export const isTauriDesktop = (): boolean => {
+  return (
+    typeof window !== 'undefined' &&
+    ('__TAURI_INTERNALS__' in window || '__TAURI__' in window)
+  );
+};
+
+export const resolveCloudApiBaseUrl = (): string => {
   const envUrl = typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_URL;
   if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
     return envUrl.trim().replace(/\/+$/, '');
   }
 
-  // 2. Production web origin inspection
+  return PRODUCTION_CLOUD_API_URL;
+};
+
+export const resolveDefaultApiBaseUrl = (): string => {
+  if (isTauriDesktop()) {
+    return LOCAL_WINDOWS_AGENT_URL;
+  }
   if (typeof window !== 'undefined' && window.location) {
     const hostname = window.location.hostname.toLowerCase();
-    if (hostname.includes('onrender.com')) {
-      return 'https://hevika-ai.onrender.com';
-    }
-    if (hostname.includes('hevikafunds.in')) {
-      return 'https://api.hevikafunds.in';
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return LOCAL_WINDOWS_AGENT_URL;
     }
   }
-
-  // 3. Local desktop loopback (Tauri desktop app)
-  return 'http://127.0.0.1:8000';
+  return resolveCloudApiBaseUrl();
 };
 
 const API_BASE_URL = resolveDefaultApiBaseUrl();
+const CLOUD_API_URL = resolveCloudApiBaseUrl();
 
 function formatNetworkError(err: unknown, baseUrl: string): string {
   if (err instanceof DOMException && err.name === 'AbortError') {
@@ -109,16 +120,41 @@ function formatNetworkError(err: unknown, baseUrl: string): string {
     rawMsg.toLowerCase().includes('networkerror') ||
     rawMsg.toLowerCase().includes('connection refused')
   ) {
-    return `Unable to connect to HEVIKA backend service on ${baseUrl}. Please ensure the local service is running and port 8000 is accessible.`;
+    if (baseUrl.includes('hevikafunds.in') || baseUrl.includes('onrender.com')) {
+      return `HEVIKA Cloud (${baseUrl}) is currently unreachable. Please check your internet connection. Local Windows controls remain available.`;
+    }
+    return `Unable to connect to HEVIKA Local Windows Agent on ${baseUrl}.`;
   }
   return rawMsg;
 }
 
+const CLOUD_TOKEN_KEY = 'hevika_cloud_access_token';
+const CLOUD_USER_KEY = 'hevika_cloud_user';
+const CLOUD_DEVICE_KEY = 'hevika_cloud_device_id';
+
+export interface CloudUserProfile {
+  id: string;
+  email: string;
+  display_name: string;
+  created_at: string;
+}
+
+export interface AuthSessionPayload {
+  access_token: string;
+  token_type: string;
+  expires_at: string;
+  session_id: string;
+  device_id: string;
+  user: CloudUserProfile;
+}
+
 class ApiService {
   private baseUrl: string;
+  private cloudUrl: string;
 
-  constructor(baseUrl: string = API_BASE_URL) {
+  constructor(baseUrl: string = API_BASE_URL, cloudUrl: string = CLOUD_API_URL) {
     this.baseUrl = baseUrl;
+    this.cloudUrl = cloudUrl;
   }
 
   public setBaseUrl(newUrl: string): void {
@@ -127,6 +163,104 @@ class ApiService {
 
   public getBaseUrl(): string {
     return this.baseUrl;
+  }
+
+  public getCloudBaseUrl(): string {
+    return this.cloudUrl;
+  }
+
+  public getStoredToken(): string | null {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage.getItem(CLOUD_TOKEN_KEY) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  public getStoredUser(): CloudUserProfile | null {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CLOUD_USER_KEY) : null;
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  public getStoredDeviceId(): string | null {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage.getItem(CLOUD_DEVICE_KEY) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  public persistAuthSession(payload: AuthSessionPayload): void {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(CLOUD_TOKEN_KEY, payload.access_token);
+        localStorage.setItem(CLOUD_USER_KEY, JSON.stringify(payload.user));
+        localStorage.setItem(CLOUD_DEVICE_KEY, payload.device_id);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  public clearAuthSession(): void {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(CLOUD_TOKEN_KEY);
+        localStorage.removeItem(CLOUD_USER_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  private getCloudHeaders(extra: Record<string, string> = {}): Record<string, string> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      ...extra,
+    };
+    const token = this.getStoredToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
+  }
+
+  async getCloudHealth(): Promise<HealthResponse> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    try {
+      const res = await fetch(`${this.cloudUrl}/health`, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        throw new Error(`Cloud health check failed: ${res.status}`);
+      }
+      return res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async evaluateLocalIntent(message: string): Promise<{ matched: boolean; reply?: string | null }> {
+    if (!isTauriDesktop()) {
+      return { matched: false };
+    }
+    try {
+      const res = await fetch(`${this.baseUrl}/api/v1/system/actions/evaluate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ message }),
+      });
+      if (!res.ok) return { matched: false };
+      return res.json();
+    } catch {
+      return { matched: false };
+    }
   }
 
   async getRoot(): Promise<RootResponse> {
@@ -211,35 +345,35 @@ class ApiService {
   }
 
   // ==========================================
-  // Phase 2: Local AI Intelligence (Ollama)
+  // Cloud AI Intelligence (HEVIKA Cloud -> Groq)
   // ==========================================
 
   async getAIStatus(model?: string): Promise<AIStatusResponse> {
     const url = model
-      ? `${this.baseUrl}/api/v1/ai/status?model=${encodeURIComponent(model)}`
-      : `${this.baseUrl}/api/v1/ai/status`;
+      ? `${this.cloudUrl}/api/v1/ai/status?model=${encodeURIComponent(model)}`
+      : `${this.cloudUrl}/api/v1/ai/status`;
     const res = await fetch(url, {
-      headers: { Accept: 'application/json' },
+      headers: this.getCloudHeaders(),
     });
     if (!res.ok) {
-      throw new Error(`Failed to fetch AI status: ${res.statusText}`);
+      throw new Error(`Failed to fetch Cloud AI status: ${res.statusText}`);
     }
     return res.json();
   }
 
   async getAIModels(): Promise<{ models: ModelInfo[]; count: number }> {
-    const res = await fetch(`${this.baseUrl}/api/v1/ai/models`, {
-      headers: { Accept: 'application/json' },
+    const res = await fetch(`${this.cloudUrl}/api/v1/ai/models`, {
+      headers: this.getCloudHeaders(),
     });
     if (!res.ok) {
-      throw new Error(`Failed to fetch local models: ${res.statusText}`);
+      throw new Error(`Failed to fetch Cloud AI models: ${res.statusText}`);
     }
     return res.json();
   }
 
   async getDefaultModelInfo(): Promise<DefaultModelDetails> {
-    const res = await fetch(`${this.baseUrl}/api/v1/ai/models/info`, {
-      headers: { Accept: 'application/json' },
+    const res = await fetch(`${this.cloudUrl}/api/v1/ai/models/info`, {
+      headers: this.getCloudHeaders(),
     });
     if (!res.ok) {
       throw new Error(`Failed to fetch default model info: ${res.statusText}`);
@@ -311,8 +445,8 @@ class ApiService {
   }
 
   async listConversations(): Promise<Conversation[]> {
-    const res = await fetch(`${this.baseUrl}/api/v1/ai/conversations`, {
-      headers: { Accept: 'application/json' },
+    const res = await fetch(`${this.cloudUrl}/api/v1/ai/conversations`, {
+      headers: this.getCloudHeaders(),
     });
     if (!res.ok) {
       throw new Error(`Failed to list conversations: ${res.statusText}`);
@@ -321,8 +455,8 @@ class ApiService {
   }
 
   async getConversation(id: string): Promise<ConversationWithMessages> {
-    const res = await fetch(`${this.baseUrl}/api/v1/ai/conversations/${encodeURIComponent(id)}`, {
-      headers: { Accept: 'application/json' },
+    const res = await fetch(`${this.cloudUrl}/api/v1/ai/conversations/${encodeURIComponent(id)}`, {
+      headers: this.getCloudHeaders(),
     });
     if (!res.ok) {
       throw new Error(`Failed to fetch conversation: ${res.statusText}`);
@@ -331,9 +465,9 @@ class ApiService {
   }
 
   async createConversation(title?: string, model?: string): Promise<Conversation> {
-    const res = await fetch(`${this.baseUrl}/api/v1/ai/conversations`, {
+    const res = await fetch(`${this.cloudUrl}/api/v1/ai/conversations`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: this.getCloudHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ title, model }),
     });
     if (!res.ok) {
@@ -343,9 +477,9 @@ class ApiService {
   }
 
   async deleteConversation(id: string): Promise<{ success: boolean; message: string }> {
-    const res = await fetch(`${this.baseUrl}/api/v1/ai/conversations/${encodeURIComponent(id)}`, {
+    const res = await fetch(`${this.cloudUrl}/api/v1/ai/conversations/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: { Accept: 'application/json' },
+      headers: this.getCloudHeaders(),
     });
     if (!res.ok) {
       throw new Error(`Failed to delete conversation: ${res.statusText}`);
@@ -359,9 +493,21 @@ class ApiService {
     model?: string
   ): Promise<ChatResponse> {
     try {
-      const res = await fetch(`${this.baseUrl}/api/v1/ai/chat`, {
+      // Route approved Windows local action intents exclusively to local agent
+      const localIntent = await this.evaluateLocalIntent(message);
+      if (localIntent.matched && localIntent.reply) {
+        return {
+          response: localIntent.reply,
+          conversation_id: conversationId || 'local_action',
+          model: 'local-windows-agent',
+          done: true,
+          created_at: new Date().toISOString(),
+        };
+      }
+
+      const res = await fetch(`${this.cloudUrl}/api/v1/ai/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: this.getCloudHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ message, conversation_id: conversationId, model }),
       });
       if (!res.ok) {
@@ -370,14 +516,17 @@ class ApiService {
         if (serverError) {
           throw new Error(serverError);
         }
-        if (res.status === 503) {
-          throw new Error('Local Ollama AI daemon is offline. Please verify Ollama is running on http://127.0.0.1:11434.');
+        if (res.status === 429) {
+          throw new Error('HEVIKA Cloud rate limit reached. Please wait a moment and try again.');
         }
-        throw new Error(`Chat request failed: ${res.statusText}`);
+        if (res.status === 503) {
+          throw new Error('HEVIKA Cloud AI provider is temporarily unavailable. Please try again shortly.');
+        }
+        throw new Error(`Cloud chat request failed (${res.status}): ${res.statusText}`);
       }
       return res.json();
     } catch (err: unknown) {
-      throw new Error(formatNetworkError(err, this.baseUrl));
+      throw new Error(formatNetworkError(err, this.cloudUrl));
     }
   }
 
@@ -391,9 +540,20 @@ class ApiService {
     signal?: AbortSignal
   ): Promise<void> {
     try {
-      const res = await fetch(`${this.baseUrl}/api/v1/ai/chat/stream`, {
+      // First check if prompt is an approved local Windows control action
+      const localIntent = await this.evaluateLocalIntent(message);
+      if (localIntent.matched && localIntent.reply) {
+        onChunk(localIntent.reply);
+        onDone(localIntent.reply, conversationId || 'local_action');
+        return;
+      }
+
+      const res = await fetch(`${this.cloudUrl}/api/v1/ai/chat/stream`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        headers: this.getCloudHeaders({
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        }),
         body: JSON.stringify({ message, conversation_id: conversationId, model }),
         signal,
       });
@@ -404,8 +564,11 @@ class ApiService {
         if (serverError) {
           throw new Error(serverError);
         }
+        if (res.status === 429) {
+          throw new Error('HEVIKA Cloud rate limit reached. Please try again shortly.');
+        }
         if (res.status === 503) {
-          throw new Error('Local Ollama AI daemon is offline. Please verify Ollama is running on http://127.0.0.1:11434.');
+          throw new Error('HEVIKA Cloud AI service is temporarily unavailable.');
         }
         throw new Error(`Stream request failed: ${res.statusText}`);
       }
@@ -455,7 +618,7 @@ class ApiService {
       }
     } catch (err: unknown) {
       if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
-      onError(formatNetworkError(err, this.baseUrl));
+      onError(formatNetworkError(err, this.cloudUrl));
     }
   }
 
@@ -538,19 +701,81 @@ class ApiService {
     return res.json();
   }
 
+  async getWakeWordStatus(): Promise<WakeWordStatus> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/wakeword/status`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch wake-word status: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
   async controlWakeWord(
     enabled: boolean,
     wakePhrase?: string,
-    threshold?: number
+    threshold?: number,
+    activeModel?: string,
+    deviceIndex?: number | null,
+    customModelPath?: string | null
   ): Promise<WakeWordStatus> {
     const res = await fetch(`${this.baseUrl}/api/v1/voice/wakeword/control`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ enabled, wake_phrase: wakePhrase, threshold }),
+      body: JSON.stringify({
+        enabled,
+        wake_phrase: wakePhrase,
+        threshold,
+        active_model: activeModel,
+        device_index: deviceIndex,
+        custom_model_path: customModelPath,
+        persist: true,
+      }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => null);
       throw new Error(err?.detail || `Wake word control failed: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async importCustomWakeWordModel(
+    file: File,
+    wakePhrase?: string
+  ): Promise<{ success: boolean; message: string; model: any }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (wakePhrase) formData.append('wake_phrase', wakePhrase);
+
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/wakeword/import`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.detail || `Custom model import failed: ${res.statusText}`);
+    }
+    return json;
+  }
+
+  async resetWakeWordDefaults(): Promise<WakeWordStatus> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/wakeword/reset`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(`Wake word reset failed: ${res.statusText}`);
+    }
+    return res.json();
+  }
+
+  async testWakeWord(): Promise<any> {
+    const res = await fetch(`${this.baseUrl}/api/v1/voice/wakeword/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(`Wake word test failed: ${res.statusText}`);
     }
     return res.json();
   }
@@ -1725,6 +1950,116 @@ class ApiService {
     if (!res.ok) throw new Error(`Failed to get sync status: ${res.statusText}`);
     const json = await res.json();
     return json.data;
+  }
+
+  // ==========================================
+  // Cloud Account Auth, Devices & Updates
+  // ==========================================
+
+  async authRegister(params: {
+    email: string;
+    password: string;
+    display_name: string;
+    device_name?: string;
+    device_type?: string;
+    platform?: string;
+    app_version?: string;
+  }): Promise<AuthSessionPayload> {
+    const res = await fetch(`${this.cloudUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.detail || json?.error?.message || `Registration failed (${res.status})`);
+    }
+    this.persistAuthSession(json);
+    return json;
+  }
+
+  async authLogin(params: {
+    email: string;
+    password: string;
+    device_id?: string | null;
+    device_name?: string;
+    device_type?: string;
+    platform?: string;
+    app_version?: string;
+  }): Promise<AuthSessionPayload> {
+    const res = await fetch(`${this.cloudUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        ...params,
+        device_id: params.device_id ?? this.getStoredDeviceId(),
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.detail || json?.error?.message || `Sign in failed (${res.status})`);
+    }
+    this.persistAuthSession(json);
+    return json;
+  }
+
+  async authMe(): Promise<{ user: CloudUserProfile; device_id: string; devices_count: number }> {
+    const res = await fetch(`${this.cloudUrl}/api/v1/auth/me`, {
+      headers: this.getCloudHeaders(),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 401) this.clearAuthSession();
+      throw new Error(json?.detail || 'Session verification failed');
+    }
+    return json;
+  }
+
+  async authLogout(): Promise<void> {
+    try {
+      await fetch(`${this.cloudUrl}/api/v1/auth/logout`, {
+        method: 'POST',
+        headers: this.getCloudHeaders(),
+      });
+    } finally {
+      this.clearAuthSession();
+    }
+  }
+
+  async authListDevices(): Promise<any[]> {
+    const res = await fetch(`${this.cloudUrl}/api/v1/auth/devices`, {
+      headers: this.getCloudHeaders(),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.detail || 'Failed to fetch registered devices');
+    return json.devices || [];
+  }
+
+  async authRemoveDevice(deviceId: string): Promise<void> {
+    const res = await fetch(`${this.cloudUrl}/api/v1/auth/devices/${encodeURIComponent(deviceId)}`, {
+      method: 'DELETE',
+      headers: this.getCloudHeaders(),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.detail || 'Failed to remove device');
+  }
+
+  async getReleaseManifest(): Promise<any> {
+    const res = await fetch(`${this.cloudUrl}/api/v1/updates/manifest`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error('Failed to load release manifest');
+    const json = await res.json();
+    return json.manifest;
+  }
+
+  async checkForUpdates(platform: 'windows' | 'android' = 'windows', currentVersion: string = '0.4.0'): Promise<any> {
+    const res = await fetch(
+      `${this.cloudUrl}/api/v1/updates/check?platform=${platform}&current_version=${encodeURIComponent(currentVersion)}`,
+      { headers: { Accept: 'application/json' } }
+    );
+    if (!res.ok) throw new Error('Failed to check updates');
+    return res.json();
   }
 }
 

@@ -217,7 +217,7 @@ function resolveDefaultAdapter(): ISecureStoreAdapter {
   }
 }
 
-export const PRODUCTION_SERVER_URL = 'https://api.hevikafunds.in';
+export const PRODUCTION_SERVER_URL = 'https://ai-api.hevikafunds.in';
 export const LOCAL_EMULATOR_URL = 'http://10.0.2.2:8000';
 
 export class StorageService {
@@ -227,9 +227,21 @@ export class StorageService {
     deviceId: null,
     deviceName: 'HEVIKA Android',
     authToken: null,
-    serverUrl: typeof __DEV__ !== 'undefined' && __DEV__ ? LOCAL_EMULATOR_URL : PRODUCTION_SERVER_URL,
+    serverUrl: PRODUCTION_SERVER_URL,
     lastSyncAt: null,
-    isTransportSecure: typeof __DEV__ !== 'undefined' && __DEV__ ? false : true,
+    isTransportSecure: true,
+  };
+
+  private cloudAccount: {
+    token: string | null;
+    email: string | null;
+    displayName: string | null;
+    userId: string | null;
+  } = {
+    token: null,
+    email: null,
+    displayName: null,
+    userId: null,
   };
 
   private offlineQueue: OfflineSyncQueueItem[] = [];
@@ -253,6 +265,33 @@ export class StorageService {
 
   getPairingState(): MobilePairingState {
     return { ...this.pairingState };
+  }
+
+  getCloudAccountState() {
+    return { ...this.cloudAccount };
+  }
+
+  async setCloudAccountState(account: {
+    token: string | null;
+    email: string | null;
+    displayName: string | null;
+    userId: string | null;
+  }): Promise<void> {
+    if (account.token) {
+      await this.secureAdapter.setItemAsync('hevika_cloud_user_token', account.token);
+      await this.secureAdapter.setItemAsync(
+        'hevika_cloud_user_profile',
+        JSON.stringify({
+          email: account.email,
+          displayName: account.displayName,
+          userId: account.userId,
+        })
+      );
+    } else {
+      await this.secureAdapter.deleteItemAsync('hevika_cloud_user_token');
+      await this.secureAdapter.deleteItemAsync('hevika_cloud_user_profile');
+    }
+    this.cloudAccount = { ...account };
   }
 
   getSanitizedState(): Record<string, any> {
@@ -303,6 +342,18 @@ export class StorageService {
         this.pairingState.deviceId = null;
         this.pairingState.isPaired = false;
       }
+
+      const cloudToken = await this.secureAdapter.getItemAsync('hevika_cloud_user_token');
+      const cloudProfileRaw = await this.secureAdapter.getItemAsync('hevika_cloud_user_profile');
+      if (cloudToken && cloudProfileRaw) {
+        const parsed = JSON.parse(cloudProfileRaw);
+        this.cloudAccount = {
+          token: cloudToken,
+          email: parsed.email || null,
+          displayName: parsed.displayName || null,
+          userId: parsed.userId || null,
+        };
+      }
     } catch (err) {
       // Secure storage corruption or decryption error - DO NOT FALL BACK TO PLAINTEXT!
       await this.clearCredentials({ preservePendingData: true, reason: 'token_revoked' });
@@ -326,6 +377,11 @@ export class StorageService {
     try {
       await this.secureAdapter.deleteItemAsync('hevika_auth_token');
       await this.secureAdapter.deleteItemAsync('hevika_device_id');
+      if (reason === 'logout' || reason === 'user_reset') {
+        await this.secureAdapter.deleteItemAsync('hevika_cloud_user_token');
+        await this.secureAdapter.deleteItemAsync('hevika_cloud_user_profile');
+        this.cloudAccount = { token: null, email: null, displayName: null, userId: null };
+      }
     } catch {
       // Ignore deletion errors during purge
     }

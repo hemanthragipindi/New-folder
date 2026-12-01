@@ -6,6 +6,7 @@ from typing import Optional, Dict, Any
 
 from app.services.stt_service import SpeechToTextService
 from app.services.tts_service import TextToSpeechService
+from app.services.groq_service import GroqService
 from app.services.ollama_service import OllamaService
 from app.services.conversation_service import ConversationService
 from app.services.assistant_service import AssistantService
@@ -85,11 +86,15 @@ class VoicePipelineService:
                 context_payload.append({"role": m.role.value, "content": m.content})
 
             try:
-                ai_reply = await OllamaService.chat(context_payload, model=model)
+                settings = get_settings()
+                if settings.AI_PROVIDER == "groq" and settings.GROQ_API_KEY:
+                    ai_reply = await GroqService.chat(context_payload, model=model or settings.GROQ_MODEL)
+                else:
+                    ai_reply = await OllamaService.chat(context_payload, model=model)
                 ConversationService.add_message(actual_conv_id, MessageRole.ASSISTANT, ai_reply)
             except Exception as ai_err:
-                logger.warning(f"Ollama generation fallback in voice pipeline: {ai_err}")
-                ai_reply = f"I heard you say: '{user_transcript}'. Local AI engine is in standby."
+                logger.warning(f"AI generation fallback in voice pipeline: {ai_err}")
+                ai_reply = f"I heard you say: '{user_transcript}'. Cloud AI service is temporarily unreachable."
                 ConversationService.add_message(actual_conv_id, MessageRole.ASSISTANT, ai_reply)
             ai_duration_ms = (time.perf_counter() - t_ai_start) * 1000.0
 

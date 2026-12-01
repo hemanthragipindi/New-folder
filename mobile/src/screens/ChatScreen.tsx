@@ -34,7 +34,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ onOpenPairing }) => {
       const welcome: MobileChatMessage = {
         id: 'msg_welcome',
         role: 'assistant',
-        content: 'Hello! I am HEVIKA, synchronized with your Windows desktop. How can I assist you today?',
+        content: 'Hello! I am HEVIKA, connected to HEVIKA Cloud AI (https://ai-api.hevikafunds.in). How can I assist you today?',
         created_at: new Date().toISOString(),
       };
       setMessages([welcome]);
@@ -72,7 +72,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ onOpenPairing }) => {
       const errorMsg: MobileChatMessage = {
         id: `msg_err_${Date.now()}`,
         role: 'assistant',
-        content: `Error: Unable to reach Windows Ollama backend (${String(err)}). Please verify LAN connection in Settings.`,
+        content: `Unable to reach HEVIKA Cloud (${mobileApi.sanitizeErrorMessage(String(err))}). Please verify you are signed in or paired in Settings and have internet access.`,
         created_at: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, errorMsg]);

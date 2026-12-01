@@ -1,13 +1,15 @@
 """AI Intelligence endpoints for Ollama chat, streaming, and conversation memory."""
 
 import json
-from typing import AsyncGenerator, Optional
-from fastapi import APIRouter, HTTPException, Query, status
+import os
+from typing import Any, AsyncGenerator, Dict, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 
 from app.config import get_settings
 from app.core.errors import ResourceNotFoundError
 from app.core.logging import get_logger
+from app.api.v1.endpoints.auth import get_optional_authenticated_user
 from app.models.ai import (
     AIStatusResponse,
     ChatRequest,
@@ -154,9 +156,13 @@ async def pull_model(req: dict) -> StreamingResponse:
     status_code=status.HTTP_201_CREATED,
     summary="Create a New Conversation Thread",
 )
-async def create_conversation(req: CreateConversationRequest) -> Conversation:
-    """Initialize a new conversation thread."""
-    return ConversationService.create_conversation(title=req.title, model=req.model)
+async def create_conversation(
+    req: CreateConversationRequest,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_authenticated_user),
+) -> Conversation:
+    """Initialize a new conversation thread scoped to authenticated user or local primary_user."""
+    owner_id = user["user_id"] if user else "primary_user"
+    return ConversationService.create_conversation(title=req.title, model=req.model, owner_id=owner_id)
 
 
 @router.get(
@@ -164,9 +170,12 @@ async def create_conversation(req: CreateConversationRequest) -> Conversation:
     response_model=list[Conversation],
     summary="List All Conversations",
 )
-async def list_conversations() -> list[Conversation]:
-    """Retrieve all conversations ordered by recent activity."""
-    return ConversationService.list_conversations()
+async def list_conversations(
+    user: Optional[Dict[str, Any]] = Depends(get_optional_authenticated_user),
+) -> list[Conversation]:
+    """Retrieve conversations ordered by recent activity."""
+    owner_id = user["user_id"] if user else None
+    return ConversationService.list_conversations(owner_id=owner_id)
 
 
 @router.get(
@@ -174,9 +183,13 @@ async def list_conversations() -> list[Conversation]:
     response_model=ConversationWithMessages,
     summary="Get Conversation History",
 )
-async def get_conversation(conversation_id: str) -> ConversationWithMessages:
+async def get_conversation(
+    conversation_id: str,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_authenticated_user),
+) -> ConversationWithMessages:
     """Retrieve a conversation along with its full message history."""
-    conv = ConversationService.get_conversation(conversation_id)
+    owner_id = user["user_id"] if user else None
+    conv = ConversationService.get_conversation(conversation_id, owner_id=owner_id)
     if not conv:
         raise ResourceNotFoundError(f"Conversation '{conversation_id}' was not found.")
     return conv
@@ -186,9 +199,13 @@ async def get_conversation(conversation_id: str) -> ConversationWithMessages:
     "/ai/conversations/{conversation_id}",
     summary="Delete a Conversation",
 )
-async def delete_conversation(conversation_id: str) -> dict:
+async def delete_conversation(
+    conversation_id: str,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_authenticated_user),
+) -> dict:
     """Delete a conversation thread and its associated message history."""
-    deleted = ConversationService.delete_conversation(conversation_id)
+    owner_id = user["user_id"] if user else None
+    deleted = ConversationService.delete_conversation(conversation_id, owner_id=owner_id)
     if not deleted:
         raise ResourceNotFoundError(f"Conversation '{conversation_id}' was not found.")
     return {"success": True, "message": f"Conversation '{conversation_id}' deleted successfully."}
@@ -259,19 +276,25 @@ def _build_context_payload(conversation_id: str, current_user_message: str) -> l
     summary="Send Message & Receive Synchronous AI Response (Alias)",
     include_in_schema=False,
 )
-async def send_chat_message(req: ChatRequest) -> ChatResponse:
-    """Generate a response using the local Ollama LLM and preserve context in SQLite."""
+async def send_chat_message(
+    req: ChatRequest,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_authenticated_user),
+) -> ChatResponse:
+    """Generate a response using Groq Cloud AI or local fallback and preserve context."""
     settings = get_settings()
+    owner_id = user["user_id"] if user else "primary_user"
+    scope_owner = user["user_id"] if user else None
+    is_cloud_server = settings.CLOUD_MODE or settings.ENVIRONMENT == "production" or bool(os.environ.get("RENDER"))
 
     # 1. Resolve or create conversation
     conv_id = req.conversation_id
     if not conv_id:
-        conv = ConversationService.create_conversation(model=req.model)
+        conv = ConversationService.create_conversation(model=req.model, owner_id=owner_id)
         conv_id = conv.id
     else:
-        existing = ConversationService.get_conversation(conv_id)
+        existing = ConversationService.get_conversation(conv_id, owner_id=scope_owner)
         if not existing:
-            conv = ConversationService.create_conversation(title="Chat", model=req.model)
+            conv = ConversationService.create_conversation(title="Chat", model=req.model, owner_id=owner_id)
             conv_id = conv.id
 
     # 2. Update assistant state to thinking
@@ -286,19 +309,32 @@ async def send_chat_message(req: ChatRequest) -> ChatResponse:
     context_payload = _build_context_payload(conv_id, req.message)
     ConversationService.add_message(conv_id, MessageRole.USER, req.message)
 
-    # 4. Check for direct System Intelligence Action Intents (Module 2)
-    intent_reply = ActionIntentService.evaluate_intent(req.message)
+    # 4. Check for direct System Intelligence Action Intents ONLY on local Windows agent (never on cloud server)
+    intent_reply = None if is_cloud_server else ActionIntentService.evaluate_intent(req.message)
     if intent_reply:
         reply_content = intent_reply
         target_model = req.model or (settings.GROQ_MODEL if settings.AI_PROVIDER == "groq" else settings.DEFAULT_OLLAMA_MODEL)
     else:
-        # Generate response using Groq Cloud API or Local Ollama
-        if settings.AI_PROVIDER == "groq" and settings.GROQ_API_KEY:
+        # Generate response using Groq Cloud API (server-side policy)
+        if settings.AI_PROVIDER == "groq":
+            if not settings.GROQ_API_KEY:
+                AssistantService.update_status(AssistantStateUpdateRequest(state=AssistantStateEnum.IDLE))
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="AI provider credentials are not configured on the server.",
+                )
             target_model = req.model or settings.GROQ_MODEL
             try:
                 reply_content = await GroqService.chat(context_payload, model=target_model)
             except Exception as e:
-                logger.warning(f"Groq chat failed ({e}), attempting local Ollama fallback...")
+                if is_cloud_server:
+                    logger.warning(f"Groq chat failed in cloud mode: {e}")
+                    AssistantService.update_status(AssistantStateUpdateRequest(state=AssistantStateEnum.IDLE))
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail=f"Cloud AI provider is temporarily unavailable: {str(e)}",
+                    )
+                logger.warning(f"Groq chat failed ({e}), attempting local fallback...")
                 try:
                     reply_content = await OllamaService.chat(context_payload, model=settings.DEFAULT_OLLAMA_MODEL)
                     target_model = settings.DEFAULT_OLLAMA_MODEL
@@ -341,19 +377,25 @@ async def send_chat_message(req: ChatRequest) -> ChatResponse:
     summary="Send Message & Stream AI Response via Server-Sent Events (Alias)",
     include_in_schema=False,
 )
-async def stream_chat_message(req: ChatRequest) -> StreamingResponse:
+async def stream_chat_message(
+    req: ChatRequest,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_authenticated_user),
+) -> StreamingResponse:
     """Stream generated tokens in real-time as Server-Sent Events (SSE)."""
     settings = get_settings()
+    owner_id = user["user_id"] if user else "primary_user"
+    scope_owner = user["user_id"] if user else None
+    is_cloud_server = settings.CLOUD_MODE or settings.ENVIRONMENT == "production" or bool(os.environ.get("RENDER"))
 
     # 1. Resolve or create conversation
     conv_id = req.conversation_id
     if not conv_id:
-        conv = ConversationService.create_conversation(model=req.model)
+        conv = ConversationService.create_conversation(model=req.model, owner_id=owner_id)
         conv_id = conv.id
     else:
-        existing = ConversationService.get_conversation(conv_id)
+        existing = ConversationService.get_conversation(conv_id, owner_id=scope_owner)
         if not existing:
-            conv = ConversationService.create_conversation(title="Chat", model=req.model)
+            conv = ConversationService.create_conversation(title="Chat", model=req.model, owner_id=owner_id)
             conv_id = conv.id
 
     # 2. Build context and save user message
@@ -376,25 +418,27 @@ async def stream_chat_message(req: ChatRequest) -> StreamingResponse:
                 )
             )
 
-            # Check for direct System Intelligence Action Intents (Module 2)
-            intent_reply = ActionIntentService.evaluate_intent(req.message)
+            # Check for direct System Intelligence Action Intents ONLY on local agent
+            intent_reply = None if is_cloud_server else ActionIntentService.evaluate_intent(req.message)
             if intent_reply:
-                # Stream the action intent reply
                 full_response.append(intent_reply)
                 yield f"data: {json.dumps({'type': 'chunk', 'content': intent_reply})}\n\n"
             elif settings.AI_PROVIDER == "groq" and settings.GROQ_API_KEY:
-                # Stream tokens from Groq Cloud
                 try:
                     async for token in GroqService.chat_stream(context_payload, model=target_model):
                         full_response.append(token)
                         yield f"data: {json.dumps({'type': 'chunk', 'content': token})}\n\n"
                 except Exception as ge:
+                    if is_cloud_server:
+                        raise RuntimeError(f"Groq Cloud streaming error: {ge}")
                     logger.warning(f"Groq streaming encountered error ({ge}), attempting local Ollama fallback...")
                     async for token in OllamaService.chat_stream(context_payload, model=settings.DEFAULT_OLLAMA_MODEL):
                         full_response.append(token)
                         yield f"data: {json.dumps({'type': 'chunk', 'content': token})}\n\n"
+            elif is_cloud_server:
+                raise RuntimeError("Cloud AI provider is not configured on the server.")
             else:
-                # Stream tokens from Ollama
+                # Stream tokens from local Ollama in explicit local dev mode
                 async for token in OllamaService.chat_stream(context_payload, model=target_model):
                     full_response.append(token)
                     yield f"data: {json.dumps({'type': 'chunk', 'content': token})}\n\n"

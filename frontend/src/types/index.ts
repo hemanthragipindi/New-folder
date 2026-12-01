@@ -16,7 +16,7 @@ export type NavSectionId =
   | 'devices'
   | 'settings';
 
-export type AppViewMode = 'overlay' | 'dashboard';
+export type AppViewMode = 'portal' | 'overlay' | 'dashboard';
 
 export type AssistantState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
@@ -24,6 +24,8 @@ export interface AssistantStatus {
   state: AssistantState;
   overlay_visible: boolean;
   wake_word_active: boolean;
+  wake_event_id?: number;
+  wake_phrase?: string;
   current_transcript?: string | null;
   last_response?: string | null;
   updated_at: string;
@@ -135,20 +137,16 @@ export interface ModelPullProgress {
 
 export interface UnifiedRuntimeStatus {
   desktop: string;
-  ollama: string;
-  ollama_installed: boolean;
-  ollama_managed: boolean;
-  ollama_path?: string | null;
+  cloud_connected: boolean;
+  cloud_status: string;
+  cloud_api_url: string;
   backend: string;
   backend_pid?: number | null;
-  model: string;
   model_name: string;
-  model_installed: boolean;
   ai_ready: boolean;
   status_message: string;
   error_details?: string | null;
   can_retry: boolean;
-  stop_ollama_on_exit: boolean;
 }
 
 export interface BackendStatusState {
@@ -224,15 +222,33 @@ export interface TTSResponse {
   sample_rate: number;
 }
 
+export interface WakeWordModelInfo {
+  id: string;
+  display_name: string;
+  phrase: string;
+  is_custom: boolean;
+  is_available: boolean;
+  file_path?: string | null;
+  description: string;
+}
+
 export interface WakeWordStatus {
   is_active: boolean;
   wake_phrase: string;
   active_model: string;
+  custom_model_path?: string | null;
   threshold: number;
   debounce_seconds: number;
   engine: string;
   microphone_active: boolean;
+  microphone_status?: string;
+  microphone_error?: string | null;
+  device_index?: number | null;
+  model_loaded?: boolean;
+  last_confidence?: number;
   available_models: string[];
+  supported_models?: WakeWordModelInfo[];
+  custom_phrase_limitation?: string;
 }
 
 export interface WakeWordDetectResponse {

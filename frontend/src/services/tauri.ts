@@ -18,14 +18,21 @@ class TauriService {
     return this._isTauri;
   }
 
-  public getInitialWindowMode(): 'assistant' | 'dashboard' {
-    if (typeof window === 'undefined') return 'assistant';
+  public getInitialWindowMode(): 'portal' | 'assistant' | 'dashboard' {
+    if (typeof window === 'undefined') return 'portal';
     const params = new URLSearchParams(window.location.search);
     const windowParam = params.get('window');
-    if (windowParam === 'dashboard' || window.location.hash.startsWith('#/dashboard') || window.location.hash.startsWith('#/')) {
+    if (
+      windowParam === 'dashboard' ||
+      window.location.hash.startsWith('#/dashboard') ||
+      window.location.hash.startsWith('#/')
+    ) {
       return 'dashboard';
     }
-    return 'assistant';
+    if (windowParam === 'assistant' || this.isTauri()) {
+      return 'assistant';
+    }
+    return 'portal';
   }
 
   public async openDashboard(): Promise<void> {
@@ -63,6 +70,42 @@ class TauriService {
         console.warn('Tauri toggle_assistant_window invoke failed:', err);
       }
     }
+  }
+
+  public async showAssistantOrb(): Promise<void> {
+    if (this.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('show_assistant_orb');
+      } catch (err) {
+        console.warn('Tauri show_assistant_orb invoke failed:', err);
+      }
+    }
+  }
+
+  public async hideAssistantOrb(): Promise<void> {
+    if (this.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('hide_assistant_orb');
+      } catch (err) {
+        console.warn('Tauri hide_assistant_orb invoke failed:', err);
+      }
+    }
+  }
+
+  public async listenToWakeTriggered(callback: (eventId: number) => void): Promise<() => void> {
+    if (this.isTauri()) {
+      try {
+        const { listen } = await import('@tauri-apps/api/event');
+        return await listen<number>('assistant://wake-triggered', (event) =>
+          callback(event.payload)
+        );
+      } catch (err) {
+        console.warn('Failed to listen to wake-triggered event:', err);
+      }
+    }
+    return () => {};
   }
 
   public async minimizeCurrent(): Promise<void> {

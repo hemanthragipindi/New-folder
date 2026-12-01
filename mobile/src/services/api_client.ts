@@ -150,9 +150,9 @@ export class MobileApiClient {
     };
 
     if (requiresAuth) {
-      const token = storage.getPairingState().authToken;
+      const token = storage.getCloudAccountState().token || storage.getPairingState().authToken;
       if (!token) {
-        throw new AuthenticationExpiredOrRevokedError('Device is not authenticated. Auth token is missing.');
+        throw new AuthenticationExpiredOrRevokedError('Device or account is not authenticated. Auth token is missing.');
       }
       headers['Authorization'] = `Bearer ${token}`;
     }
@@ -356,9 +356,9 @@ export class MobileApiClient {
   }
 
   /**
-   * Send an AI chat message to desktop Ollama engine.
+   * Send an AI chat message through HEVIKA Cloud API (Groq-backed).
    */
-  async sendChatMessage(content: string): Promise<MobileChatMessage> {
+  async sendChatMessage(content: string, conversationId?: string): Promise<MobileChatMessage> {
     const url = `${this.getBaseUrl()}/api/v1/ai/chat`;
     const res = await this.safeFetch(
       url,
@@ -367,8 +367,8 @@ export class MobileApiClient {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: content,
-          model: 'llama3.2:latest',
-          conversation_id: 'mobile_sync_chat',
+          model: 'openai/gpt-oss-120b',
+          conversation_id: conversationId || undefined,
         }),
       },
       true,
@@ -376,17 +376,126 @@ export class MobileApiClient {
     );
 
     if (!res.ok) {
-      throw new Error(`Chat request failed: HTTP ${res.status}`);
+      throw new Error(`Cloud chat request failed: HTTP ${res.status}`);
     }
     const json = res.data;
-    const assistantContent = json.data?.message || json.data?.response || 'Response received.';
+    const assistantContent =
+      json.response || json.data?.message || json.data?.response || 'Response received.';
 
     return {
       id: `msg_${Date.now()}`,
       role: 'assistant',
       content: assistantContent,
-      created_at: new Date().toISOString(),
+      created_at: json.created_at || new Date().toISOString(),
     };
+  }
+
+  /**
+   * Register user account & Android device on HEVIKA Cloud API.
+   */
+  async authRegister(
+    email: string,
+    password: string,
+    displayName: string,
+    deviceName: string = 'HEVIKA Android'
+  ): Promise<{ success: boolean; message: string }> {
+    const url = `${this.getBaseUrl()}/api/v1/auth/register`;
+    const res = await this.safeFetch(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          display_name: displayName,
+          device_name: deviceName,
+          device_type: 'android',
+          platform: 'Android',
+          app_version: '0.5.0',
+        }),
+      },
+      false,
+      DEFAULT_TIMEOUT_MS
+    );
+
+    if (!res.ok) {
+      return { success: false, message: this.sanitizeErrorMessage(res.data?.detail || 'Registration failed') };
+    }
+
+    await storage.setCloudAccountState({
+      token: res.data.access_token,
+      email: res.data.user?.email || email,
+      displayName: res.data.user?.display_name || displayName,
+      userId: res.data.user?.id || null,
+    });
+    if (res.data.device_id) {
+      await storage.setPairingState({ deviceId: res.data.device_id, deviceName });
+    }
+    return { success: true, message: res.data.message || 'Account registered.' };
+  }
+
+  /**
+   * Sign in to HEVIKA Cloud account & store session in Android Keystore.
+   */
+  async authLogin(
+    email: string,
+    password: string,
+    deviceName: string = 'HEVIKA Android'
+  ): Promise<{ success: boolean; message: string }> {
+    const url = `${this.getBaseUrl()}/api/v1/auth/login`;
+    const res = await this.safeFetch(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          device_id: storage.getPairingState().deviceId,
+          device_name: deviceName,
+          device_type: 'android',
+          platform: 'Android',
+          app_version: '0.5.0',
+        }),
+      },
+      false,
+      DEFAULT_TIMEOUT_MS
+    );
+
+    if (!res.ok) {
+      return { success: false, message: this.sanitizeErrorMessage(res.data?.detail || 'Sign in failed') };
+    }
+
+    await storage.setCloudAccountState({
+      token: res.data.access_token,
+      email: res.data.user?.email || email,
+      displayName: res.data.user?.display_name || email,
+      userId: res.data.user?.id || null,
+    });
+    if (res.data.device_id) {
+      await storage.setPairingState({ deviceId: res.data.device_id, deviceName });
+    }
+    return { success: true, message: res.data.message || 'Signed in.' };
+  }
+
+  async authLogout(): Promise<void> {
+    try {
+      const url = `${this.getBaseUrl()}/api/v1/auth/logout`;
+      await this.safeFetch(url, { method: 'POST' }, true, 5000);
+    } catch {
+      // proceed with local wipe
+    }
+    await storage.setCloudAccountState({ token: null, email: null, displayName: null, userId: null });
+  }
+
+  async checkForUpdates(currentVersion: string = '0.5.0'): Promise<any> {
+    const url = `${this.getBaseUrl()}/api/v1/updates/check?platform=android&current_version=${encodeURIComponent(currentVersion)}`;
+    const res = await this.safeFetch(url, { method: 'GET' }, false, DEFAULT_TIMEOUT_MS);
+    if (!res.ok) {
+      throw new Error(`Update check failed: HTTP ${res.status}`);
+    }
+    return res.data;
   }
 
   /**
@@ -445,16 +554,21 @@ export class MobileApiClient {
   }
 
   /**
-   * Check connection to Windows desktop server.
+   * Check connection to HEVIKA Cloud or configured server endpoint.
    */
   async checkConnection(): Promise<boolean> {
     try {
-      const url = `${this.getBaseUrl()}/api/v1/sync/status`;
-      // Pre-flight status check does not require auth
-      const res = await this.safeFetch(url, { method: 'GET' }, false, 3000);
+      const healthUrl = `${this.getBaseUrl()}/health`;
+      const res = await this.safeFetch(healthUrl, { method: 'GET' }, false, 3500);
       return res.ok;
     } catch {
-      return false;
+      try {
+        const url = `${this.getBaseUrl()}/api/v1/sync/status`;
+        const res = await this.safeFetch(url, { method: 'GET' }, false, 3000);
+        return res.ok;
+      } catch {
+        return false;
+      }
     }
   }
 }

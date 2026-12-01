@@ -1,5 +1,5 @@
 import React from 'react';
-import { Terminal, Shield, Cpu, HardDrive, Layers, Server, Activity } from 'lucide-react';
+import { Terminal, Shield, Cloud, Layers, Server, Activity } from 'lucide-react';
 import { BackendStatusState, UnifiedRuntimeStatus } from '../types';
 
 interface StatusBarProps {
@@ -17,13 +17,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     switch (val?.toLowerCase()) {
       case 'ready':
       case 'running':
+      case 'cloud':
         return 'text-emerald-400 bg-emerald-950/60 border-emerald-800/80';
       case 'starting':
       case 'checking':
-      case 'downloading':
       case 'initializing':
         return 'text-cyan-400 bg-cyan-950/60 border-cyan-800/80';
-      case 'missing':
+      case 'offline':
         return 'text-amber-400 bg-amber-950/60 border-amber-800/80';
       default:
         return 'text-rose-400 bg-rose-950/60 border-rose-800/80';
@@ -36,7 +36,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <button
           onClick={onOpenRuntimeModal}
           className="flex items-center gap-1.5 text-cyan-400 hover:text-cyan-300 transition-colors"
-          title="Open HEVIKA Runtime Manager"
+          title="Open HEVIKA Service Health"
         >
           <Terminal className="w-3 h-3" />
           <span className="font-semibold">HEVIKA-RUNTIME</span>
@@ -44,18 +44,17 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
         <span className="text-slate-700">|</span>
 
-        {/* Runtime Badges */}
         {runtimeStatus && (
           <div className="flex items-center gap-2 overflow-hidden">
             <button
               onClick={onOpenRuntimeModal}
               className={`px-1.5 py-0.5 rounded border text-[10px] flex items-center gap-1 transition-transform hover:scale-105 ${getPillColor(
-                runtimeStatus.ollama
+                runtimeStatus.cloud_status
               )}`}
-              title={`Ollama: ${runtimeStatus.ollama}`}
+              title={`Cloud API (${runtimeStatus.cloud_api_url}): ${runtimeStatus.cloud_status}`}
             >
-              <Cpu className="w-2.5 h-2.5" />
-              <span>OLLAMA: {runtimeStatus.ollama.toUpperCase()}</span>
+              <Cloud className="w-2.5 h-2.5" />
+              <span>CLOUD: {runtimeStatus.cloud_status.toUpperCase()}</span>
             </button>
 
             <button
@@ -63,21 +62,19 @@ export const StatusBar: React.FC<StatusBarProps> = ({
               className={`hidden sm:flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] transition-transform hover:scale-105 ${getPillColor(
                 runtimeStatus.backend
               )}`}
-              title={`Backend: ${runtimeStatus.backend}`}
+              title={`Local Windows Agent: ${runtimeStatus.backend}`}
             >
               <Server className="w-2.5 h-2.5" />
-              <span>BACKEND: {runtimeStatus.backend.toUpperCase()}</span>
+              <span>AGENT: {runtimeStatus.backend.toUpperCase()}</span>
             </button>
 
             <button
               onClick={onOpenRuntimeModal}
-              className={`hidden md:flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] transition-transform hover:scale-105 ${getPillColor(
-                runtimeStatus.model
-              )}`}
-              title={`Model: ${runtimeStatus.model}`}
+              className="hidden md:flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] text-cyan-300 bg-cyan-950/40 border-cyan-800/60 transition-transform hover:scale-105"
+              title={`Cloud Model: ${runtimeStatus.model_name}`}
             >
               <Layers className="w-2.5 h-2.5" />
-              <span>MODEL: {runtimeStatus.model.toUpperCase()}</span>
+              <span>GROQ: 120B</span>
             </button>
 
             <button
@@ -87,20 +84,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                   ? 'text-emerald-400 bg-emerald-950/60 border-emerald-800/80'
                   : 'text-amber-400 bg-amber-950/60 border-amber-800/80'
               }`}
-              title={`AI Readiness: ${runtimeStatus.ai_ready ? 'Ready' : 'Initializing'}`}
+              title={`Overall Readiness: ${runtimeStatus.ai_ready ? 'Ready' : 'Initializing'}`}
             >
               <Activity className="w-2.5 h-2.5" />
-              <span>AI: {runtimeStatus.ai_ready ? 'READY' : 'INIT'}</span>
+              <span>AI: {runtimeStatus.ai_ready ? 'READY' : 'STANDBY'}</span>
             </button>
           </div>
         )}
-
-        <span className="hidden sm:inline text-slate-700">|</span>
-
-        <div className="hidden xl:flex items-center gap-1.5">
-          <HardDrive className="w-3 h-3 text-slate-500" />
-          <span>Platform: {status.info?.platform || 'Windows 10/11'}</span>
-        </div>
       </div>
 
       <div className="flex items-center gap-3">
@@ -109,7 +99,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           className="flex items-center gap-1.5 text-slate-400 hover:text-cyan-400 transition-colors"
         >
           <Shield className="w-3 h-3 text-cyan-400" />
-          <span>Localhost Only</span>
+          <span>HTTPS Cloud + Local IPC</span>
         </button>
 
         <span className="text-slate-700">|</span>

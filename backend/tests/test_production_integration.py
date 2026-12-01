@@ -20,7 +20,7 @@ async def test_health_check_endpoint(async_client: httpx.AsyncClient) -> None:
     resp = await async_client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["status"] == "ok"
+    assert data["status"] == "healthy"
     assert "version" in data
 
 
@@ -118,11 +118,13 @@ async def test_groq_chat_completion_with_fallback(async_client: httpx.AsyncClien
         ConversationService.delete_conversation(conv_id)
 
 
-def test_cloud_security_allowlist_boundaries() -> None:
+def test_cloud_security_allowlist_boundaries(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify that public/cloud endpoints are allowed while desktop-only admin endpoints remain restricted."""
+    monkeypatch.setenv("RENDER", "true")
     # Cloud and health endpoints are permitted
     assert LANSecurityManager.is_path_allowed_on_lan("/") is True
     assert LANSecurityManager.is_path_allowed_on_lan("/health") is True
+    assert LANSecurityManager.is_path_allowed_on_lan("/api/v1/health") is True
     assert LANSecurityManager.is_path_allowed_on_lan("/api/v1/ai/chat") is True
     assert LANSecurityManager.is_path_allowed_on_lan("/api/v1/pairing/request") is True
     assert LANSecurityManager.is_path_allowed_on_lan("/api/v1/sync/status") is True

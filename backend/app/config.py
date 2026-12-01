@@ -1,8 +1,8 @@
 """Application configuration using Pydantic Settings."""
 
 from functools import lru_cache
-from typing import List, Optional
-from pydantic import Field
+from typing import Any, List, Optional
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,18 @@ class Settings(BaseSettings):
     # Server Configuration
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
+
+    @field_validator("DEBUG", mode="before")
+    @classmethod
+    def parse_debug(cls, v: Any) -> bool:
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str):
+            val = v.strip().lower()
+            if val in ("true", "1", "yes", "on", "debug", "dev", "development"):
+                return True
+            return False
+        return bool(v)
     HOST: str = "127.0.0.1"
     PORT: int = 8000
 
@@ -50,12 +62,10 @@ class Settings(BaseSettings):
             "http://127.0.0.1:8000",
             "https://hevikafunds.in",
             "https://www.hevikafunds.in",
-            "https://api.hevikafunds.in",
+            "https://ai-api.hevikafunds.in",
             "https://ai.hevikafunds.in",
-            "https://hevika-backend.onrender.com",
             "https://hevika-frontend.onrender.com",
             "https://hevika-ai.onrender.com",
-            "https://hevika.onrender.com",
         ]
     )
 

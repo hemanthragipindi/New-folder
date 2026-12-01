@@ -87,10 +87,10 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-semibold text-white flex items-center gap-2">
             <Activity className="w-4 h-4 text-cyan-400" />
-            <span>FastAPI Backend Telemetry</span>
+            <span>HEVIKA Cloud &amp; Local Agent Telemetry</span>
           </h2>
           <span className="text-xs font-mono text-slate-400">
-            Endpoint: http://127.0.0.1:8000
+            Cloud: https://ai-api.hevikafunds.in • Agent: 127.0.0.1:8000
           </span>
         </div>
 

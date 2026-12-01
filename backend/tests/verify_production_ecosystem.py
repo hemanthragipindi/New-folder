@@ -132,9 +132,10 @@ def main():
     try:
         origins = settings.ALLOWED_ORIGINS
         has_production = ("https://hevikafunds.in" in origins) and \
-                         ("https://api.hevikafunds.in" in origins) and \
+                         ("https://ai-api.hevikafunds.in" in origins) and \
+                         ("https://ai.hevikafunds.in" in origins) and \
                          ("https://www.hevikafunds.in" in origins)
-        report("CORS Production Allowlist", has_production, f"Verified production origins: hevikafunds.in, api.hevikafunds.in, www.hevikafunds.in")
+        report("CORS Production Allowlist", has_production, f"Verified production origins: hevikafunds.in, ai.hevikafunds.in, ai-api.hevikafunds.in, www.hevikafunds.in")
     except Exception as e:
         report("CORS Production Allowlist", False, f"Exception: {e}")
 

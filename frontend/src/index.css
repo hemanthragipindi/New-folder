@@ -17,6 +17,29 @@
     color: #e2e8f0;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
+  html.hevika-overlay-transparent,
+  body.hevika-overlay-transparent {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    overflow: hidden !important;
+  }
+}
+
+@keyframes orbRiseBottom {
+  0% {
+    opacity: 0;
+    transform: translateY(36px) scale(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-orb-rise {
+  animation: orbRiseBottom 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Custom Scrollbar */

@@ -212,19 +212,79 @@ async def get_wakeword_status() -> WakeWordStatus:
     "/wakeword/control",
     response_model=WakeWordStatus,
     summary="Control Background Wake-Word Listening",
-    description="Explicitly enables or disables background microphone listening with privacy controls.",
+    description="Atomically applies wake-word configuration, releases old stream cleanly, and rolls back on failure.",
 )
 async def control_wakeword(req: WakeWordControlRequest) -> WakeWordStatus:
-    if req.enabled:
-        WakeWordService.start_listening(
-            wake_phrase=req.wake_phrase,
-            threshold=req.threshold,
-            on_wake=lambda: AssistantService.trigger_wake_word(),
-        )
-    else:
-        WakeWordService.stop_listening()
+    def _on_wake():
+        AssistantService.trigger_wake_word(wake_phrase=WakeWordService._wake_phrase)
 
-    return WakeWordService.get_status()
+    ok, msg, status_obj = WakeWordService.apply_configuration(
+        enabled=req.enabled,
+        active_model=req.active_model,
+        wake_phrase=req.wake_phrase,
+        custom_model_path=req.custom_model_path,
+        threshold=req.threshold,
+        device_index=req.device_index,
+        on_wake=_on_wake,
+        persist=req.persist,
+    )
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+    return status_obj
+
+
+@router.post(
+    "/wakeword/import",
+    summary="Import & Validate Custom openWakeWord Model (.onnx / .tflite)",
+)
+async def import_custom_wakeword_model(
+    file: UploadFile = File(...),
+    wake_phrase: Optional[str] = Form(None),
+):
+    content = await file.read()
+    ok, msg, model_info = WakeWordService.import_custom_model(
+        filename=file.filename or "custom_wakeword.onnx",
+        file_bytes=content,
+        wake_phrase=wake_phrase,
+    )
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+    return {"success": True, "message": msg, "model": model_info}
+
+
+@router.post(
+    "/wakeword/reset",
+    response_model=WakeWordStatus,
+    summary="Reset Wake-Word Settings to Default",
+)
+async def reset_wakeword_defaults() -> WakeWordStatus:
+    return WakeWordService.reset_to_defaults(
+        on_wake=lambda: AssistantService.trigger_wake_word(wake_phrase=WakeWordService._wake_phrase)
+    )
+
+
+@router.post(
+    "/wakeword/test",
+    summary="Verify & Test Active Wake-Word Detector",
+)
+async def test_wakeword_detector(req: Optional[WakeWordDetectRequest] = None):
+    if req and req.audio_pcm_base64:
+        return WakeWordService.detect_chunk_base64(req.audio_pcm_base64)
+    loaded = WakeWordService.load_model()
+    status_obj = WakeWordService.get_status()
+    return {
+        "success": True,
+        "model_loaded": loaded,
+        "engine": status_obj.engine,
+        "active_model": status_obj.active_model,
+        "wake_phrase": status_obj.wake_phrase,
+        "microphone_status": status_obj.microphone_status,
+        "message": (
+            f"Model '{status_obj.active_model}' verified and ready."
+            if loaded
+            else f"openWakeWord model '{status_obj.active_model}' could not be loaded on this host."
+        ),
+    }
 
 
 @router.post(

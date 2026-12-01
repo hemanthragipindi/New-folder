@@ -1,23 +1,20 @@
 import { useState, useEffect, useCallback } from 'react';
 import { UnifiedRuntimeStatus } from '../types';
 import { tauriService } from '../services/tauri';
+import { apiService } from '../services/api';
 
 const DEFAULT_RUNTIME_STATUS: UnifiedRuntimeStatus = {
   desktop: 'running',
-  ollama: 'starting',
-  ollama_installed: false,
-  ollama_managed: false,
-  ollama_path: null,
+  cloud_connected: false,
+  cloud_status: 'checking',
+  cloud_api_url: apiService.getCloudBaseUrl(),
   backend: 'starting',
   backend_pid: null,
-  model: 'checking',
-  model_name: 'llama3.2:latest',
-  model_installed: false,
+  model_name: 'openai/gpt-oss-120b',
   ai_ready: false,
-  status_message: 'Initializing HEVIKA runtime services...',
+  status_message: 'Initializing HEVIKA Cloud & Local Agent...',
   error_details: null,
   can_retry: false,
-  stop_ollama_on_exit: false,
 };
 
 export function useRuntimeStatus() {
@@ -28,21 +25,51 @@ export function useRuntimeStatus() {
     const res = await tauriService.getRuntimeStatus();
     if (res) {
       setStatus(res);
+      return;
+    }
+
+    // Web mode runtime snapshot
+    try {
+      await apiService.getCloudHealth();
+      setStatus({
+        desktop: 'web',
+        cloud_connected: true,
+        cloud_status: 'ready',
+        cloud_api_url: apiService.getCloudBaseUrl(),
+        backend: 'cloud',
+        backend_pid: null,
+        model_name: 'openai/gpt-oss-120b',
+        ai_ready: true,
+        status_message: 'Connected to HEVIKA Cloud AI.',
+        error_details: null,
+        can_retry: false,
+      });
+    } catch {
+      setStatus((prev) => ({
+        ...prev,
+        desktop: 'web',
+        cloud_connected: false,
+        cloud_status: 'offline',
+        ai_ready: false,
+        status_message: 'HEVIKA Cloud currently unreachable.',
+        can_retry: true,
+      }));
     }
   }, []);
 
   useEffect(() => {
     fetchStatus();
 
-    // Subscribe to live push updates from Rust RuntimeManager
     let unlisten: (() => void) | null = null;
-    tauriService.listenToRuntimeStatus((newStatus) => {
-      setStatus(newStatus);
-    }).then((fn) => {
-      unlisten = fn;
-    });
+    tauriService
+      .listenToRuntimeStatus((newStatus) => {
+        setStatus(newStatus);
+      })
+      .then((fn) => {
+        unlisten = fn;
+      });
 
-    const timer = setInterval(fetchStatus, 6000);
+    const timer = setInterval(fetchStatus, 10000);
     return () => {
       clearInterval(timer);
       if (unlisten) unlisten();
@@ -51,29 +78,23 @@ export function useRuntimeStatus() {
 
   const retryStartup = async () => {
     setIsRetrying(true);
-    setStatus(prev => ({
+    setStatus((prev) => ({
       ...prev,
-      ollama: 'starting',
+      cloud_status: 'checking',
       backend: 'starting',
-      status_message: 'Restarting coordinated startup sequence...',
+      status_message: 'Reconnecting HEVIKA Cloud & Local Agent...',
     }));
     await tauriService.retryRuntimeStartup();
     setTimeout(() => {
       fetchStatus();
       setIsRetrying(false);
-    }, 2500);
-  };
-
-  const setStopOllamaOnExit = async (stop: boolean) => {
-    await tauriService.setStopOllamaOnExit(stop);
-    setStatus(prev => ({ ...prev, stop_ollama_on_exit: stop }));
+    }, 2000);
   };
 
   return {
     status,
     isRetrying,
     retryStartup,
-    setStopOllamaOnExit,
     refetch: fetchStatus,
   };
 }

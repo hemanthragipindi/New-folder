@@ -35,11 +35,7 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show_assistant" => {
-                if let Some(w) = app.get_webview_window("assistant") {
-                    let _ = w.show();
-                    let _ = w.unminimize();
-                    let _ = w.set_focus();
-                }
+                let _ = crate::show_assistant_at_bottom_center(app);
             }
             "open_dashboard" => {
                 if let Some(w) = app.get_webview_window("dashboard") {
@@ -104,16 +100,7 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             } = event
             {
                 let app = tray.app_handle();
-                if let Some(window) = app.get_webview_window("assistant") {
-                    let is_vis = window.is_visible().unwrap_or(false);
-                    if is_vis {
-                        let _ = window.hide();
-                    } else {
-                        let _ = window.show();
-                        let _ = window.unminimize();
-                        let _ = window.set_focus();
-                    }
-                }
+                let _ = crate::toggle_assistant_window_internal(app);
             }
         })
         .build(app)?;

@@ -530,9 +530,12 @@ class AgentOrchestratorService:
             now_str = datetime.now(timezone.utc).isoformat()
             res_id = f"res_{uuid.uuid4().hex[:12]}"
             conn.execute("""
-                INSERT OR REPLACE INTO workflow_tool_results (
+                INSERT INTO workflow_tool_results (
                     id, workflow_id, step_id, tool_name, idempotency_key, output_json, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET
+                    output_json = excluded.output_json,
+                    created_at = excluded.created_at
             """, (res_id, workflow_id, step_id, tool_name, idempotency_key, json.dumps(result), now_str))
             conn.commit()
         finally:

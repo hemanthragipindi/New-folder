@@ -1,9 +1,11 @@
 """System Intelligence API endpoints for application discovery, process tracking, and safe operations."""
 
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 
 from app.core.logging import get_logger
+from app.core.security import enforce_loopback_only
 from app.db.database import get_connection
 from app.models.system_intelligence import (
     ActionAuditItem,
@@ -458,5 +460,21 @@ async def get_action_history(
 async def execute_workflow(req: WorkflowExecuteRequest) -> WorkflowExecutionResult:
     """Sequentially execute a multi-step declarative workflow. Halts immediately upon step failure."""
     return ControlledAutomationService.execute_workflow(req)
+
+
+class IntentEvaluateRequest(BaseModel):
+    message: str
+
+
+@router.post(
+    "/system/actions/evaluate",
+    dependencies=[Depends(enforce_loopback_only)],
+    summary="Evaluate & Execute Approved Local Windows Intent (Loopback Only)",
+)
+async def evaluate_local_intent(req: IntentEvaluateRequest) -> Dict[str, Any]:
+    """Check if prompt maps to an allowlisted local Windows action and execute it locally."""
+    from app.services.action_intent_service import ActionIntentService
+    reply = ActionIntentService.evaluate_intent(req.message)
+    return {"matched": bool(reply), "reply": reply}
 
 
