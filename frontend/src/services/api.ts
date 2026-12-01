@@ -75,7 +75,7 @@ import {
   SyncStatusResponse,
 } from '../types';
 
-export const PRODUCTION_CLOUD_API_URL = 'https://ai-api.hevikafunds.in';
+export const PRODUCTION_CLOUD_API_URL = 'https://hevika-ai.onrender.com';
 export const LOCAL_WINDOWS_AGENT_URL = 'http://127.0.0.1:8000';
 
 export const isTauriDesktop = (): boolean => {

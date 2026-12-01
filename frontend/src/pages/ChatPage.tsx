@@ -235,7 +235,7 @@ export const ChatPage: React.FC = () => {
       <SectionHeader
         icon={MessageSquare}
         title="AI Chat & Memory"
-        subtitle="Cloud-powered Groq conversations (openai/gpt-oss-120b) via https://ai-api.hevikafunds.in"
+        subtitle="Cloud-powered Groq conversations (openai/gpt-oss-120b) via https://hevika-ai.onrender.com"
         badge="Cloud AI Live"
       />
 

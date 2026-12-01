@@ -203,7 +203,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenPairing })
           ) : (
             <View style={{ gap: 6 }}>
               <Text style={styles.desc}>
-                Sign in or create an account to access HEVIKA Cloud AI (https://ai-api.hevikafunds.in).
+                Sign in or create an account to access HEVIKA Cloud AI (https://hevika-ai.onrender.com).
               </Text>
               {authMode === 'register' && (
                 <TextInput

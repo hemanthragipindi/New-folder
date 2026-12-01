@@ -131,11 +131,10 @@ def main():
     # 5. CORS Policy & Domain Allowlist
     try:
         origins = settings.ALLOWED_ORIGINS
-        has_production = ("https://hevikafunds.in" in origins) and \
-                         ("https://ai-api.hevikafunds.in" in origins) and \
-                         ("https://ai.hevikafunds.in" in origins) and \
-                         ("https://www.hevikafunds.in" in origins)
-        report("CORS Production Allowlist", has_production, f"Verified production origins: hevikafunds.in, ai.hevikafunds.in, ai-api.hevikafunds.in, www.hevikafunds.in")
+        has_production = ("https://ai.hevikafunds.in" in origins) and \
+                         ("https://hevika-ai.onrender.com" in origins) and \
+                         ("https://hevika-frontend.onrender.com" in origins)
+        report("CORS Production Allowlist", has_production, f"Verified production origins: ai.hevikafunds.in, hevika-ai.onrender.com, hevika-frontend.onrender.com")
     except Exception as e:
         report("CORS Production Allowlist", False, f"Exception: {e}")
 

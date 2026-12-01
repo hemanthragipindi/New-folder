@@ -48,7 +48,7 @@ interface PortalPageProps {
 const FALLBACK_MANIFEST: ReleaseManifest = {
   product: 'HEVIKA AI',
   portal_url: 'https://ai.hevikafunds.in',
-  api_url: 'https://ai-api.hevikafunds.in',
+  api_url: 'https://hevika-ai.onrender.com',
   updated_at: '2026-12-01T00:00:00Z',
   windows: {
     version: '0.4.0',
@@ -60,7 +60,7 @@ const FALLBACK_MANIFEST: ReleaseManifest = {
     signed: false,
     min_os: 'Windows 10 / 11 (64-bit)',
     release_notes: [
-      'Cloud-powered Groq AI (openai/gpt-oss-120b + backup openai/gpt-oss-20b) via https://ai-api.hevikafunds.in',
+      'Cloud-powered Groq AI (openai/gpt-oss-120b + backup openai/gpt-oss-20b) via https://hevika-ai.onrender.com',
       'Bundled local Windows agent with invisible lifecycle management — no Python, Node.js, or Ollama required',
       'Background-first system tray startup with Siri-style floating circular voice orb',
       'Configurable openWakeWord engine & custom .onnx/.tflite acoustic model import',
@@ -76,7 +76,7 @@ const FALLBACK_MANIFEST: ReleaseManifest = {
     signed: true,
     min_os: 'Android 8.0 (API 26) or higher',
     release_notes: [
-      'Direct HTTPS cloud communication with https://ai-api.hevikafunds.in',
+      'Direct HTTPS cloud communication with https://hevika-ai.onrender.com',
       'Hardware-backed Android Keystore credential storage via Expo SecureStore',
       'Cloud account sign-in, cross-device pairing, and workflow monitoring',
     ],
@@ -500,7 +500,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard }) =>
               <li>OS: Windows 10 (64-bit) or Windows 11 with Microsoft Edge WebView2 Runtime.</li>
               <li>Memory & Storage: 4 GB RAM minimum, ~500 MB free disk space, microphone optional for voice.</li>
               <li>Install: Run <code className="text-cyan-300">{manifest.windows.filename}</code> and follow the wizard.</li>
-              <li>Launch HEVIKA AI — it runs in the system tray, starts its bundled local service automatically, and connects to <code className="text-cyan-300">ai-api.hevikafunds.in</code>.</li>
+              <li>Launch HEVIKA AI — it runs in the system tray, starts its bundled local service automatically, and connects to <code className="text-cyan-300">hevika-ai.onrender.com</code>.</li>
             </ul>
           </div>
 
@@ -513,7 +513,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard }) =>
               <li>OS: Android 8.0 (API 26) or newer (ARM64 / x86_64 compatible).</li>
               <li>Install: Download <code className="text-violet-300">{manifest.android.filename}</code> and allow app installs from your browser if prompted.</li>
               <li>Open HEVIKA AI Companion and sign in with your HEVIKA Cloud account (same email & password as Windows desktop).</li>
-              <li>No API keys or manual server IP entry needed — pre-configured for <code className="text-violet-300">https://ai-api.hevikafunds.in</code>.</li>
+              <li>No API keys or manual server IP entry needed — pre-configured for <code className="text-violet-300">https://hevika-ai.onrender.com</code>.</li>
             </ul>
           </div>
         </section>
@@ -572,7 +572,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard }) =>
           </div>
           <div className="flex items-center gap-4">
             <a
-              href="https://ai-api.hevikafunds.in/health"
+              href="https://hevika-ai.onrender.com/health"
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-slate-300 hover:text-cyan-300"

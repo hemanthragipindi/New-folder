@@ -12,7 +12,7 @@ static CURRENT_STATUS: Mutex<Option<UnifiedRuntimeStatus>> = Mutex::new(None);
 static IS_INITIALIZING: AtomicBool = AtomicBool::new(false);
 static LAST_WAKE_EVENT_ID: AtomicU64 = AtomicU64::new(0);
 
-pub const CLOUD_API_URL: &str = "https://ai-api.hevikafunds.in";
+pub const CLOUD_API_URL: &str = "https://hevika-ai.onrender.com";
 pub const BACKEND_BASE_URL: &str = "http://127.0.0.1:8000";
 const DEFAULT_CLOUD_MODEL: &str = "openai/gpt-oss-120b";
 
@@ -174,7 +174,7 @@ impl RuntimeManager {
             );
         }
 
-        // Step 2: Check HEVIKA Cloud API availability (https://ai-api.hevikafunds.in)
+        // Step 2: Check HEVIKA Cloud API availability (https://hevika-ai.onrender.com)
         status.status_message = "Connecting to HEVIKA Cloud AI...".into();
         Self::update_status(Some(&app), status.clone());
 

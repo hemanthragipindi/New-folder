@@ -217,7 +217,7 @@ function resolveDefaultAdapter(): ISecureStoreAdapter {
   }
 }
 
-export const PRODUCTION_SERVER_URL = 'https://ai-api.hevikafunds.in';
+export const PRODUCTION_SERVER_URL = 'https://hevika-ai.onrender.com';
 export const LOCAL_EMULATOR_URL = 'http://10.0.2.2:8000';
 
 export class StorageService {

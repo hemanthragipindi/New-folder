@@ -56,7 +56,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
-    allow_origin_regex=r"^(https?://(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?|tauri://.*|https://([a-zA-Z0-9-]+\.)*hevikafunds\.in|https://([a-zA-Z0-9-]+\.)*onrender\.com|null)$",
+    allow_origin_regex=r"^(https?://(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?|tauri://.*|https://ai\.hevikafunds\.in|https://hevika([a-zA-Z0-9-]*)\.onrender\.com|null)$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

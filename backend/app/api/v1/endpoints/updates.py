@@ -30,7 +30,7 @@ def _load_manifest() -> Dict[str, Any]:
     return {
         "product": "HEVIKA AI",
         "portal_url": "https://ai.hevikafunds.in",
-        "api_url": "https://ai-api.hevikafunds.in",
+        "api_url": "https://hevika-ai.onrender.com",
         "windows": {
             "version": "0.4.0",
             "filename": "HEVIKA AI_0.4.0_x64-setup.exe",
@@ -54,7 +54,7 @@ def _load_manifest() -> Dict[str, Any]:
             "verified": False,
             "signed": True,
             "release_notes": [
-                "Direct HTTPS connectivity to ai-api.hevikafunds.in",
+                "Direct HTTPS connectivity to hevika-ai.onrender.com",
                 "Android Keystore-backed SecureStore credential protection",
                 "Cloud chat, workflow approvals, and device pairing",
             ],

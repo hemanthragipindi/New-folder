@@ -34,7 +34,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ onOpenPairing }) => {
       const welcome: MobileChatMessage = {
         id: 'msg_welcome',
         role: 'assistant',
-        content: 'Hello! I am HEVIKA, connected to HEVIKA Cloud AI (https://ai-api.hevikafunds.in). How can I assist you today?',
+        content: 'Hello! I am HEVIKA, connected to HEVIKA Cloud AI (https://hevika-ai.onrender.com). How can I assist you today?',
         created_at: new Date().toISOString(),
       };
       setMessages([welcome]);

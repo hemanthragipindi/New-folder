@@ -1,19 +1,19 @@
 {
   "product": "HEVIKA AI",
   "portal_url": "https://ai.hevikafunds.in",
-  "api_url": "https://ai-api.hevikafunds.in",
+  "api_url": "https://hevika-ai.onrender.com",
   "updated_at": "2026-12-01T00:00:00Z",
   "windows": {
     "version": "0.4.0",
     "filename": "HEVIKA AI_0.4.0_x64-setup.exe",
-    "size_bytes": 181895091,
-    "sha256": "2947B76F9A0BD70DF376F3A2DB9F01F644B514B7FEA2AED50011007C6BAC4BBC",
+    "size_bytes": 181890251,
+    "sha256": "4F137DEE20ECD5B4598FA1020B9F03C20552F034B30D86926713CCFE217E872F",
     "download_url": null,
     "verified": false,
     "signed": false,
     "min_os": "Windows 10 / 11 (64-bit)",
     "release_notes": [
-      "Cloud-powered Groq AI (openai/gpt-oss-120b + backup openai/gpt-oss-20b) via https://ai-api.hevikafunds.in",
+      "Cloud-powered Groq AI (openai/gpt-oss-120b + backup openai/gpt-oss-20b) via https://hevika-ai.onrender.com",
       "Bundled local Windows agent with invisible lifecycle management — no Python or Ollama required",
       "Background-first tray startup with Siri-style floating circular voice orb",
       "Configurable openWakeWord acoustic models & custom .onnx/.tflite model import"
@@ -22,14 +22,14 @@
   "android": {
     "version": "0.5.0",
     "filename": "hevika-ai-companion-v0.5.0-release.apk",
-    "size_bytes": 60615583,
-    "sha256": "C0DF34FBDD16E2B917710EDF3BC43DB9B531419416AA8819588A52A4142972FC",
+    "size_bytes": 60615575,
+    "sha256": "13605DD943C278E98134C3D745D2A03BD3985F5A93CB1265266C6C703B370A2E",
     "download_url": null,
     "verified": false,
     "signed": true,
     "min_os": "Android 8.0 (API 26) or higher",
     "release_notes": [
-      "Direct HTTPS cloud API communication (https://ai-api.hevikafunds.in)",
+      "Direct HTTPS cloud API communication (https://hevika-ai.onrender.com)",
       "Android Keystore hardware-backed credential storage via Expo SecureStore",
       "Account authentication, paired sync, and remote workflow approvals"
     ]

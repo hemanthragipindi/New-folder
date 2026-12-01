@@ -90,7 +90,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <span>HEVIKA Cloud &amp; Local Agent Telemetry</span>
           </h2>
           <span className="text-xs font-mono text-slate-400">
-            Cloud: https://ai-api.hevikafunds.in • Agent: 127.0.0.1:8000
+            Cloud: https://hevika-ai.onrender.com • Agent: 127.0.0.1:8000
           </span>
         </div>
 
