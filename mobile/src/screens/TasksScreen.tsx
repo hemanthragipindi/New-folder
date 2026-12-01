@@ -34,11 +34,19 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({ onOpenPairing }) => {
 
   useEffect(() => {
     loadTasks();
-    mobileApi.checkConnection().then(setIsOnline);
-    // Attempt delta sync
-    syncEngine.syncNow().then(() => {
-      loadTasks();
-    });
+    mobileApi
+      .checkConnection()
+      .then(setIsOnline)
+      .catch(() => setIsOnline(false));
+    // Attempt delta sync safely
+    syncEngine
+      .syncNow()
+      .then(() => {
+        loadTasks();
+      })
+      .catch(() => {
+        // Offline or unauthenticated queue remains preserved locally
+      });
   }, []);
 
   const handleToggleTask = async (task: MobileTask) => {

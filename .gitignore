@@ -49,6 +49,11 @@ coverage.xml
 *.pfx
 *.cer
 *.crt
+*.snk
+*.spc
+*.pvk
+certs/
+tauri.signing.local.json
 backend/data/certs/
 
 # Node / Frontend / Web
@@ -102,5 +107,6 @@ Thumbs.db
 frontend/src-tauri/target/
 frontend/src-tauri/binaries/*
 !frontend/src-tauri/binaries/.gitkeep
+binaries/
 
 

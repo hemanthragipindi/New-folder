@@ -19,11 +19,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onOpenPairin
 
   useEffect(() => {
     const unsub = voiceService.subscribe((s) => setOrbState(s));
-    // Check initial connection
-    mobileApi.checkConnection().then((online) => {
-      setIsOnline(online);
-      if (!online) setOrbState('offline');
-    });
+    // Check initial connection safely without throwing on offline state
+    mobileApi
+      .checkConnection()
+      .then((online) => {
+        setIsOnline(online);
+        if (!online) setOrbState('offline');
+      })
+      .catch(() => {
+        setIsOnline(false);
+        setOrbState('offline');
+      });
 
     return () => unsub();
   }, []);

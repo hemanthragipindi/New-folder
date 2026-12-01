@@ -39,8 +39,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenPairing })
     setCloudAccount(storage.getCloudAccountState());
     setServerUrl(state.serverUrl);
     setQueueCount(storage.getOfflineQueue().length);
-    const online = await mobileApi.checkConnection();
-    setIsOnline(online);
+    try {
+      const online = await mobileApi.checkConnection();
+      setIsOnline(online);
+    } catch {
+      setIsOnline(false);
+    }
   };
 
   useEffect(() => {

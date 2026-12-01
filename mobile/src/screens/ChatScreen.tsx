@@ -43,7 +43,10 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ onOpenPairing }) => {
       setMessages(cached);
     }
 
-    mobileApi.checkConnection().then(setIsOnline);
+    mobileApi
+      .checkConnection()
+      .then(setIsOnline)
+      .catch(() => setIsOnline(false));
   }, []);
 
   const handleSend = async () => {

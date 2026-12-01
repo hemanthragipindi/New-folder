@@ -55,6 +55,55 @@ pub fn is_newer_version(target: &str, current: &str) -> bool {
     a > b
 }
 
+pub fn effective_require_signature(requested: bool) -> bool {
+    if cfg!(debug_assertions) {
+        requested
+    } else {
+        true
+    }
+}
+
+pub fn validate_signer_thumbprint(
+    expected_thumbprint: Option<&str>,
+    actual_thumbprint: Option<&str>,
+) -> Result<(), String> {
+    if let Some(exp) = expected_thumbprint.map(|t| t.trim().to_uppercase()).filter(|t| !t.is_empty()) {
+        let actual_upper = actual_thumbprint.map(|t| t.trim().to_uppercase());
+        if actual_upper.as_deref() != Some(exp.as_str()) {
+            return Err("Signature verification failed: Signer certificate thumbprint mismatch.".into());
+        }
+    }
+    Ok(())
+}
+
+pub fn enforce_artifact_integrity(
+    actual_sha256: &str,
+    expected_sha256: &str,
+    sig_status: &str,
+    signer_thumb: Option<&str>,
+    expected_thumbprint: Option<&str>,
+    require_signature: bool,
+) -> Result<bool, String> {
+    if !actual_sha256.eq_ignore_ascii_case(expected_sha256.trim()) {
+        return Err(format!(
+            "Integrity verification failed: SHA-256 mismatch (expected {}, got {}).",
+            expected_sha256.trim().to_uppercase(),
+            actual_sha256
+        ));
+    }
+
+    let sig_valid = sig_status.eq_ignore_ascii_case("Valid");
+    if effective_require_signature(require_signature) && !sig_valid {
+        return Err(format!(
+            "Signature verification failed: Installer digital signature status is '{}'. Refusing to install.",
+            sig_status
+        ));
+    }
+
+    validate_signer_thumbprint(expected_thumbprint, signer_thumb)?;
+    Ok(sig_valid)
+}
+
 fn emit_progress(app: &AppHandle, event: UpdateProgressEvent) {
     let _ = app.emit("update://progress", event);
 }
@@ -227,29 +276,20 @@ pub async fn download_and_verify_installer(
     );
 
     let (actual_sha256, sig_status, signer_thumb) = compute_sha256_and_signature(&part_path)?;
-    if actual_sha256 != expected_hash {
-        let _ = fs::remove_file(&part_path);
-        return Err(format!(
-            "Integrity verification failed: SHA-256 mismatch (expected {}, got {}). File removed.",
-            expected_hash, actual_sha256
-        ));
-    }
-
-    let sig_valid = sig_status.eq_ignore_ascii_case("Valid");
-    if require_signature && !sig_valid {
-        let _ = fs::remove_file(&part_path);
-        return Err(format!(
-            "Signature verification failed: Installer digital signature status is '{}'. Refusing to install.",
-            sig_status
-        ));
-    }
-
-    if let Some(exp_thumb) = expected_thumbprint.map(|t| t.trim().to_uppercase()).filter(|t| !t.is_empty()) {
-        if signer_thumb.as_deref() != Some(exp_thumb.as_str()) {
+    let sig_valid = match enforce_artifact_integrity(
+        &actual_sha256,
+        &expected_hash,
+        &sig_status,
+        signer_thumb.as_deref(),
+        expected_thumbprint.as_deref(),
+        require_signature,
+    ) {
+        Ok(v) => v,
+        Err(err) => {
             let _ = fs::remove_file(&part_path);
-            return Err("Signature verification failed: Signer certificate thumbprint mismatch.".into());
+            return Err(format!("{} File removed.", err));
         }
-    }
+    };
 
     if dest_path.exists() {
         let _ = fs::remove_file(&dest_path);
@@ -293,13 +333,15 @@ pub fn launch_verified_installer_and_exit(
         return Err("Security rejection: Installer path is outside verified staging directory.".into());
     }
 
-    let (actual_sha256, sig_status, _) = compute_sha256_and_signature(&canon_path)?;
-    if actual_sha256 != expected_sha256.trim().to_uppercase() {
-        return Err("Integrity re-check failed before installation.".into());
-    }
-    if require_signature && !sig_status.eq_ignore_ascii_case("Valid") {
-        return Err(format!("Signature re-check failed: {}", sig_status));
-    }
+    let (actual_sha256, sig_status, signer_thumb) = compute_sha256_and_signature(&canon_path)?;
+    enforce_artifact_integrity(
+        &actual_sha256,
+        expected_sha256,
+        &sig_status,
+        signer_thumb.as_deref(),
+        None,
+        require_signature,
+    )?;
 
     emit_progress(
         app,
@@ -373,6 +415,23 @@ mod tests {
         let (sha, sig_status, _thumb) = compute_sha256_and_signature(&sample).unwrap();
         assert_eq!(sha.len(), 64);
         assert_ne!(sig_status.to_lowercase(), "valid");
+
+        // Unsigned binary must be rejected when signature is required
+        let unsigned_err = enforce_artifact_integrity(&sha, &sha, &sig_status, None, None, true).unwrap_err();
+        assert!(unsigned_err.contains("Signature verification failed"));
+
+        // Tampered binary SHA-256 must be rejected
+        let tamper_err = enforce_artifact_integrity(&"0".repeat(64), &sha, "Valid", Some("ABC123"), None, true).unwrap_err();
+        assert!(tamper_err.contains("SHA-256 mismatch"));
+
+        // Thumbprint mismatch must be rejected
+        let thumb_err = enforce_artifact_integrity(&sha, &sha, "Valid", Some("AAA111"), Some("BBB222"), true).unwrap_err();
+        assert!(thumb_err.contains("thumbprint mismatch"));
+
+        // Valid SHA-256 + Valid Authenticode + Matching thumbprint succeeds
+        let ok = enforce_artifact_integrity(&sha, &sha, "Valid", Some("bbb222"), Some("BBB222"), true).unwrap();
+        assert!(ok);
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

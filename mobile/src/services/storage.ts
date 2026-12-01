@@ -194,26 +194,57 @@ export class InMemorySecureStoreAdapter implements ISecureStoreAdapter {
 }
 
 /**
+ * Fail-closed adapter used only if production Keystore native initialization fails at module load,
+ * preventing uncaught top-level crashes before React mounts while refusing plaintext fallbacks.
+ */
+class FailClosedSecureStoreAdapter implements ISecureStoreAdapter {
+  private readonly reason: string;
+
+  constructor(reason: string) {
+    this.reason = reason;
+  }
+
+  isHardwareBacked(): boolean {
+    return true;
+  }
+
+  getAdapterName(): string {
+    return 'FailClosedSecureStoreAdapter (Keystore Unavailable)';
+  }
+
+  async getItemAsync(): Promise<string | null> {
+    throw new SecureStorageUnavailableError(this.reason);
+  }
+
+  async setItemAsync(): Promise<void> {
+    throw new SecureStorageUnavailableError(this.reason);
+  }
+
+  async deleteItemAsync(): Promise<void> {
+    // No-op when native store never initialized
+  }
+}
+
+/**
  * Resolves the appropriate secure storage adapter according to environment policy.
  */
-function resolveDefaultAdapter(): ISecureStoreAdapter {
+function resolveDefaultAdapter(): { adapter: ISecureStoreAdapter; initError: string | null } {
   const isTest = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
   if (isTest) {
-    return new InMemorySecureStoreAdapter();
+    return { adapter: new InMemorySecureStoreAdapter(), initError: null };
   }
 
   try {
-    return new ExpoSecureStoreAdapter();
+    return { adapter: new ExpoSecureStoreAdapter(), initError: null };
   } catch (err) {
     // In production, failure to load native Keystore must never fall back to in-memory!
     const isProd = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production';
     if (isProd) {
-      throw new SecureStorageUnavailableError(
-        `Production secure storage initialization failed: ${String(err)}. In-memory fallback is strictly prohibited in production builds.`
-      );
+      const reason = `Production secure storage initialization failed: ${String(err)}. In-memory fallback is strictly prohibited in production builds.`;
+      return { adapter: new FailClosedSecureStoreAdapter(reason), initError: reason };
     }
     // In development without native Expo runner, return test adapter with explicit warning
-    return new InMemorySecureStoreAdapter();
+    return { adapter: new InMemorySecureStoreAdapter(), initError: null };
   }
 }
 
@@ -222,6 +253,7 @@ export const LOCAL_EMULATOR_URL = 'http://10.0.2.2:8000';
 
 export class StorageService {
   private secureAdapter: ISecureStoreAdapter;
+  private adapterInitError: string | null = null;
   private pairingState: MobilePairingState = {
     isPaired: false,
     deviceId: null,
@@ -249,11 +281,22 @@ export class StorageService {
   private cachedTasks: MobileTask[] = [];
 
   constructor(customAdapter?: ISecureStoreAdapter) {
-    this.secureAdapter = customAdapter || resolveDefaultAdapter();
+    if (customAdapter) {
+      this.secureAdapter = customAdapter;
+    } else {
+      const resolved = resolveDefaultAdapter();
+      this.secureAdapter = resolved.adapter;
+      this.adapterInitError = resolved.initError;
+    }
+  }
+
+  getAdapterError(): string | null {
+    return this.adapterInitError;
   }
 
   setSecureAdapter(adapter: ISecureStoreAdapter): void {
     this.secureAdapter = adapter;
+    this.adapterInitError = null;
   }
 
   getAdapterInfo(): { isHardwareBacked: boolean; adapterName: string } {
