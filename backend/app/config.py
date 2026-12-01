@@ -75,6 +75,10 @@ class Settings(BaseSettings):
     SQLITE_DB_PATH: str = "data/hevika.db"
     CLOUD_MODE: bool = False
 
+    # Update Administration Controls (Set strictly in server environment variables)
+    UPDATE_ADMIN_SECRET: Optional[str] = None
+    UPDATE_ADMIN_EMAILS: List[str] = Field(default=[])
+
     # AI Provider & Routing (Groq Cloud & Local Ollama)
     AI_PROVIDER: str = "groq"
     GROQ_API_KEY: Optional[str] = None

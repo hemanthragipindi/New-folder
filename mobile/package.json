@@ -11,7 +11,7 @@
     "build:apk": "powershell -ExecutionPolicy Bypass -File ./scripts/build_android_apk.ps1",
     "build:aab": "powershell -ExecutionPolicy Bypass -File ./scripts/build_android_aab.ps1",
     "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/test_android_security.test.ts"
+    "test": "node --experimental-strip-types --test tests/test_android_security.test.ts tests/test_android_update_policy.test.ts"
   },
   "dependencies": {
     "expo": "~52.0.0",

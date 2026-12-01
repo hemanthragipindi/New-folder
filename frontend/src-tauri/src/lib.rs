@@ -1,6 +1,7 @@
 pub mod backend;
 pub mod runtime_manager;
 pub mod tray;
+pub mod updater;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
@@ -41,6 +42,14 @@ pub fn position_assistant_bottom_center_internal(window: &WebviewWindow) {
 }
 
 pub fn show_assistant_at_bottom_center(app: &AppHandle) -> Result<(), String> {
+    if updater::is_mandatory_locked() {
+        if let Some(dashboard) = app.get_webview_window("dashboard") {
+            let _ = dashboard.show();
+            let _ = dashboard.unminimize();
+            let _ = dashboard.set_focus();
+        }
+        return Ok(());
+    }
     if let Some(assistant) = app.get_webview_window("assistant") {
         position_assistant_bottom_center_internal(&assistant);
         assistant.show().map_err(|e| e.to_string())?;
@@ -72,6 +81,14 @@ fn open_dashboard_window(caller: WebviewWindow, app: AppHandle) -> Result<(), St
 }
 
 pub fn toggle_assistant_window_internal(app: &AppHandle) -> Result<(), String> {
+    if updater::is_mandatory_locked() {
+        if let Some(dashboard) = app.get_webview_window("dashboard") {
+            let _ = dashboard.show();
+            let _ = dashboard.unminimize();
+            let _ = dashboard.set_focus();
+        }
+        return Ok(());
+    }
     if let Some(assistant) = app.get_webview_window("assistant") {
         let is_visible = assistant.is_visible().unwrap_or(false);
         if is_visible {
@@ -151,6 +168,76 @@ fn retry_runtime_startup(caller: WebviewWindow, app: AppHandle) -> Result<(), St
 fn get_runtime_diagnostics(caller: WebviewWindow) -> Result<String, String> {
     verify_caller(&caller)?;
     Ok(RuntimeManager::generate_diagnostics_report())
+}
+
+#[tauri::command]
+fn get_app_version() -> Result<String, String> {
+    Ok(env!("CARGO_PKG_VERSION").to_string())
+}
+
+#[tauri::command]
+fn set_mandatory_update_lock(
+    caller: WebviewWindow,
+    app: AppHandle,
+    locked: bool,
+) -> Result<(), String> {
+    verify_caller(&caller)?;
+    updater::set_mandatory_locked(locked);
+    if locked {
+        let _ = hide_assistant_internal(&app);
+        if let Some(dashboard) = app.get_webview_window("dashboard") {
+            let _ = dashboard.show();
+            let _ = dashboard.unminimize();
+            let _ = dashboard.set_focus();
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn download_and_verify_update(
+    caller: WebviewWindow,
+    app: AppHandle,
+    download_url: String,
+    expected_sha256: String,
+    target_version: String,
+    expected_thumbprint: Option<String>,
+    require_signature: bool,
+) -> Result<updater::VerifiedUpdateArtifact, String> {
+    verify_caller(&caller)?;
+    updater::download_and_verify_installer(
+        &app,
+        download_url,
+        expected_sha256,
+        target_version,
+        expected_thumbprint,
+        require_signature,
+    )
+    .await
+}
+
+#[tauri::command]
+fn install_verified_update(
+    caller: WebviewWindow,
+    app: AppHandle,
+    installer_path: String,
+    expected_sha256: String,
+    require_signature: bool,
+) -> Result<(), String> {
+    verify_caller(&caller)?;
+    updater::launch_verified_installer_and_exit(&app, &installer_path, &expected_sha256, require_signature)
+}
+
+#[tauri::command]
+fn quit_application(caller: WebviewWindow, app: AppHandle) -> Result<(), String> {
+    verify_caller(&caller)?;
+    IS_EXITING.store(true, Ordering::SeqCst);
+    RuntimeManager::shutdown();
+    for (_, w) in app.webview_windows() {
+        let _ = w.destroy();
+    }
+    app.exit(0);
+    std::process::exit(0);
 }
 
 pub fn run() {
@@ -241,7 +328,12 @@ pub fn run() {
             check_backend_status,
             get_runtime_status,
             retry_runtime_startup,
-            get_runtime_diagnostics
+            get_runtime_diagnostics,
+            get_app_version,
+            set_mandatory_update_lock,
+            download_and_verify_update,
+            install_verified_update,
+            quit_application
         ])
         .build(tauri::generate_context!())
         .expect("error while building HEVIKA desktop application")

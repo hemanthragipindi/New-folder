@@ -45,6 +45,9 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             "pause_voice" => {
+                if crate::updater::is_mandatory_locked() {
+                    return;
+                }
                 // Post pause command to voice endpoint
                 let client = reqwest::Client::new();
                 tauri::async_runtime::spawn(async move {
@@ -56,6 +59,9 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                 });
             }
             "resume_voice" => {
+                if crate::updater::is_mandatory_locked() {
+                    return;
+                }
                 let client = reqwest::Client::new();
                 tauri::async_runtime::spawn(async move {
                     let _ = client

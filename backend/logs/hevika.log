@@ -3048,3 +3048,323 @@ TypeError: WindowsFileService.search_files() got an unexpected keyword argument 
 [2026-12-01 22:37:48] [INFO] [hevika.voice.wakeword] Background wake-word microphone stream started (16kHz mono, 80ms frames).
 [2026-12-01 22:37:48] [INFO] [hevika.voice.wakeword] Background wake-word microphone stream released.
 [2026-12-01 22:37:48] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-01 23:42:57] [INFO] [hevika.services.update_policy] Admin 'test_admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-01 23:42:57] [INFO] [hevika.services.update_policy] Admin 'test_admin' published android release v0.6.0 (min=0.5.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-01 23:42:57] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-01 23:42:57] [WARNING] [hevika.services.update_policy] Admin 'admin' withdrew windows release v0.5.0: Installer regression in 0.5.0
+[2026-12-01 23:42:57] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.1 (min=0.4.0, critical=False, mandatory_after=2026-12-06T01:00:00+00:00)
+[2026-12-01 23:42:58] [INFO] [hevika.services.auth] Registered new user usr_81b255610fd0363b with initial device dev_188a7a484959adb1
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: POST http://test/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-01 23:42:58] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/withdraw: Administrator authentication required.
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/withdraw "HTTP/1.1 401 Unauthorized"
+[2026-12-01 23:42:58] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/publish: Administrator privileges required to modify release policies.
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 403 Forbidden"
+[2026-12-01 23:42:58] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/policy: Invalid administrator secret.
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: PUT http://test/api/v1/updates/admin/policy "HTTP/1.1 403 Forbidden"
+[2026-12-01 23:42:58] [INFO] [hevika.services.update_policy] Admin 'admin_secret' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-01T16:12:58.490613+00:00)
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 200 OK"
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/check?platform=windows&current_version=0.4.0 "HTTP/1.1 200 OK"
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations/conv_5c24f8b86908 "HTTP/1.1 200 OK"
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_5c24f8b86908 "HTTP/1.1 200 OK"
+[2026-12-01 23:42:58] [INFO] [hevika.services.auth] Registered new user usr_317052a6adf63fbd with initial device dev_71a9d3a436097f62
+[2026-12-01 23:42:58] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-01 23:42:59] [INFO] [hevika.services.auth] Registered new user usr_9c15a957f93d9845 with initial device dev_bac72819e3163ef6
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/me "HTTP/1.1 200 OK"
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: POST http://test/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-12-01 23:42:59] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_543fe13fb5a3: Conversation 'conv_543fe13fb5a3' was not found.
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations/conv_543fe13fb5a3 "HTTP/1.1 404 Not Found"
+[2026-12-01 23:42:59] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_543fe13fb5a3: Conversation 'conv_543fe13fb5a3' was not found.
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_543fe13fb5a3 "HTTP/1.1 404 Not Found"
+[2026-12-01 23:42:59] [WARNING] [app.core.errors] HTTP exception on /api/v1/auth/devices/dev_71a9d3a436097f62: Device not found or not owned by your account.
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/auth/devices/dev_71a9d3a436097f62 "HTTP/1.1 404 Not Found"
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/login "HTTP/1.1 200 OK"
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/sessions "HTTP/1.1 200 OK"
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/logout "HTTP/1.1 200 OK"
+[2026-12-01 23:42:59] [WARNING] [app.core.errors] HTTP exception on /api/v1/auth/me: Session expired, revoked, or invalid.
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/me "HTTP/1.1 401 Unauthorized"
+[2026-12-01 23:42:59] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_543fe13fb5a3 "HTTP/1.1 200 OK"
+[2026-12-01 23:43:00] [INFO] [httpx] HTTP Request: GET http://test/health "HTTP/1.1 200 OK"
+[2026-12-01 23:43:00] [INFO] [httpx] HTTP Request: GET http://test/api/v1/health "HTTP/1.1 200 OK"
+[2026-12-01 23:43:00] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-12-01 23:43:00] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/manifest "HTTP/1.1 200 OK"
+[2026-12-01 23:43:00] [WARNING] [hevika.services.update_policy] Mandatory update threshold reached for windows v0.4.0, but no verified download asset is published yet; holding as reminder.
+[2026-12-01 23:43:00] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/check?platform=windows&current_version=0.1.0 "HTTP/1.1 200 OK"
+[2026-12-01 23:43:00] [INFO] [httpx] HTTP Request: POST http://test/api/v1/system/actions/evaluate "HTTP/1.1 200 OK"
+[2026-12-01 23:43:00] [WARNING] [hevika.core.security] Security block: forwarded client 203.0.113.55 attempted administrative desktop endpoint /api/v1/system/actions/evaluate
+[2026-12-01 23:43:00] [WARNING] [app.core.errors] HTTP exception on /api/v1/system/actions/evaluate: Administrative desktop endpoints are restricted to localhost.
+[2026-12-01 23:43:00] [INFO] [httpx] HTTP Request: POST http://test/api/v1/system/actions/evaluate "HTTP/1.1 403 Forbidden"
+[2026-12-01 23:43:05] [ERROR] [hevika.voice.wakeword] Wake-word configuration failed (Unsupported wake-word model 'nonexistent_model_xyz'. Supported models: ['alexa', 'hey_jarvis', 'hey_mycroft', 'hey_rhasspy', 'timer', 'weather'] or an imported custom .onnx/.tflite model.). Rolling back to 'hey_jarvis'.
+[2026-12-01 23:43:05] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-01 23:43:06] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-01 23:43:06] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-12-01 23:43:06] [INFO] [hevika.voice.wakeword] openWakeWord model 'hey_jarvis' loaded and verified.
+[2026-12-01 23:57:00] [INFO] [hevika.services.update_policy] Admin 'test_admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-01 23:57:00] [INFO] [hevika.services.update_policy] Admin 'test_admin' published android release v0.6.0 (min=0.5.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-01 23:57:01] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-01 23:57:01] [WARNING] [hevika.services.update_policy] Admin 'admin' withdrew windows release v0.5.0: Installer regression in 0.5.0
+[2026-12-01 23:57:01] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.1 (min=0.4.0, critical=False, mandatory_after=2026-12-06T01:00:00+00:00)
+[2026-12-01 23:57:01] [INFO] [hevika.services.auth] Registered new user usr_d4d9c4b2852237bf with initial device dev_b0304f957f686a9a
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: POST http://test/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-01 23:57:01] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/withdraw: Administrator authentication required.
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/withdraw "HTTP/1.1 401 Unauthorized"
+[2026-12-01 23:57:01] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/publish: Administrator privileges required to modify release policies.
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 403 Forbidden"
+[2026-12-01 23:57:01] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/policy: Invalid administrator secret.
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: PUT http://test/api/v1/updates/admin/policy "HTTP/1.1 403 Forbidden"
+[2026-12-01 23:57:01] [INFO] [hevika.services.update_policy] Admin 'admin_secret' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-01T16:27:01.394201+00:00)
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 200 OK"
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/check?platform=windows&current_version=0.4.0 "HTTP/1.1 200 OK"
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations/conv_14a3255c0419 "HTTP/1.1 200 OK"
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_14a3255c0419 "HTTP/1.1 200 OK"
+[2026-12-01 23:57:01] [INFO] [hevika.services.auth] Registered new user usr_3772d1398c0e3455 with initial device dev_190b3993c3b04bea
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-01 23:57:01] [INFO] [hevika.services.auth] Registered new user usr_42245330fd254a1f with initial device dev_e585c1761e154227
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/me "HTTP/1.1 200 OK"
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: POST http://test/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-12-01 23:57:01] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_7703139b32dc: Conversation 'conv_7703139b32dc' was not found.
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations/conv_7703139b32dc "HTTP/1.1 404 Not Found"
+[2026-12-01 23:57:01] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_7703139b32dc: Conversation 'conv_7703139b32dc' was not found.
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_7703139b32dc "HTTP/1.1 404 Not Found"
+[2026-12-01 23:57:01] [WARNING] [app.core.errors] HTTP exception on /api/v1/auth/devices/dev_190b3993c3b04bea: Device not found or not owned by your account.
+[2026-12-01 23:57:01] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/auth/devices/dev_190b3993c3b04bea "HTTP/1.1 404 Not Found"
+[2026-12-01 23:57:02] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/login "HTTP/1.1 200 OK"
+[2026-12-01 23:57:02] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/sessions "HTTP/1.1 200 OK"
+[2026-12-01 23:57:02] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/logout "HTTP/1.1 200 OK"
+[2026-12-01 23:57:02] [WARNING] [app.core.errors] HTTP exception on /api/v1/auth/me: Session expired, revoked, or invalid.
+[2026-12-01 23:57:02] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/me "HTTP/1.1 401 Unauthorized"
+[2026-12-01 23:57:02] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_7703139b32dc "HTTP/1.1 200 OK"
+[2026-12-01 23:57:02] [INFO] [httpx] HTTP Request: GET http://test/health "HTTP/1.1 200 OK"
+[2026-12-01 23:57:02] [INFO] [httpx] HTTP Request: GET http://test/api/v1/health "HTTP/1.1 200 OK"
+[2026-12-01 23:57:02] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-12-01 23:57:03] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/manifest "HTTP/1.1 200 OK"
+[2026-12-01 23:57:03] [WARNING] [hevika.services.update_policy] Mandatory update threshold reached for windows v0.4.0, but no verified download asset is published yet; holding as reminder.
+[2026-12-01 23:57:03] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/check?platform=windows&current_version=0.1.0 "HTTP/1.1 200 OK"
+[2026-12-01 23:57:03] [INFO] [httpx] HTTP Request: POST http://test/api/v1/system/actions/evaluate "HTTP/1.1 200 OK"
+[2026-12-01 23:57:03] [WARNING] [hevika.core.security] Security block: forwarded client 203.0.113.55 attempted administrative desktop endpoint /api/v1/system/actions/evaluate
+[2026-12-01 23:57:03] [WARNING] [app.core.errors] HTTP exception on /api/v1/system/actions/evaluate: Administrative desktop endpoints are restricted to localhost.
+[2026-12-01 23:57:03] [INFO] [httpx] HTTP Request: POST http://test/api/v1/system/actions/evaluate "HTTP/1.1 403 Forbidden"
+[2026-12-01 23:57:39] [ERROR] [hevika.voice.wakeword] Wake-word configuration failed (Unsupported wake-word model 'nonexistent_model_xyz'. Supported models: ['alexa', 'hey_jarvis', 'hey_mycroft', 'hey_rhasspy', 'timer', 'weather'] or an imported custom .onnx/.tflite model.). Rolling back to 'hey_jarvis'.
+[2026-12-01 23:57:39] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-01 23:57:39] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-01 23:57:39] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-12-01 23:57:40] [INFO] [hevika.voice.wakeword] openWakeWord model 'hey_jarvis' loaded and verified.
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat/stream "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/wake "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/state "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/assistant/dismiss "HTTP/1.1 200 OK"
+[2026-12-01 23:57:40] [WARNING] [hevika.services.windows_file] Security block: access denied to protected location: A:\Windows\System32\cmd.exe
+[2026-12-01 23:57:40] [WARNING] [hevika.services.windows_file] Security block: access denied to protected location: C:\Windows\System32\drivers\etc\hosts
+[2026-12-01 23:57:40] [WARNING] [hevika.services.windows_file] Security block: access denied to protected location: C:\Users\ADMIN\AppData\Local\Google\Chrome\User Data\Default\Login Data
+[2026-12-01 23:57:41] [WARNING] [hevika.services.windows_file] Security block: access denied to protected location: C:\Windows\System32\cmd.exe
+[2026-12-01 23:57:46] [WARNING] [hevika.services.windows_notification] Action rejected: Desktop notification permission ('notifications_send') is disabled in settings.
+[2026-12-01 23:57:46] [WARNING] [hevika.services.controlled_automation] Security violation: Action 'arbitrary_cmd_exec' is not in the HEVIKA authorized allowlist.
+[2026-12-01 23:57:46] [WARNING] [hevika.services.controlled_automation] Action rejected: Required permission 'system_telemetry' is currently disabled in system settings.
+[2026-12-01 23:57:48] [INFO] [hevika.services.controlled_automation] Initiating workflow 'Test Two-Step Diagnostic' with 2 step(s).
+[2026-12-01 23:57:49] [INFO] [hevika.services.controlled_automation] Successfully completed all 2 step(s) of workflow 'Test Two-Step Diagnostic'.
+[2026-12-01 23:57:49] [INFO] [hevika.services.controlled_automation] Initiating workflow 'Fail Fast Test' with 2 step(s).
+[2026-12-01 23:57:49] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-12-01 23:57:52] [INFO] [hevika.services.windows_app] Discovered 289 unique applications.
+[2026-12-01 23:57:53] [WARNING] [hevika.services.controlled_automation] Workflow 'Fail Fast Test' failed at step 1 (Invalid App Step): Application 'DefinitelyNonExistentApp12345' was not found among registered software.
+[2026-12-01 23:57:54] [INFO] [hevika.services.controlled_automation] Initiating workflow 'Confirmation Gate Test' with 2 step(s).
+[2026-12-01 23:57:55] [WARNING] [hevika.services.controlled_automation] Workflow 'Confirmation Gate Test' halted at step 1 (Sensitive Close Step): Confirmation required.
+[2026-12-01 23:57:59] [WARNING] [hevika.services.windows_notification] Native toast display had limitation: Toast process timed out after 2.5s. Recorded in Notification Center.
+[2026-12-01 23:58:00] [INFO] [hevika.services.controlled_automation] Initiating workflow 'API Diagnostic Workflow' with 1 step(s).
+[2026-12-01 23:58:01] [INFO] [hevika.services.controlled_automation] Successfully completed all 1 step(s) of workflow 'API Diagnostic Workflow'.
+[2026-12-01 23:58:01] [INFO] [hevika.services.controlled_automation] Initiating workflow 'Launch calculator and Inspect RAM' with 2 step(s).
+[2026-12-01 23:58:01] [INFO] [hevika.services.windows_app] Launching application target: calc.exe
+[2026-12-01 23:58:01] [INFO] [hevika.services.controlled_automation] Successfully completed all 2 step(s) of workflow 'Launch calculator and Inspect RAM'.
+[2026-12-01 23:58:01] [INFO] [hevika.services.controlled_automation] Initiating workflow 'Discover pdf files in Downloads' with 1 step(s).
+[2026-12-01 23:58:02] [INFO] [hevika.services.controlled_automation] Successfully completed all 1 step(s) of workflow 'Discover pdf files in Downloads'.
+[2026-12-01 23:58:05] [WARNING] [hevika.services.windows_notification] Native toast display had limitation: Toast process timed out after 2.5s. Recorded in Notification Center.
+[2026-12-01 23:58:05] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-01 23:58:06] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-12-01 23:58:06] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_723607a06212 "HTTP/1.1 200 OK"
+[2026-12-01 23:58:06] [INFO] [httpx] HTTP Request: DELETE http://127.0.0.1:8000/api/v1/ai/conversations/conv_723607a06212 "HTTP/1.1 200 OK"
+[2026-12-01 23:58:06] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_723607a06212: Conversation 'conv_723607a06212' was not found.
+[2026-12-01 23:58:06] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/conversations/conv_723607a06212 "HTTP/1.1 404 Not Found"
+[2026-12-01 23:58:07] [INFO] [httpx] HTTP Request: GET http://test/api/v1/info "HTTP/1.1 200 OK"
+[2026-12-01 23:58:07] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-12-01 23:58:07] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/info "HTTP/1.1 200 OK"
+[2026-12-01 23:58:10] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-12-01 23:58:11] [INFO] [hevika.services.windows_app] Discovered 289 unique applications.
+[2026-12-01 23:58:11] [INFO] [hevika.services.windows_app] Scanning Windows Registry and Start Menu for installed applications...
+[2026-12-01 23:58:12] [INFO] [hevika.services.windows_app] Discovered 289 unique applications.
+[2026-12-01 23:58:19] [INFO] [hevika.services.windows_app] Launching application target: calc.exe
+[2026-12-01 23:58:19] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/system/apps "HTTP/1.1 200 OK"
+[2026-12-01 23:58:20] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/system/processes "HTTP/1.1 200 OK"
+[2026-12-01 23:58:20] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/system/permissions "HTTP/1.1 200 OK"
+[2026-12-01 23:58:21] [INFO] [httpx] HTTP Request: PUT http://127.0.0.1:8000/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-12-01 23:58:21] [INFO] [httpx] HTTP Request: PUT http://127.0.0.1:8000/api/v1/system/permissions/app_control "HTTP/1.1 200 OK"
+[2026-12-01 23:58:22] [WARNING] [app.core.errors] HTTP exception on /api/v1/system/apps/close/force: Invalid or expired force termination token. Please request to close the application again.
+[2026-12-01 23:58:22] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/system/apps/close/force "HTTP/1.1 400 Bad Request"
+[2026-12-01 23:58:22] [INFO] [hevika.services.memory] Created memory 2ee7c173-4391-43d1-bfef-8f0edcb7f053 (category=personal_facts, status=pending_approval)
+[2026-12-01 23:58:23] [INFO] [hevika.services.memory] Created memory d3f16790-a56e-40df-9cbb-a5bc0dc955b7 (category=preferences, status=approved)
+[2026-12-01 23:58:23] [INFO] [hevika.services.memory] Created memory 87d9eef2-87c9-477c-9a21-d742431c9c57 (category=projects, status=approved)
+[2026-12-01 23:58:24] [INFO] [hevika.services.memory] Created memory 10c236db-dfcb-494e-8581-a1078b8d6dd4 (category=personal_facts, status=approved)
+[2026-12-01 23:58:28] [INFO] [hevika.services.workflow_approval] Approval appr_358e03a7360f decided as 'approved' by user.
+[2026-12-01 23:58:28] [INFO] [hevika.services.workflow_approval] Approval token appr_358e03a7360f successfully consumed for workflow wf_4eebe5898e20 step step_8d5e18bf.
+[2026-12-01 23:58:30] [INFO] [hevika.services.workflow_approval] Approval appr_180ec2184ba8 decided as 'approved' by user.
+[2026-12-01 23:58:30] [INFO] [hevika.services.workflow_approval] Approval token appr_180ec2184ba8 successfully consumed for workflow wf_f40cfb4db1ee step step_1d92e061.
+[2026-12-01 23:58:31] [INFO] [hevika.services.workflow_approval] Approval appr_cbb03eb778af decided as 'approved' by user.
+[2026-12-01 23:58:37] [INFO] [hevika.services.workflow_approval] Approval appr_39e7f21ed4c2 decided as 'approved' by user.
+[2026-12-01 23:58:38] [INFO] [hevika.services.lan_tls] Using existing valid LAN TLS certificate. Fingerprint: E9:00:D6:B1:32:17:41:BF:EF:0E:CE:4C:13:8F:F2:A0:E5:B5:AC:B9:DF:FD:A1:44:66:69:12:0C:F5:AB:03:6A
+[2026-12-01 23:58:39] [INFO] [hevika.core.security] LAN Companion Access set to: True
+[2026-12-01 23:58:40] [INFO] [hevika.services.device_pairing] Started pairing ceremony session sess_e31efa018dae with PIN 641932
+[2026-12-01 23:58:41] [INFO] [hevika.core.security] LAN Companion Access set to: False
+[2026-12-01 23:58:41] [WARNING] [hevika.core.security] Insecure transport blocked: remote client 192.168.1.50 transmitted Bearer token over unencrypted HTTP
+[2026-12-01 23:58:44] [INFO] [hevika.services.device_pairing] Rotated bearer token for device dev_rotate_test
+[2026-12-01 23:58:44] [WARNING] [hevika.core.security] Authentication failure: Unknown token presented on /api/v1/sync/pull
+[2026-12-01 23:58:45] [INFO] [hevika.services.device_pairing] Revoked mobile device dev_revoke_test
+[2026-12-01 23:58:45] [WARNING] [hevika.core.security] Authentication failure: Revoked/inactive device dev_revoke_test on /api/v1/sync/pull
+[2026-12-01 23:58:45] [WARNING] [hevika.core.security] Security block: Device ownership mismatch. Token is for dev_device_a, but request claimed dev_device_b
+[2026-12-01 23:58:45] [WARNING] [hevika.core.security] Authentication failure: Missing Authorization header on /api/v1/sync/pull
+[2026-12-01 23:58:46] [INFO] [hevika.services.memory] Created memory 15c5aeee-57ee-4e78-a342-bca553cc2709 (category=personal_facts, status=approved)
+[2026-12-01 23:58:46] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-12-01 23:58:46] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-12-01 23:58:46] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-12-01 23:58:46] [WARNING] [hevika.services.memory] Rejected memory creation containing sensitive credential patterns.
+[2026-12-01 23:58:46] [INFO] [hevika.services.memory] Created memory 3f08db9b-682a-46d8-9cdb-8e8bfce455f4 (category=preferences, status=approved)
+[2026-12-01 23:58:46] [INFO] [hevika.services.memory] Duplicate memory detected: existing ID 3f08db9b-682a-46d8-9cdb-8e8bfce455f4
+[2026-12-01 23:58:47] [INFO] [hevika.services.memory] Created memory 0e4b4fe9-f26e-40b0-bc73-f7160a248498 (category=projects, status=pending_approval)
+[2026-12-01 23:58:47] [INFO] [hevika.services.memory] Created memory 407ace89-74b6-4c9f-9c25-8f86a7826857 (category=preferences, status=approved)
+[2026-12-01 23:58:47] [INFO] [hevika.services.memory] Created memory c41e3988-9265-40b8-8442-941058923f1d (category=education, status=approved)
+[2026-12-01 23:58:47] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-12-01 23:58:47] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-12-01 23:58:48] [INFO] [hevika.services.profile] Personal profile reset to factory defaults.
+[2026-12-01 23:58:48] [INFO] [hevika.services.tasks] Created task ef739e11-c086-4d8e-a046-62fcb965a387: 'Complete Phase 6 test suite' (priority=high)
+[2026-12-01 23:58:48] [INFO] [hevika.services.tasks] Updated task ef739e11-c086-4d8e-a046-62fcb965a387: status=completed
+[2026-12-01 23:58:48] [INFO] [hevika.services.tasks] Updated task ef739e11-c086-4d8e-a046-62fcb965a387: status=todo
+[2026-12-01 23:58:48] [INFO] [hevika.services.tasks] Deleted task ef739e11-c086-4d8e-a046-62fcb965a387
+[2026-12-01 23:58:48] [INFO] [hevika.services.reminders] Created scheduled reminder dc579504-1a76-4e3f-ad74-e25b6f96b133 for 2026-12-01T21:28:48.545431+00:00
+[2026-12-01 23:58:48] [INFO] [hevika.services.tasks] Created task 8e18cdc5-030b-4a2d-b1f8-61d21bb0bbda: 'Submit quarterly report' (priority=medium)
+[2026-12-01 23:58:48] [INFO] [hevika.services.tasks] Deleted task 8e18cdc5-030b-4a2d-b1f8-61d21bb0bbda
+[2026-12-01 23:58:48] [INFO] [hevika.services.reminders] Created scheduled reminder 919c47a0-cbe6-41f0-85d7-d299ed88d87b for 2026-12-01T18:23:48.864666+00:00
+[2026-12-01 23:58:49] [ERROR] [hevika.services.reminders] Failed to dispatch toast notification for reminder 919c47a0-cbe6-41f0-85d7-d299ed88d87b: type object 'WindowsNotificationService' has no attribute 'send_toast_notification'
+[2026-12-01 23:58:49] [INFO] [hevika.services.reminders] Created scheduled reminder d5d16492-472f-480d-b51e-177cfef69ad5 for 2026-12-01T18:33:49.208716+00:00
+[2026-12-01 23:58:49] [INFO] [hevika.services.reminders] Snoozed reminder d5d16492-472f-480d-b51e-177cfef69ad5 by 15 minutes to 2026-12-01T18:43:49.250203+00:00
+[2026-12-01 23:58:49] [INFO] [hevika.services.reminders] Dismissed reminder d5d16492-472f-480d-b51e-177cfef69ad5
+[2026-12-01 23:58:49] [INFO] [hevika.services.reminders] Created scheduled reminder 0c564dfe-f750-49f1-bd40-03c3d115c0f8 for 2026-12-02T01:43:49.405640+05:30
+[2026-12-01 23:58:49] [INFO] [hevika.services.calendar] Created calendar event 0aa14926-e829-4875-be9f-ed144da30e8b: 'Sprint Planning' (2026-12-02T01:58:49.405640+05:30 - 2026-12-02T02:58:49.405640+05:30)
+[2026-12-01 23:58:49] [INFO] [hevika.services.calendar] Deleted calendar event 0aa14926-e829-4875-be9f-ed144da30e8b
+[2026-12-01 23:58:49] [INFO] [hevika.services.integrations] Secured DPAPI token vault for google_calendar
+[2026-12-01 23:58:49] [INFO] [hevika.services.integrations] Connected service 'google_calendar' for user@hevika.internal
+[2026-12-01 23:58:49] [INFO] [hevika.services.integrations] Purged token vault file for google_calendar
+[2026-12-01 23:58:49] [INFO] [hevika.services.integrations] Disconnected service 'google_calendar'
+[2026-12-01 23:58:50] [INFO] [hevika.services.memory] Created memory 2b265496-38fe-4017-abe4-87648bf9824d (category=preferences, status=approved)
+[2026-12-01 23:58:50] [INFO] [hevika.services.memory] Created memory 3cd6df54-b92d-4c0e-bb07-11982c700142 (category=personal_facts, status=approved)
+[2026-12-01 23:58:50] [INFO] [hevika.services.tasks] Created task 5e17fed2-cea2-41ff-a3a7-56a15c4ebb60: 'review system architecture' (priority=medium)
+[2026-12-01 23:58:50] [INFO] [hevika.services.profile] Personal profile updated successfully.
+[2026-12-01 23:58:55] [INFO] [hevika.services.workflow_approval] Approval appr_9eff93041ae9 decided as 'approved' by user.
+[2026-12-01 23:58:56] [INFO] [hevika.services.workflow_approval] Approval appr_7ade80298e30 decided as 'approved' by user.
+[2026-12-01 23:59:03] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 637, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 385, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-12-01 23:59:03] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?. Retrying (1/2)...
+[2026-12-01 23:59:04] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 637, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 385, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-12-01 23:59:04] [INFO] [hevika.services.agent_orchestrator] Transient error on step 1: Tool 'search_files' failed during execution: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?. Retrying (2/2)...
+[2026-12-01 23:59:05] [ERROR] [hevika.services.tool_registry] Error executing tool 'search_files': WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+Traceback (most recent call last):
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 637, in execute_tool
+    result = handler(parameters)
+  File "A:\New folder\backend\app\services\tool_registry_service.py", line 385, in _tool_search_files
+    files = WindowsFileService.search_files(
+        query=query,
+    ...<3 lines>...
+        max_results=params.get("limit", 50),
+    )
+TypeError: WindowsFileService.search_files() got an unexpected keyword argument 'extensions'. Did you mean 'extension'?
+[2026-12-01 23:59:06] [INFO] [hevika.services.tasks] Created task eb12b4f5-ddaf-4004-a7a0-a123ac9900e5: 'Clean Up Temporary Files' (priority=medium)
+[2026-12-01 23:59:07] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-12-01 23:59:07] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-12-01 23:59:09] [INFO] [hevika.performance_mode] Performance settings updated: mode=efficiency
+[2026-12-01 23:59:10] [INFO] [hevika.performance_mode] Performance settings updated: mode=performance
+[2026-12-01 23:59:10] [INFO] [hevika.db_optimizer] Database safe maintenance completed in 9.84 ms
+[2026-12-01 23:59:10] [INFO] [hevika.benchmarks] Starting HEVIKA Phase 8 comprehensive performance benchmark suite...
+[2026-12-01 23:59:11] [INFO] [hevika.benchmarks] Comprehensive benchmark suite completed in 672.8 ms with 11 metrics verified.
+[2026-12-01 23:59:11] [INFO] [hevika.services.device_pairing] Started pairing ceremony session sess_6b06a1b2015b with PIN 498905
+[2026-12-01 23:59:11] [INFO] [hevika.services.device_pairing] Pairing request received for session sess_6b06a1b2015b from Pixel 9 Pro (192.168.1.150)
+[2026-12-01 23:59:11] [INFO] [hevika.services.device_pairing] Desktop approved device pairing: dev_a7a389f6efc5 (Pixel 9 Pro)
+[2026-12-01 23:59:12] [INFO] [hevika.services.device_pairing] Revoked mobile device dev_a7a389f6efc5
+[2026-12-01 23:59:13] [INFO] [hevika.services.workflow_approval] Approval appr_6cbf30016c74 decided as 'approved' by mobile_companion:dev_pixel_9.
+[2026-12-01 23:59:14] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-12-01 23:59:14] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/devices "HTTP/1.1 200 OK"
+[2026-12-01 23:59:14] [INFO] [hevika.ai.groq] Dispatching Groq chat request using model: 'llama3.2:latest'
+[2026-12-01 23:59:15] [INFO] [httpx] HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 404 Not Found"
+[2026-12-01 23:59:15] [ERROR] [hevika.ai.groq] Groq API error on model 'llama3.2:latest': HTTP 404 - {"error":{"message":"The model `llama3.2:latest` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.","type":"invalid_request_error","code":"model_not_found"}}
+
+[2026-12-01 23:59:15] [WARNING] [hevika.voice.pipeline] AI generation fallback in voice pipeline: Groq API error (404): {"error":{"message":"The model `llama3.2:latest` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.","type":"invalid_request_error","code":"model_not_found"}}
+
+[2026-12-01 23:59:16] [INFO] [comtypes.client._code_cache] Imported existing <module 'comtypes.gen' from 'A:\\New folder\\backend\\.venv\\Lib\\site-packages\\comtypes\\gen\\__init__.py'>
+[2026-12-01 23:59:16] [INFO] [comtypes.client._code_cache] Using writeable comtypes cache directory: 'A:\New folder\backend\.venv\Lib\site-packages\comtypes\gen'
+[2026-12-01 23:59:18] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/interact "HTTP/1.1 200 OK"
+[2026-12-01 23:59:19] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/status "HTTP/1.1 200 OK"
+[2026-12-01 23:59:19] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/speaker/status "HTTP/1.1 200 OK"
+[2026-12-01 23:59:19] [INFO] [hevika.voice.speaker] Enrolled speaker profile 'spk_74622f7529' for 'Test Commander'.
+[2026-12-01 23:59:19] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/enroll "HTTP/1.1 200 OK"
+[2026-12-01 23:59:19] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/speaker/verify "HTTP/1.1 200 OK"
+[2026-12-01 23:59:19] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/stt/status "HTTP/1.1 200 OK"
+[2026-12-01 23:59:19] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 200 OK"
+[2026-12-01 23:59:19] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt/upload "HTTP/1.1 200 OK"
+[2026-12-01 23:59:19] [ERROR] [hevika.voice.stt] Base64 audio decode failed: Audio buffer is empty or too short to contain audible speech.
+[2026-12-01 23:59:19] [WARNING] [app.core.errors] HTTP exception on /api/v1/voice/stt: Invalid base64 audio data: Audio buffer is empty or too short to contain audible speech.
+[2026-12-01 23:59:19] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/stt "HTTP/1.1 400 Bad Request"
+[2026-12-01 23:59:19] [INFO] [hevika.voice.stt] faster-whisper model unloaded.
+[2026-12-01 23:59:20] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/tts/voices "HTTP/1.1 200 OK"
+[2026-12-01 23:59:21] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 200 OK"
+[2026-12-01 23:59:21] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts/stream "HTTP/1.1 200 OK"
+[2026-12-01 23:59:21] [WARNING] [app.core.errors] Validation error on /api/v1/voice/tts: [{'type': 'string_too_short', 'loc': ('body', 'text'), 'msg': 'String should have at least 1 character', 'input': '', 'ctx': {'min_length': 1}}]
+[2026-12-01 23:59:21] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/tts "HTTP/1.1 422 Unprocessable Entity"
+[2026-12-01 23:59:21] [INFO] [httpx] HTTP Request: GET http://test/api/v1/voice/wakeword/status "HTTP/1.1 200 OK"
+[2026-12-01 23:59:22] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-01 23:59:22] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-12-01 23:59:22] [INFO] [hevika.voice.wakeword] openWakeWord model 'hey_jarvis' loaded and verified.
+[2026-12-01 23:59:22] [INFO] [hevika.voice.wakeword] Wake-word listener activated (model='hey_jarvis', phrase='Hey HEVIKA', threshold=0.6).
+[2026-12-01 23:59:22] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-12-01 23:59:23] [INFO] [hevika.voice.wakeword] Background wake-word microphone stream started (16kHz mono, 80ms frames).
+[2026-12-01 23:59:24] [INFO] [hevika.voice.wakeword] Background wake-word microphone stream released.
+[2026-12-01 23:59:24] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-01 23:59:24] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-12-01 23:59:24] [INFO] [hevika.voice.wakeword] openWakeWord model 'hey_jarvis' loaded and verified.
+[2026-12-01 23:59:24] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/control "HTTP/1.1 200 OK"
+[2026-12-01 23:59:24] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-12-01 23:59:25] [INFO] [hevika.voice.wakeword] openWakeWord model 'hey_jarvis' loaded and verified.
+[2026-12-01 23:59:25] [INFO] [hevika.voice.wakeword] Wake-word listener activated (model='hey_jarvis', phrase='Hey HEVIKA', threshold=0.6).
+[2026-12-01 23:59:25] [INFO] [httpx] HTTP Request: POST http://test/api/v1/voice/wakeword/detect "HTTP/1.1 200 OK"
+[2026-12-01 23:59:26] [INFO] [hevika.voice.wakeword] Background wake-word microphone stream started (16kHz mono, 80ms frames).
+[2026-12-01 23:59:26] [INFO] [hevika.voice.wakeword] Background wake-word microphone stream released.
+[2026-12-01 23:59:26] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.

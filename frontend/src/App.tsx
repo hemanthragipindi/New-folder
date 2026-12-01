@@ -1,13 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { FloatingAssistantOverlay } from './components/FloatingAssistantOverlay';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { DesktopTitleBar } from './components/DesktopTitleBar';
 import { RuntimeStatusModal } from './components/RuntimeStatusModal';
+import { UpdateGateOverlay } from './components/UpdateGateOverlay';
 import { PortalPage } from './pages/PortalPage';
 import { useBackendStatus } from './hooks/useBackendStatus';
 import { useRuntimeStatus } from './hooks/useRuntimeStatus';
 import { NavSectionId, AppViewMode } from './types';
 import { tauriService } from './services/tauri';
+import { apiService } from './services/api';
+import {
+  evaluateClientUpdateGate,
+  EvaluatedClientUpdateGate,
+  ServerUpdateCheckResponse,
+} from './services/updatePolicy';
 
 // 13 Module Pages (Dashboard Experience)
 import { HomePage } from './pages/HomePage';
@@ -34,6 +41,10 @@ export const App: React.FC = () => {
   );
   const [currentSection, setCurrentSection] = useState<NavSectionId>('home');
   const [isRuntimeModalOpen, setIsRuntimeModalOpen] = useState<boolean>(false);
+  const [installedVersion, setInstalledVersion] = useState<string>('0.4.0');
+  const [dismissedUpdateKey, setDismissedUpdateKey] = useState<string | null>(null);
+  const [rawUpdatePolicy, setRawUpdatePolicy] = useState<ServerUpdateCheckResponse | null>(null);
+  const [updateCheckError, setUpdateCheckError] = useState<string | null>(null);
 
   const backendStatus = useBackendStatus(8000);
   const {
@@ -41,6 +52,46 @@ export const App: React.FC = () => {
     isRetrying,
     retryStartup,
   } = useRuntimeStatus();
+
+  const refreshUpdatePolicy = useCallback(async () => {
+    try {
+      const appVer = await tauriService.getAppVersion();
+      setInstalledVersion(appVer);
+      const res: ServerUpdateCheckResponse = await apiService.checkForUpdates('windows', appVer);
+      setRawUpdatePolicy(res);
+      setUpdateCheckError(null);
+    } catch (err) {
+      setRawUpdatePolicy(null);
+      setUpdateCheckError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (viewMode === 'portal') return;
+    refreshUpdatePolicy();
+    const timer = window.setInterval(refreshUpdatePolicy, 15 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [viewMode, refreshUpdatePolicy]);
+
+  const updateGate: EvaluatedClientUpdateGate = evaluateClientUpdateGate(
+    rawUpdatePolicy,
+    installedVersion,
+    dismissedUpdateKey,
+    updateCheckError
+  );
+
+  useEffect(() => {
+    if (viewMode === 'portal') return;
+    tauriService.setMandatoryUpdateLock(updateGate.shouldBlockApp);
+  }, [viewMode, updateGate.shouldBlockApp]);
+
+  const handleDismissUpdateBanner = () => {
+    if (rawUpdatePolicy) {
+      setDismissedUpdateKey(`${updateGate.status}:${rawUpdatePolicy.latest_version}`);
+    } else {
+      setUpdateCheckError(null);
+    }
+  };
 
   useEffect(() => {
     const root = document.documentElement;
@@ -109,6 +160,19 @@ export const App: React.FC = () => {
 
   // If in primary floating overlay mode (transparent Siri-style orb):
   if (viewMode === 'overlay') {
+    if (updateGate.shouldBlockApp) {
+      return (
+        <div className="h-screen w-screen overflow-hidden bg-[#040814]">
+          <UpdateGateOverlay
+            gate={updateGate}
+            installedVersion={installedVersion}
+            onRetryCheck={refreshUpdatePolicy}
+            onDismissOptional={handleDismissUpdateBanner}
+          />
+        </div>
+      );
+    }
+
     return (
       <div className="h-screen w-screen overflow-hidden bg-transparent">
         <FloatingAssistantOverlay
@@ -190,6 +254,12 @@ export const App: React.FC = () => {
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#07090e]">
       <DesktopTitleBar title="HEVIKA AI — Control Dashboard" isFloatingAssistant={false} />
+      <UpdateGateOverlay
+        gate={updateGate}
+        installedVersion={installedVersion}
+        onRetryCheck={refreshUpdatePolicy}
+        onDismissOptional={handleDismissUpdateBanner}
+      />
       <div className="flex-1 overflow-hidden">
         <DashboardLayout
           currentSection={currentSection}

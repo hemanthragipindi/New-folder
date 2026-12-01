@@ -1,0 +1,259 @@
+"""Comprehensive tests for HEVIKA 48-hour mandatory update enforcement and admin security."""
+
+from datetime import datetime, timedelta, timezone
+import uuid
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.config import get_settings
+from app.db.database import get_connection
+from app.main import app
+from app.services.update_policy_service import UpdatePolicyService
+
+
+def _restore_default_policies() -> None:
+    """Clean up test rows from release_policies so static manifest defaults apply again."""
+    conn = get_connection()
+    try:
+        conn.execute("DELETE FROM release_policies")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+@pytest.fixture(autouse=True)
+def clean_release_policies():
+    _restore_default_policies()
+    yield
+    _restore_default_policies()
+
+
+def test_48h_grace_window_optional_reminder_and_mandatory():
+    """Verify exact transitions: 0-24h optional -> 24-48h reminder -> >=48h mandatory based on UTC release_published_at."""
+    t0 = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
+    UpdatePolicyService.publish_release(
+        platform="windows",
+        latest_version="0.5.0",
+        minimum_supported_version="0.4.0",
+        grace_period_hours=48.0,
+        release_published_at=t0.isoformat(),
+        filename="HEVIKA_AI_0.5.0_x64-setup.exe",
+        size_bytes=180000000,
+        sha256="A" * 64,
+        download_url="https://ai.hevikafunds.in/downloads/HEVIKA_AI_0.5.0_x64-setup.exe",
+        verified=True,
+        signed=True,
+        updated_by="test_admin",
+    )
+
+    # Hour 0 (optional)
+    at_0 = UpdatePolicyService.evaluate_update("windows", "0.4.0", now_utc=t0)
+    assert at_0["update_available"] is True
+    assert at_0["enforcement_level"] == "optional"
+    assert at_0["mandatory_update"] is False
+    assert 47.9 <= at_0["hours_remaining"] <= 48.0
+
+    # Hour 12 (still optional)
+    at_12 = UpdatePolicyService.evaluate_update("windows", "0.4.0", now_utc=t0 + timedelta(hours=12))
+    assert at_12["enforcement_level"] == "optional"
+    assert at_12["mandatory_update"] is False
+
+    # Hour 25 (prominent reminder window: 24h..48h)
+    at_25 = UpdatePolicyService.evaluate_update("windows", "0.4.0", now_utc=t0 + timedelta(hours=25))
+    assert at_25["enforcement_level"] == "reminder"
+    assert at_25["mandatory_update"] is False
+    assert 22.9 <= at_25["hours_remaining"] <= 23.1
+
+    # Hour 48 (mandatory enforcement deadline reached)
+    at_48 = UpdatePolicyService.evaluate_update("windows", "0.4.0", now_utc=t0 + timedelta(hours=48))
+    assert at_48["enforcement_level"] == "mandatory"
+    assert at_48["mandatory_update"] is True
+    assert at_48["hours_remaining"] == 0.0
+
+    # Client already on 0.5.0 is never blocked after 48h
+    up_to_date = UpdatePolicyService.evaluate_update("windows", "0.5.0", now_utc=t0 + timedelta(hours=72))
+    assert up_to_date["update_available"] is False
+    assert up_to_date["mandatory_update"] is False
+    assert up_to_date["enforcement_level"] == "none"
+
+
+def test_critical_security_update_and_minimum_version_enforcement():
+    """Verify critical_security_update enforces immediately and unsupported versions are blocked."""
+    t0 = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
+    UpdatePolicyService.publish_release(
+        platform="android",
+        latest_version="0.6.0",
+        minimum_supported_version="0.5.0",
+        grace_period_hours=48.0,
+        critical_security_update=False,
+        release_published_at=t0.isoformat(),
+        filename="hevika-v0.6.0.apk",
+        sha256="B" * 64,
+        download_url="https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
+        verified=True,
+        signed=True,
+        updated_by="test_admin",
+    )
+
+    # 0.5.0 gets optional during first 24h; 0.4.0 (< min 0.5.0) is immediately mandatory
+    res_supported = UpdatePolicyService.evaluate_update("android", "0.5.0", now_utc=t0 + timedelta(minutes=5))
+    assert res_supported["enforcement_level"] == "optional"
+    assert res_supported["mandatory_update"] is False
+
+    res_unsupported = UpdatePolicyService.evaluate_update("android", "0.4.0", now_utc=t0 + timedelta(minutes=5))
+    assert res_unsupported["enforcement_level"] == "mandatory"
+    assert res_unsupported["mandatory_update"] is True
+
+    # Flipping critical_security_update forces immediate mandatory even on 0.5.0
+    UpdatePolicyService.update_policy_thresholds(
+        platform="android",
+        critical_security_update=True,
+        updated_by="test_admin",
+    )
+    res_crit = UpdatePolicyService.evaluate_update("android", "0.5.0", now_utc=t0 + timedelta(minutes=10))
+    assert res_crit["critical_security_update"] is True
+    assert res_crit["enforcement_level"] == "mandatory"
+    assert res_crit["mandatory_update"] is True
+
+
+def test_withdrawn_release_replacement_and_downgrade_prevention():
+    """Verify defective releases can be withdrawn/replaced and version downgrades are rejected."""
+    t0 = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
+    UpdatePolicyService.publish_release(
+        platform="windows",
+        latest_version="0.5.0",
+        minimum_supported_version="0.4.0",
+        release_published_at=t0.isoformat(),
+        download_url="https://ai.hevikafunds.in/downloads/v0.5.0.exe",
+        verified=True,
+        signed=True,
+    )
+
+    # Direct downgrade rejected when active
+    with pytest.raises(ValueError, match="downgrade"):
+        UpdatePolicyService.publish_release(
+            platform="windows",
+            latest_version="0.4.5",
+            minimum_supported_version="0.4.0",
+        )
+
+    # Withdraw defective 0.5.0 -> clients must NOT receive download URL or mandatory lock
+    UpdatePolicyService.withdraw_release(platform="windows", reason="Installer regression in 0.5.0")
+    after_withdraw = UpdatePolicyService.evaluate_update("windows", "0.4.0", now_utc=t0 + timedelta(hours=60))
+    assert after_withdraw["withdrawn"] is True
+    assert after_withdraw["mandatory_update"] is False
+    assert after_withdraw["download_url"] is None
+
+    # Replace withdrawn 0.5.0 with fixed 0.4.9 or 0.5.1
+    UpdatePolicyService.publish_release(
+        platform="windows",
+        latest_version="0.5.1",
+        minimum_supported_version="0.4.0",
+        release_published_at=(t0 + timedelta(hours=61)).isoformat(),
+        download_url="https://ai.hevikafunds.in/downloads/v0.5.1.exe",
+        verified=True,
+        signed=True,
+    )
+    replaced = UpdatePolicyService.evaluate_update("windows", "0.4.0", now_utc=t0 + timedelta(hours=62))
+    assert replaced["withdrawn"] is False
+    assert replaced["latest_version"] == "0.5.1"
+    assert replaced["enforcement_level"] == "optional"
+
+    # Client ahead of latest_version shows downgrade blocked
+    ahead = UpdatePolicyService.evaluate_update("windows", "0.9.0", now_utc=t0 + timedelta(hours=62))
+    assert ahead["is_downgrade_blocked"] is True
+    assert ahead["update_available"] is False
+
+
+@pytest.mark.asyncio
+async def test_admin_endpoints_reject_ordinary_users_and_preserve_user_data(monkeypatch: pytest.MonkeyPatch):
+    """Verify ordinary users cannot alter update policies, while valid admins can without affecting conversations."""
+    settings = get_settings()
+    monkeypatch.setattr(settings, "UPDATE_ADMIN_SECRET", "super-secret-admin-key-123")
+    monkeypatch.setattr(settings, "UPDATE_ADMIN_EMAILS", ["release-admin@hevikafunds.in"])
+
+    uid = uuid.uuid4().hex[:8]
+    ordinary_email = f"user_{uid}@hevikafunds.in"
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        # Register ordinary user and create a conversation
+        reg = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": ordinary_email,
+                "password": "StrongPassword!99",
+                "display_name": "Regular User",
+            },
+        )
+        assert reg.status_code == 201
+        user_token = reg.json()["access_token"]
+
+        conv = await client.post(
+            "/api/v1/ai/conversations",
+            headers={"Authorization": f"Bearer {user_token}"},
+            json={"title": "Keep My History Safe", "model": "openai/gpt-oss-120b"},
+        )
+        assert conv.status_code in (200, 201)
+        conv_id = conv.json()["id"]
+
+        # 1. Unauthenticated admin call -> 401
+        unauth = await client.post(
+            "/api/v1/updates/admin/withdraw",
+            json={"platform": "windows", "reason": "hack"},
+        )
+        assert unauth.status_code == 401
+
+        # 2. Ordinary authenticated user -> 403
+        user_attempt = await client.post(
+            "/api/v1/updates/admin/publish",
+            headers={"Authorization": f"Bearer {user_token}"},
+            json={"platform": "windows", "latest_version": "0.9.9"},
+        )
+        assert user_attempt.status_code == 403
+
+        # 3. Wrong X-Admin-Secret -> 403
+        bad_secret = await client.put(
+            "/api/v1/updates/admin/policy",
+            headers={"X-Admin-Secret": "wrong-secret"},
+            json={"platform": "windows", "critical_security_update": True},
+        )
+        assert bad_secret.status_code == 403
+
+        # 4. Valid X-Admin-Secret publishes release -> succeeds & preserves user conversation
+        old_pub = (datetime.now(timezone.utc) - timedelta(hours=50)).isoformat()
+        admin_pub = await client.post(
+            "/api/v1/updates/admin/publish",
+            headers={"X-Admin-Secret": "super-secret-admin-key-123"},
+            json={
+                "platform": "windows",
+                "latest_version": "0.5.0",
+                "minimum_supported_version": "0.4.0",
+                "release_published_at": old_pub,
+                "download_url": "https://ai.hevikafunds.in/downloads/HEVIKA_0.5.0.exe",
+                "sha256": "C" * 64,
+                "verified": True,
+                "signed": True,
+            },
+        )
+        assert admin_pub.status_code == 200, admin_pub.text
+
+        chk = await client.get(
+            "/api/v1/updates/check",
+            params={"platform": "windows", "current_version": "0.4.0"},
+        )
+        assert chk.status_code == 200
+        assert chk.json()["mandatory_update"] is True
+        assert chk.json()["enforcement_level"] == "mandatory"
+
+        # User data must still be completely intact
+        conv_after = await client.get(
+            f"/api/v1/ai/conversations/{conv_id}",
+            headers={"Authorization": f"Bearer {user_token}"},
+        )
+        assert conv_after.status_code == 200
+        assert conv_after.json()["title"] == "Keep My History Safe"
+
+        await client.delete(
+            f"/api/v1/ai/conversations/{conv_id}",
+            headers={"Authorization": f"Bearer {user_token}"},
+        )

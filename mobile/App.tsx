@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   SafeAreaView,
   StatusBar,
@@ -7,9 +7,17 @@ import {
   Text,
   TouchableOpacity,
   Modal,
+  AppState,
 } from 'react-native';
 import { MobileTab } from './src/types';
 import { storage } from './src/services/storage';
+import { mobileApi } from './src/services/api_client';
+import {
+  evaluateAndroidUpdateGate,
+  INSTALLED_ANDROID_VERSION,
+  AndroidUpdateCheckPayload,
+} from './src/services/update_policy';
+import { UpdateGateView } from './src/components/UpdateGateView';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
@@ -21,12 +29,53 @@ import { colors, radii, typography, spacing } from './src/theme/tokens';
 export default function App() {
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
   const [isPairingOpen, setIsPairingOpen] = useState<boolean>(false);
+  const [rawUpdatePolicy, setRawUpdatePolicy] = useState<AndroidUpdateCheckPayload | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [dismissedUpdateKey, setDismissedUpdateKey] = useState<string | null>(null);
+
+  const checkUpdates = useCallback(async () => {
+    try {
+      const data = await mobileApi.checkForUpdates(INSTALLED_ANDROID_VERSION);
+      setRawUpdatePolicy(data);
+      setUpdateError(null);
+    } catch (err) {
+      setRawUpdatePolicy(null);
+      setUpdateError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
 
   useEffect(() => {
     storage.loadStoredCredentials().catch(() => {
       // Corrupt credentials quarantined & cleared automatically by StorageService
     });
-  }, []);
+    checkUpdates();
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        checkUpdates();
+      }
+    });
+    const interval = setInterval(checkUpdates, 15 * 60 * 1000);
+    return () => {
+      sub.remove();
+      clearInterval(interval);
+    };
+  }, [checkUpdates]);
+
+  const updateGate = evaluateAndroidUpdateGate(
+    rawUpdatePolicy,
+    INSTALLED_ANDROID_VERSION,
+    dismissedUpdateKey,
+    updateError
+  );
+
+  const handleDismissUpdate = () => {
+    if (rawUpdatePolicy) {
+      setDismissedUpdateKey(`${updateGate.status}:${rawUpdatePolicy.latest_version}`);
+    } else {
+      setUpdateError(null);
+    }
+  };
 
   const renderActiveScreen = () => {
     switch (activeTab) {
@@ -53,9 +102,28 @@ export default function App() {
     { id: 'settings', label: 'Settings', icon: '⚙' },
   ];
 
+  if (updateGate.shouldBlockApp) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+        <UpdateGateView
+          gate={updateGate}
+          onRetryCheck={checkUpdates}
+          onDismiss={handleDismissUpdate}
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+
+      <UpdateGateView
+        gate={updateGate}
+        onRetryCheck={checkUpdates}
+        onDismiss={handleDismissUpdate}
+      />
 
       <View style={styles.screenContainer}>{renderActiveScreen()}</View>
 

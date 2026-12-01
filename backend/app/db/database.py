@@ -660,6 +660,30 @@ def _init_postgres_db(database_url: str) -> None:
                 updated_at TEXT NOT NULL
             );
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS release_policies (
+                platform TEXT PRIMARY KEY,
+                latest_version TEXT NOT NULL,
+                minimum_supported_version TEXT NOT NULL,
+                release_published_at TEXT NOT NULL,
+                mandatory_after TEXT NOT NULL,
+                critical_security_update INTEGER NOT NULL DEFAULT 0,
+                withdrawn INTEGER NOT NULL DEFAULT 0,
+                withdrawn_reason TEXT,
+                filename TEXT,
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                sha256 TEXT,
+                download_url TEXT,
+                signature_thumbprint TEXT,
+                play_store_url TEXT,
+                distribution_channel TEXT NOT NULL DEFAULT 'direct',
+                verified INTEGER NOT NULL DEFAULT 0,
+                signed INTEGER NOT NULL DEFAULT 0,
+                release_notes_json TEXT NOT NULL DEFAULT '[]',
+                updated_at TEXT NOT NULL,
+                updated_by TEXT
+            );
+        """)
 
         try:
             conn.execute("ALTER TABLE paired_devices ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';")
@@ -1342,6 +1366,30 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 threshold REAL NOT NULL DEFAULT 0.5,
                 device_index INTEGER,
                 updated_at TEXT NOT NULL
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS release_policies (
+                platform TEXT PRIMARY KEY,
+                latest_version TEXT NOT NULL,
+                minimum_supported_version TEXT NOT NULL,
+                release_published_at TEXT NOT NULL,
+                mandatory_after TEXT NOT NULL,
+                critical_security_update INTEGER NOT NULL DEFAULT 0,
+                withdrawn INTEGER NOT NULL DEFAULT 0,
+                withdrawn_reason TEXT,
+                filename TEXT,
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                sha256 TEXT,
+                download_url TEXT,
+                signature_thumbprint TEXT,
+                play_store_url TEXT,
+                distribution_channel TEXT NOT NULL DEFAULT 'direct',
+                verified INTEGER NOT NULL DEFAULT 0,
+                signed INTEGER NOT NULL DEFAULT 0,
+                release_notes_json TEXT NOT NULL DEFAULT '[]',
+                updated_at TEXT NOT NULL,
+                updated_by TEXT
             );
         """)
         try:

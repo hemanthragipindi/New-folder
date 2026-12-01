@@ -271,6 +271,103 @@ class TauriService {
     }
     return () => {};
   }
+
+  public async getAppVersion(): Promise<string> {
+    if (this.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        return await invoke<string>('get_app_version');
+      } catch (err) {
+        console.warn('Failed to get app version:', err);
+      }
+    }
+    return '0.4.0';
+  }
+
+  public async setMandatoryUpdateLock(locked: boolean): Promise<void> {
+    if (this.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('set_mandatory_update_lock', { locked });
+      } catch (err) {
+        console.warn('Failed to update mandatory lock:', err);
+      }
+    }
+  }
+
+  public async downloadAndVerifyUpdate(params: {
+    downloadUrl: string;
+    expectedSha256: string;
+    targetVersion: string;
+    expectedThumbprint?: string | null;
+    requireSignature: boolean;
+  }): Promise<{
+    installer_path: string;
+    sha256: string;
+    sha256_verified: boolean;
+    signature_status: string;
+    signature_verified: boolean;
+    signer_thumbprint?: string | null;
+  }> {
+    if (!this.isTauri()) {
+      throw new Error('In-app native installer download is only supported on HEVIKA Desktop.');
+    }
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke('download_and_verify_update', {
+      downloadUrl: params.downloadUrl,
+      expectedSha256: params.expectedSha256,
+      targetVersion: params.targetVersion,
+      expectedThumbprint: params.expectedThumbprint ?? null,
+      requireSignature: params.requireSignature,
+    });
+  }
+
+  public async installVerifiedUpdate(
+    installerPath: string,
+    expectedSha256: string,
+    requireSignature: boolean
+  ): Promise<void> {
+    if (!this.isTauri()) {
+      throw new Error('Native installation requires HEVIKA Desktop.');
+    }
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('install_verified_update', {
+      installerPath,
+      expectedSha256,
+      requireSignature,
+    });
+  }
+
+  public async listenToUpdateProgress(
+    callback: (ev: {
+      stage: string;
+      downloaded_bytes: number;
+      total_bytes?: number | null;
+      percent: number;
+      message: string;
+    }) => void
+  ): Promise<() => void> {
+    if (this.isTauri()) {
+      try {
+        const { listen } = await import('@tauri-apps/api/event');
+        return await listen('update://progress', (event) => callback(event.payload as any));
+      } catch (err) {
+        console.warn('Failed to listen to update progress:', err);
+      }
+    }
+    return () => {};
+  }
+
+  public async quitApplication(): Promise<void> {
+    if (this.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('quit_application');
+      } catch (err) {
+        console.warn('Failed to quit app:', err);
+      }
+    }
+  }
 }
 
 export const tauriService = new TauriService();
