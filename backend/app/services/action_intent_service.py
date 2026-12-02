@@ -538,7 +538,7 @@ class ActionIntentService:
         if re.search(r"\b(?:prepare\s+(?:my\s+)?(?:project\s+)?workspace|open\s+(?:my\s+)?development\s+tools)\b", cleaned, re.IGNORECASE):
             wf = WorkflowPlannerService.create_and_plan_workflow(
                 goal="Prepare my development workspace by opening Notepad and checking system health.",
-                template_id="tpl_workspace_prep",
+                template_id="tmpl_workspace",
             )
             wf_exec = AgentOrchestratorService.run_workflow(wf.id)
             return (
@@ -552,13 +552,19 @@ class ActionIntentService:
         if re.search(r"\b(?:check\s+(?:my\s+)?system\s+health(?:\s+and\s+notify\s+me)?|run\s+system\s+health\s+audit|audit\s+system\s+health)\b", cleaned, re.IGNORECASE):
             wf = WorkflowPlannerService.create_and_plan_workflow(
                 goal="Check system resource health and notify me of current CPU and RAM status.",
-                template_id="tpl_system_health_audit",
+                template_id="tmpl_health",
             )
             wf_exec = AgentOrchestratorService.run_workflow(wf.id)
+            outcome_line = (
+                "Telemetry inspected and toast notification dispatched to Windows shell."
+                if wf_exec.status.value == "Completed"
+                else (wf_exec.final_report or f"Workflow ended with status '{wf_exec.status.value}'.")
+            )
             return (
                 f"🛡️ **System Health Workflow Executed** (`{wf.id}`):\n\n"
                 f"• **Status**: {wf_exec.status.value}\n"
-                f"• **Outcome**: Telemetry inspected and toast notification dispatched to Windows shell."
+                f"• **Steps Completed**: {wf_exec.completed_steps}/{wf_exec.total_steps}\n"
+                f"• **Outcome**: {outcome_line}"
             )
 
         # "Find all project PDFs in Downloads" / "Find PDFs in Downloads and summarize"
@@ -567,37 +573,54 @@ class ActionIntentService:
                 goal="Find all project PDFs in Downloads and summarize their filenames.",
             )
             wf_exec = AgentOrchestratorService.run_workflow(wf.id)
+            outcome_line = (
+                "Discovered documents and summarized matching PDFs."
+                if wf_exec.status.value == "Completed"
+                else (wf_exec.final_report or f"Workflow ended with status '{wf_exec.status.value}'.")
+            )
             return (
                 f"📁 **PDF Discovery Workflow Executed** (`{wf.id}`):\n\n"
                 f"• **Status**: {wf_exec.status.value}\n"
                 f"• **Steps Executed**: {wf_exec.completed_steps}/{wf_exec.total_steps}\n"
-                f"• Discovered documents and logged review task in SQLite."
+                f"• {outcome_line}"
             )
 
         # "Generate a report of today's completed tasks" / "Report today's tasks" / "Show my daily tasks"
         if re.search(r"\b(?:generate\s+(?:a\s+)?report\s+of\s+today'?s\s+(?:completed\s+)?tasks|show\s+(?:my\s+)?daily\s+tasks|report\s+today'?s\s+tasks)\b", cleaned, re.IGNORECASE):
             wf = WorkflowPlannerService.create_and_plan_workflow(
                 goal="Generate a report of today's calendar agenda and pending high-priority tasks.",
-                template_id="tpl_daily_standup_report",
+                template_id="tmpl_agenda",
             )
             wf_exec = AgentOrchestratorService.run_workflow(wf.id)
+            outcome_line = (
+                "Compiled agenda and active task summary."
+                if wf_exec.status.value == "Completed"
+                else (wf_exec.final_report or f"Workflow ended with status '{wf_exec.status.value}'.")
+            )
             return (
                 f"📋 **Task & Agenda Report Workflow** (`{wf.id}`):\n\n"
                 f"• **Status**: {wf_exec.status.value}\n"
-                f"• Compiled agenda and active task summary."
+                f"• **Steps Completed**: {wf_exec.completed_steps}/{wf_exec.total_steps}\n"
+                f"• {outcome_line}"
             )
 
         # "Plan my study schedule for the next seven days" / "Plan my study schedule"
         if re.search(r"\bplan\s+my\s+study\s+schedule\b", cleaned, re.IGNORECASE):
             wf = WorkflowPlannerService.create_and_plan_workflow(
                 goal="Plan my study schedule for the next seven days based on my learning preferences.",
-                template_id="tpl_study_planner",
+                template_id="tmpl_study",
             )
             wf_exec = AgentOrchestratorService.run_workflow(wf.id)
+            outcome_line = (
+                "Analyzed learning preferences and scheduled focus milestones."
+                if wf_exec.status.value == "Completed"
+                else (wf_exec.final_report or f"Workflow ended with status '{wf_exec.status.value}'.")
+            )
             return (
                 f"🎓 **Study Session Planning Workflow** (`{wf.id}`):\n\n"
                 f"• **Status**: {wf_exec.status.value}\n"
-                f"• Analyzed learning preferences and scheduled focus milestones."
+                f"• **Steps Completed**: {wf_exec.completed_steps}/{wf_exec.total_steps}\n"
+                f"• {outcome_line}"
             )
 
         # General autonomous workflow creation intent: "Create workflow to <goal>" / "Execute workflow: <goal>" / "Plan a workflow to <goal>"

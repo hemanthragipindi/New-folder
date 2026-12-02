@@ -28,10 +28,15 @@ interface OwnedDevice {
 export const CloudAccountPanel: React.FC = () => {
   const [user, setUser] = useState<CloudUserProfile | null>(apiService.getStoredUser());
   const [devices, setDevices] = useState<OwnedDevice[]>([]);
+  const [entitlements, setEntitlements] = useState<any[]>([]);
+  const [activeTiers, setActiveTiers] = useState<string[]>([]);
+  const [redeemCodeInput, setRedeemCodeInput] = useState('');
+  const [redeeming, setRedeeming] = useState(false);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [registrationCode, setRegistrationCode] = useState('');
   const [deviceName, setDeviceName] = useState(
     tauriService.isTauri() ? 'HEVIKA Windows PC' : 'HEVIKA Web Client'
   );
@@ -42,6 +47,8 @@ export const CloudAccountPanel: React.FC = () => {
     if (!apiService.getStoredToken()) {
       setUser(null);
       setDevices([]);
+      setEntitlements([]);
+      setActiveTiers([]);
       return;
     }
     try {
@@ -49,14 +56,28 @@ export const CloudAccountPanel: React.FC = () => {
       setUser(me.user);
       const list = await apiService.authListDevices();
       setDevices(list);
+      const ent = await apiService.getMyEntitlements();
+      setEntitlements(ent.entitlements || []);
+      setActiveTiers(ent.active_tiers || []);
     } catch {
       setUser(null);
       setDevices([]);
+      setEntitlements([]);
+      setActiveTiers([]);
     }
   }, []);
 
   useEffect(() => {
     refreshAccount();
+    const syncAuth = () => {
+      refreshAccount();
+    };
+    window.addEventListener('hevika-auth-changed', syncAuth);
+    window.addEventListener('storage', syncAuth);
+    return () => {
+      window.removeEventListener('hevika-auth-changed', syncAuth);
+      window.removeEventListener('storage', syncAuth);
+    };
   }, [refreshAccount]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -66,16 +87,27 @@ export const CloudAccountPanel: React.FC = () => {
     const isDesktop = tauriService.isTauri();
     try {
       if (mode === 'register') {
+        const cleanRegCode = registrationCode.trim();
+        if (!cleanRegCode) {
+          setMessage({
+            text: 'A valid admin-generated registration access code is required to create an account.',
+            type: 'err',
+          });
+          setLoading(false);
+          return;
+        }
         const res = await apiService.authRegister({
           email,
           password,
           display_name: displayName || email.split('@')[0],
+          access_code: cleanRegCode,
           device_name: deviceName,
           device_type: isDesktop ? 'windows' : 'web',
           platform: isDesktop ? 'Windows 10/11' : 'Browser',
           app_version: '0.4.0',
         });
         setUser(res.user);
+        setRegistrationCode('');
         setMessage({ text: 'Account created and device registered!', type: 'ok' });
       } else {
         const res = await apiService.authLogin({
@@ -105,7 +137,29 @@ export const CloudAccountPanel: React.FC = () => {
     await apiService.authLogout();
     setUser(null);
     setDevices([]);
+    setEntitlements([]);
+    setActiveTiers([]);
     setMessage({ text: 'Signed out and session token revoked.', type: 'ok' });
+  };
+
+  const handleRedeemCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!redeemCodeInput.trim()) return;
+    setRedeeming(true);
+    setMessage(null);
+    try {
+      const res = await apiService.redeemAccessCode(redeemCodeInput.trim());
+      setRedeemCodeInput('');
+      setMessage({ text: res.message || 'Access code redeemed!', type: 'ok' });
+      await refreshAccount();
+    } catch (err: unknown) {
+      setMessage({
+        text: err instanceof Error ? err.message : 'Failed to redeem access code.',
+        type: 'err',
+      });
+    } finally {
+      setRedeeming(false);
+    }
   };
 
   const handleRemoveDevice = async (deviceId: string, name: string) => {
@@ -175,7 +229,10 @@ export const CloudAccountPanel: React.FC = () => {
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => setMode('login')}
+              onClick={() => {
+                setMode('login');
+                setMessage(null);
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-mono border transition ${
                 mode === 'login'
                   ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
@@ -186,7 +243,10 @@ export const CloudAccountPanel: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setMode('register')}
+              onClick={() => {
+                setMode('register');
+                setMessage(null);
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-mono border transition ${
                 mode === 'register'
                   ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
@@ -199,17 +259,34 @@ export const CloudAccountPanel: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             {mode === 'register' && (
-              <div>
-                <label className="text-slate-400 font-mono block mb-1">Display Name</label>
-                <input
-                  type="text"
-                  required
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Your Name"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-cyan-500 text-white outline-none"
-                />
-              </div>
+              <>
+                <div>
+                  <label className="text-slate-400 font-mono block mb-1">Display Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Your Name"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-cyan-500 text-white outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 font-mono block mb-1">
+                    Registration Access Code <span className="text-cyan-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={registrationCode}
+                    onChange={(e) => setRegistrationCode(e.target.value.toUpperCase())}
+                    placeholder="HVK-XXXX-XXXX-XXXX"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-cyan-900/70 focus:border-cyan-500 text-white font-mono outline-none"
+                  />
+                </div>
+              </>
             )}
             <div>
               <label className="text-slate-400 font-mono block mb-1">Email Address</label>
@@ -262,8 +339,40 @@ export const CloudAccountPanel: React.FC = () => {
               <span className="text-white font-bold">{user.display_name}</span>{' '}
               <span className="text-cyan-400">({user.email})</span>
             </div>
-            <span className="text-emerald-400">{devices.length} Active Owned Device(s)</span>
+            <div className="flex items-center gap-3">
+              <span className="px-2 py-0.5 rounded-full bg-cyan-950/70 border border-cyan-700/60 text-cyan-300">
+                Tier: {activeTiers.length ? activeTiers.join(', ') : 'standard'}
+              </span>
+              <span className="text-emerald-400">{devices.length} Active Owned Device(s)</span>
+            </div>
           </div>
+
+          <form onSubmit={handleRedeemCode} className="p-3.5 rounded-xl bg-slate-950/50 border border-slate-800 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-slate-300 font-semibold">Redeem Subscription Access Code</span>
+              {entitlements.length > 0 && (
+                <span className="text-[11px] font-mono text-emerald-300">
+                  {entitlements.filter((e) => e.status === 'active').length} Active Entitlement(s)
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={redeemCodeInput}
+                onChange={(e) => setRedeemCodeInput(e.target.value)}
+                placeholder="HVK-XXXX-XXXX-XXXX"
+                className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono outline-none focus:border-cyan-500"
+              />
+              <button
+                type="submit"
+                disabled={redeeming || !redeemCodeInput.trim()}
+                className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold disabled:opacity-50"
+              >
+                {redeeming ? 'Redeeming...' : 'Redeem Code'}
+              </button>
+            </div>
+          </form>
 
           {devices.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

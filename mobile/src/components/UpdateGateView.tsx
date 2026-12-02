@@ -37,7 +37,8 @@ export const UpdateGateView: React.FC<UpdateGateViewProps> = ({
 
   const handleOpenUpdateTarget = async () => {
     setActionError(null);
-    const url = gate.targetUrl || gate.policy?.portal_url || 'https://ai.hevikafunds.in';
+    const candidate = (gate.targetUrl || gate.policy?.portal_url || 'https://ai.hevikafunds.in').trim();
+    const url = /^https:\/\//i.test(candidate) ? candidate : 'https://ai.hevikafunds.in';
     try {
       const supported = await Linking.canOpenURL(url);
       if (!supported) {
@@ -45,8 +46,8 @@ export const UpdateGateView: React.FC<UpdateGateViewProps> = ({
         return;
       }
       await Linking.openURL(url);
-    } catch (err) {
-      setActionError(`Failed to open update link: ${String(err)}`);
+    } catch {
+      setActionError('Failed to open verified update link.');
     }
   };
 

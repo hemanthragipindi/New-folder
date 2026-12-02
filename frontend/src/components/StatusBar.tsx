@@ -8,6 +8,32 @@ interface StatusBarProps {
   onOpenRuntimeModal?: () => void;
 }
 
+export function formatProviderModelLabel(runtimeStatus: UnifiedRuntimeStatus): string {
+  const provider = (runtimeStatus.ai_provider || 'groq').toUpperCase();
+  if (runtimeStatus.cloud_status === 'checking' && (!runtimeStatus.model_name || runtimeStatus.model_name === 'Checking...')) {
+    return `${provider}: CHECKING`;
+  }
+  if (!runtimeStatus.cloud_connected) {
+    return `${provider}: OFFLINE`;
+  }
+  if (!runtimeStatus.groq_ready) {
+    return `${provider}: UNAVAILABLE`;
+  }
+  const rawModel = runtimeStatus.model_name || '';
+  const shortModel = rawModel.includes('/') ? rawModel.split('/').pop() || rawModel : rawModel;
+  if (!runtimeStatus.model_available) {
+    return `${provider}: ${shortModel || 'MISSING'} (UNAVAILABLE)`;
+  }
+  return `${provider}: ${shortModel || 'READY'}`;
+}
+
+export function deriveOverallAILabel(runtimeStatus: UnifiedRuntimeStatus): 'READY' | 'DEGRADED' | 'OFFLINE' | 'CHECKING' {
+  if (runtimeStatus.ai_ready) return 'READY';
+  if (runtimeStatus.cloud_status === 'checking') return 'CHECKING';
+  if (!runtimeStatus.cloud_connected) return 'OFFLINE';
+  return 'DEGRADED';
+}
+
 export const StatusBar: React.FC<StatusBarProps> = ({
   status,
   runtimeStatus,
@@ -24,11 +50,27 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       case 'initializing':
         return 'text-cyan-400 bg-cyan-950/60 border-cyan-800/80';
       case 'offline':
+      case 'degraded':
         return 'text-amber-400 bg-amber-950/60 border-amber-800/80';
       default:
         return 'text-rose-400 bg-rose-950/60 border-rose-800/80';
     }
   };
+
+  const modelPillTone = (rs: UnifiedRuntimeStatus): string => {
+    if (rs.cloud_status === 'checking') {
+      return 'text-cyan-300 bg-cyan-950/40 border-cyan-800/60';
+    }
+    if (rs.cloud_connected && rs.groq_ready && rs.model_available) {
+      return 'text-cyan-300 bg-cyan-950/40 border-cyan-800/60';
+    }
+    if (!rs.cloud_connected) {
+      return 'text-amber-400 bg-amber-950/50 border-amber-800/70';
+    }
+    return 'text-rose-400 bg-rose-950/50 border-rose-800/70';
+  };
+
+  const overallAILabel = runtimeStatus ? deriveOverallAILabel(runtimeStatus) : 'CHECKING';
 
   return (
     <footer className="h-8 px-4 bg-[#05070d] border-t border-slate-800/80 text-[11px] font-mono text-slate-400 flex items-center justify-between z-20 select-none">
@@ -70,24 +112,28 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
             <button
               onClick={onOpenRuntimeModal}
-              className="hidden md:flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] text-cyan-300 bg-cyan-950/40 border-cyan-800/60 transition-transform hover:scale-105"
-              title={`Cloud Model: ${runtimeStatus.model_name}`}
+              className={`hidden md:flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] transition-transform hover:scale-105 ${modelPillTone(
+                runtimeStatus
+              )}`}
+              title={`Provider: ${runtimeStatus.ai_provider || 'groq'} | Model: ${runtimeStatus.model_name} | Available: ${runtimeStatus.model_available ? 'Yes' : 'No'}`}
             >
               <Layers className="w-2.5 h-2.5" />
-              <span>GROQ: 120B</span>
+              <span>{formatProviderModelLabel(runtimeStatus)}</span>
             </button>
 
             <button
               onClick={onOpenRuntimeModal}
               className={`hidden lg:flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] transition-transform hover:scale-105 ${
-                runtimeStatus.ai_ready
+                overallAILabel === 'READY'
                   ? 'text-emerald-400 bg-emerald-950/60 border-emerald-800/80'
+                  : overallAILabel === 'CHECKING'
+                  ? 'text-cyan-400 bg-cyan-950/60 border-cyan-800/80'
                   : 'text-amber-400 bg-amber-950/60 border-amber-800/80'
               }`}
-              title={`Overall Readiness: ${runtimeStatus.ai_ready ? 'Ready' : 'Initializing'}`}
+              title={`Overall Readiness: ${runtimeStatus.status_message}`}
             >
               <Activity className="w-2.5 h-2.5" />
-              <span>AI: {runtimeStatus.ai_ready ? 'READY' : 'STANDBY'}</span>
+              <span>AI: {overallAILabel}</span>
             </button>
           </div>
         )}

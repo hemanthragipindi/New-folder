@@ -19,7 +19,7 @@ if (!g.__hevikaErrorHandlersInstalled) {
     const previousHandler = errorUtils.getGlobalHandler();
     errorUtils.setGlobalHandler((error: unknown, isFatal?: boolean) => {
       try {
-        console.warn('[HEVIKA GlobalErrorHandler]', isFatal ? 'FATAL' : 'NON_FATAL', String(error));
+        console.warn('[HEVIKA GlobalErrorHandler]', isFatal ? 'FATAL' : 'NON_FATAL', 'Unhandled runtime exception captured safely.');
       } catch {
         // Ignore logging failure
       }
@@ -32,7 +32,7 @@ if (!g.__hevikaErrorHandlersInstalled) {
   if (typeof g.addEventListener === 'function') {
     g.addEventListener('unhandledrejection', (event: any) => {
       try {
-        console.warn('[HEVIKA UnhandledRejection]', String(event?.reason || event));
+        console.warn('[HEVIKA UnhandledRejection]', 'Unhandled async rejection suppressed safely.');
         if (typeof event?.preventDefault === 'function') {
           event.preventDefault();
         }

@@ -1,11 +1,14 @@
 """Voice Intelligence API endpoints for HEVIKA AI (Phase 3)."""
 
-import io
 import base64
+from pathlib import Path
 from typing import Optional
-from fastapi import APIRouter, File, UploadFile, Form, HTTPException, status, Response
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, File, UploadFile, Form, HTTPException, status, Response
 import anyio
+
+from app.api.v1.endpoints.auth import resolve_local_or_authenticated_user
+from app.core.logging import get_logger
+from app.core.security import enforce_rate_limit, voice_limiter
 
 from app.models.voice import (
     AudioDevicesResponse,
@@ -35,7 +38,12 @@ from app.services.speaker_service import SpeakerVerificationService
 from app.services.voice_pipeline_service import VoicePipelineService
 from app.services.assistant_service import AssistantService
 
-router = APIRouter(prefix="/voice", tags=["Voice Intelligence"])
+logger = get_logger("hevika.api.voice")
+router = APIRouter(
+    prefix="/voice",
+    tags=["Voice Intelligence"],
+    dependencies=[Depends(resolve_local_or_authenticated_user)],
+)
 
 
 # --- System Status & Device Discovery ---
@@ -88,6 +96,7 @@ async def get_stt_status() -> STTStatusResponse:
 @router.post(
     "/stt",
     response_model=STTTranscriptionResponse,
+    dependencies=[Depends(enforce_rate_limit(voice_limiter, "voice_stt", max_requests=45, window_seconds=60))],
     summary="Transcribe Base64 Audio",
     description="Transcribe audio supplied as base64 payload using faster-whisper without cloud transmission.",
 )
@@ -100,19 +109,22 @@ async def transcribe_audio_base64(req: STTTranscribeRequest) -> STTTranscription
             req.prompt,
         )
     except ValueError as val_err:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+        code = getattr(val_err, "status_code", status.HTTP_400_BAD_REQUEST)
+        raise HTTPException(status_code=code, detail=str(val_err))
     except Exception as err:
+        logger.error(f"Speech transcription error: {err}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Speech transcription failed: {err}",
+            detail="Speech transcription failed due to an internal error.",
         )
 
 
 @router.post(
     "/stt/upload",
     response_model=STTTranscriptionResponse,
+    dependencies=[Depends(enforce_rate_limit(voice_limiter, "voice_stt_upload", max_requests=45, window_seconds=60))],
     summary="Transcribe Audio File Upload",
-    description="Accepts standard audio file uploads (WAV, MP3, WebM, OGG) for transcription.",
+    description="Accepts standard audio file uploads (WAV, MP3, WebM, OGG, M4A, FLAC) for transcription.",
 )
 async def transcribe_audio_file(
     file: UploadFile = File(...),
@@ -126,13 +138,17 @@ async def transcribe_audio_file(
             content,
             language,
             prompt,
+            file.filename,
+            file.content_type,
         )
     except ValueError as val_err:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+        code = getattr(val_err, "status_code", status.HTTP_400_BAD_REQUEST)
+        raise HTTPException(status_code=code, detail=str(val_err))
     except Exception as err:
+        logger.error(f"Speech file transcription error: {err}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Speech transcription failed: {err}",
+            detail="Speech transcription failed due to an internal error.",
         )
 
 
@@ -151,6 +167,7 @@ async def list_tts_voices() -> TTSVoicesResponse:
 @router.post(
     "/tts",
     response_model=TTSResponse,
+    dependencies=[Depends(enforce_rate_limit(voice_limiter, "voice_tts", max_requests=45, window_seconds=60))],
     summary="Synthesize Text to Speech",
     description="Converts text to spoken WAV audio formatted as Base64 payload.",
 )
@@ -166,14 +183,16 @@ async def synthesize_speech(req: TTSRequest) -> TTSResponse:
     except ValueError as val_err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
     except Exception as err:
+        logger.error(f"TTS synthesis error: {err}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"TTS synthesis error: {err}",
+            detail="TTS synthesis failed due to an internal error.",
         )
 
 
 @router.post(
     "/tts/stream",
+    dependencies=[Depends(enforce_rate_limit(voice_limiter, "voice_tts_stream", max_requests=45, window_seconds=60))],
     summary="Stream Raw Audio WAV",
     description="Returns raw binary audio stream (audio/wav) for direct browser playback.",
 )
@@ -191,9 +210,10 @@ async def stream_speech_wav(req: TTSRequest):
     except ValueError as val_err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
     except Exception as err:
+        logger.error(f"TTS stream error: {err}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Audio stream error: {err}",
+            detail="Audio stream generation failed due to an internal error.",
         )
 
 
@@ -242,8 +262,9 @@ async def import_custom_wakeword_model(
     wake_phrase: Optional[str] = Form(None),
 ):
     content = await file.read()
+    safe_filename = Path(file.filename or "custom_wakeword.onnx").name
     ok, msg, model_info = WakeWordService.import_custom_model(
-        filename=file.filename or "custom_wakeword.onnx",
+        filename=safe_filename,
         file_bytes=content,
         wake_phrase=wake_phrase,
     )
@@ -302,9 +323,10 @@ async def detect_wakeword_chunk(req: WakeWordDetectRequest) -> WakeWordDetectRes
     except ValueError as val_err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
     except Exception as err:
+        logger.error(f"Wake word detection error: {err}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Wake word detection error: {err}",
+            detail="Wake word detection failed due to an internal error.",
         )
 
 
@@ -319,6 +341,17 @@ async def get_speaker_status() -> SpeakerStatusResponse:
     return SpeakerVerificationService.get_status()
 
 
+def _decode_base64_payload_with_mime(payload: str) -> tuple[bytes, Optional[str]]:
+    """Decode base64 string (with optional data:<mime>;base64, prefix) into bytes and MIME type."""
+    detected_ctype: Optional[str] = None
+    raw_str = (payload or "").strip()
+    if raw_str.startswith("data:") and "," in raw_str:
+        header, raw_str = raw_str.split(",", 1)
+        if ":" in header:
+            detected_ctype = header.split(":", 1)[1].split(";", 1)[0].strip()
+    return base64.b64decode(raw_str, validate=True), detected_ctype
+
+
 @router.post(
     "/speaker/enroll",
     response_model=SpeakerProfile,
@@ -327,18 +360,21 @@ async def get_speaker_status() -> SpeakerStatusResponse:
 )
 async def enroll_speaker(req: SpeakerEnrollRequest) -> SpeakerProfile:
     try:
-        raw_bytes = base64.b64decode(req.audio_base64)
+        raw_bytes, ctype = _decode_base64_payload_with_mime(req.audio_base64)
         return await anyio.to_thread.run_sync(
             SpeakerVerificationService.enroll_speaker,
             req.speaker_name,
             raw_bytes,
+            ctype,
         )
     except ValueError as val_err:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+        code = getattr(val_err, "status_code", status.HTTP_400_BAD_REQUEST)
+        raise HTTPException(status_code=code, detail=str(val_err))
     except Exception as err:
+        logger.error(f"Speaker enrollment error: {err}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Speaker enrollment failed: {err}",
+            detail="Speaker enrollment failed due to an internal error.",
         )
 
 
@@ -349,18 +385,21 @@ async def enroll_speaker(req: SpeakerEnrollRequest) -> SpeakerProfile:
 )
 async def verify_speaker(req: SpeakerVerifyRequest) -> SpeakerVerifyResponse:
     try:
-        raw_bytes = base64.b64decode(req.audio_base64)
+        raw_bytes, ctype = _decode_base64_payload_with_mime(req.audio_base64)
         return await anyio.to_thread.run_sync(
             SpeakerVerificationService.verify_speaker,
             req.profile_id,
             raw_bytes,
+            ctype,
         )
     except ValueError as val_err:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+        code = getattr(val_err, "status_code", status.HTTP_400_BAD_REQUEST)
+        raise HTTPException(status_code=code, detail=str(val_err))
     except Exception as err:
+        logger.error(f"Speaker verification error: {err}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Speaker verification failed: {err}",
+            detail="Speaker verification failed due to an internal error.",
         )
 
 
@@ -368,6 +407,7 @@ async def verify_speaker(req: SpeakerVerifyRequest) -> SpeakerVerifyResponse:
 
 @router.post(
     "/interact",
+    dependencies=[Depends(enforce_rate_limit(voice_limiter, "voice_interact", max_requests=30, window_seconds=60))],
     summary="Full Voice Turn Pipeline",
     description="Executes Audio In -> STT -> Ollama AI -> TTS -> Audio Out.",
 )
@@ -376,6 +416,7 @@ async def execute_voice_turn(
     conversation_id: Optional[str] = Form(None),
     model: Optional[str] = Form(None),
     voice_id: Optional[str] = Form(None),
+    owner_id: str = Depends(resolve_local_or_authenticated_user),
 ):
     try:
         audio_content = await file.read()
@@ -384,11 +425,16 @@ async def execute_voice_turn(
             conversation_id=conversation_id,
             model=model,
             voice_id=voice_id,
+            filename=file.filename,
+            content_type=file.content_type,
+            owner_id=owner_id,
         )
     except ValueError as val_err:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+        code = getattr(val_err, "status_code", status.HTTP_400_BAD_REQUEST)
+        raise HTTPException(status_code=code, detail=str(val_err))
     except Exception as err:
+        logger.error(f"Voice interaction pipeline error: {err}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Voice interaction pipeline error: {err}",
+            detail="Voice interaction failed due to an internal error.",
         )

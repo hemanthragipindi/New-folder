@@ -24,40 +24,51 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ onOpenPairing }) => {
   const [messages, setMessages] = useState<MobileChatMessage[]>([]);
   const [inputText, setInputText] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [isOnline, setIsOnline] = useState<boolean>(false);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(
+    storage.getActiveConversationId()
+  );
   const flatListRef = useRef<FlatList>(null);
+  const isSendingRef = useRef<boolean>(false);
 
   useEffect(() => {
-    // Load cached messages
     const cached = storage.getCachedMessages();
+    const savedConvId = storage.getActiveConversationId();
     if (cached.length === 0) {
-      const welcome: MobileChatMessage = {
-        id: 'msg_welcome',
-        role: 'assistant',
-        content: 'Hello! I am HEVIKA, connected to HEVIKA Cloud AI (https://hevika-ai.onrender.com). How can I assist you today?',
-        created_at: new Date().toISOString(),
-      };
-      setMessages([welcome]);
-      storage.setCachedMessages([welcome]);
+      if (savedConvId) {
+        mobileApi
+          .fetchConversationMessages(savedConvId)
+          .then((serverMsgs) => {
+            if (serverMsgs.length > 0) {
+              setMessages(serverMsgs);
+              storage.setCachedMessages(serverMsgs);
+            }
+          })
+          .catch(() => {});
+      }
     } else {
       setMessages(cached);
     }
 
     mobileApi
-      .checkConnection()
-      .then(setIsOnline)
+      .probeConnection()
+      .then((probe) => setIsOnline(probe.connected))
       .catch(() => setIsOnline(false));
   }, []);
 
   const handleSend = async () => {
     const trimmed = inputText.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed || isSendingRef.current || isLoading) return;
+    isSendingRef.current = true;
 
+    const clientMsgId = `mob_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
     const userMsg: MobileChatMessage = {
-      id: `msg_user_${Date.now()}`,
+      id: clientMsgId,
+      conversation_id: activeConversationId || undefined,
       role: 'user',
       content: trimmed,
       created_at: new Date().toISOString(),
+      synced: false,
     };
 
     const updated = [...messages, userMsg];
@@ -67,19 +78,40 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ onOpenPairing }) => {
     setIsLoading(true);
 
     try {
-      const assistantMsg = await mobileApi.sendChatMessage(trimmed);
-      const withReply = [...updated, assistantMsg];
-      setMessages(withReply);
-      storage.setCachedMessages(withReply);
-    } catch (err) {
+      const assistantMsg = await mobileApi.sendChatMessage(
+        trimmed,
+        activeConversationId || undefined,
+        clientMsgId
+      );
+      if (assistantMsg.conversation_id) {
+        setActiveConversationId(assistantMsg.conversation_id);
+        storage.setActiveConversationId(assistantMsg.conversation_id);
+      }
+      const confirmedUser: MobileChatMessage = {
+        ...userMsg,
+        conversation_id: assistantMsg.conversation_id || activeConversationId || undefined,
+        synced: true,
+      };
+      const nextHistory = [...messages, confirmedUser, assistantMsg];
+      setMessages(nextHistory);
+      storage.setCachedMessages(nextHistory);
+    } catch (err: any) {
+      if (err?.name === 'AuthenticationExpiredOrRevokedError') {
+        await storage.clearCredentials({ preservePendingData: false, reason: 'token_revoked' });
+        onOpenPairing();
+      }
       const errorMsg: MobileChatMessage = {
         id: `msg_err_${Date.now()}`,
         role: 'assistant',
-        content: `Unable to reach HEVIKA Cloud (${mobileApi.sanitizeErrorMessage(String(err))}). Please verify you are signed in or paired in Settings and have internet access.`,
+        content: `Unable to send prompt (${mobileApi.sanitizeErrorMessage(String(err))}). Please verify your Desktop link and internet connection.`,
         created_at: new Date().toISOString(),
+        pendingRetry: true,
       };
-      setMessages((prev) => [...prev, errorMsg]);
+      const withErr = [...updated, errorMsg];
+      setMessages(withErr);
+      storage.setCachedMessages(withErr);
     } finally {
+      isSendingRef.current = false;
       setIsLoading(false);
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
@@ -123,7 +155,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ onOpenPairing }) => {
       {!isOnline && (
         <View style={styles.offlineWarning}>
           <Text style={styles.offlineText}>
-            Desktop unreachable. Responses require active connection to Windows Ollama.
+            Server unreachable. Connect to HEVIKA Cloud or your linked Desktop to send prompts.
           </Text>
         </View>
       )}
@@ -134,6 +166,13 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ onOpenPairing }) => {
         keyExtractor={(item) => item.id}
         renderItem={renderMessage}
         contentContainerStyle={styles.messageList}
+        ListEmptyComponent={
+          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+            <Text style={{ color: colors.textSecondary, fontSize: 14, textAlign: 'center' }}>
+              No messages yet. Ask HEVIKA anything using your linked Desktop companion session.
+            </Text>
+          </View>
+        }
         onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
       />
 

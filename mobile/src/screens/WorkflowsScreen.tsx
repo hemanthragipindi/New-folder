@@ -21,21 +21,25 @@ export const WorkflowsScreen: React.FC<WorkflowsScreenProps> = ({ onOpenPairing 
   const [workflows, setWorkflows] = useState<MobileWorkflow[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState<MobileWorkflowApproval[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [isOnline, setIsOnline] = useState<boolean>(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const loadWorkflows = async () => {
     try {
       setIsLoading(true);
-      const online = await mobileApi.checkConnection();
-      setIsOnline(online);
-      if (online) {
+      const probe = await mobileApi.probeConnection();
+      setIsOnline(probe.connected);
+      if (probe.connected) {
         const data = await mobileApi.getWorkflows();
         setWorkflows(data.workflows || []);
         setPendingApprovals(data.pending_approvals || []);
       }
-    } catch (err) {
-      console.log('Workflows fetch error:', err);
+    } catch (err: any) {
+      if (err?.name === 'AuthenticationExpiredOrRevokedError') {
+        onOpenPairing();
+        return;
+      }
+      console.log('Workflows fetch error:', mobileApi.sanitizeErrorMessage(String(err)));
     } finally {
       setIsLoading(false);
     }
@@ -73,7 +77,7 @@ export const WorkflowsScreen: React.FC<WorkflowsScreenProps> = ({ onOpenPairing 
         Alert.alert('Decision Failed', res.message);
       }
     } catch (err) {
-      Alert.alert('Error', String(err));
+      Alert.alert('Error', mobileApi.sanitizeErrorMessage(String(err)));
     } finally {
       setProcessingId(null);
     }

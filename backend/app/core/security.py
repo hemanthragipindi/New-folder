@@ -12,12 +12,14 @@ from collections import defaultdict
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Set
 
-from fastapi import Header, HTTPException, Request, status
+from fastapi import Depends, Header, HTTPException, Request, status
 
+from app.config import get_settings
 from app.core.logging import get_logger
 from app.db.database import get_connection
 
@@ -58,6 +60,11 @@ class RateLimiter:
                 return False
 
             self._requests[key].append(now)
+
+            if len(self._requests) > 1000:
+                stale_keys = [k for k, v in self._requests.items() if not v or v[-1] <= cutoff]
+                for sk in stale_keys:
+                    self._requests.pop(sk, None)
             return True
 
     def reset(self, key: Optional[str] = None) -> None:
@@ -74,7 +81,25 @@ pairing_request_limiter = RateLimiter()
 pairing_check_limiter = RateLimiter()
 authenticated_sync_limiter = RateLimiter()
 authenticated_workflow_limiter = RateLimiter()
+chat_limiter = RateLimiter()
+voice_limiter = RateLimiter()
 general_api_limiter = RateLimiter()
+admin_auth_limiter = RateLimiter()
+admin_write_limiter = RateLimiter()
+redeem_limiter = RateLimiter()
+
+
+def get_client_ip(request: Request) -> str:
+    """Resolve client IP safely; only honor forwarding headers in managed cloud proxy deployments."""
+    settings = get_settings()
+    if settings.is_cloud_deployment and hasattr(request, "headers"):
+        cf_ip = request.headers.get("cf-connecting-ip")
+        if isinstance(cf_ip, str) and cf_ip.strip():
+            return cf_ip.strip()
+        xff = request.headers.get("x-forwarded-for")
+        if isinstance(xff, str) and xff.strip():
+            return xff.split(",")[0].strip()
+    return request.client.host if request.client and request.client.host else "unknown"
 
 
 def enforce_device_rate_limit(
@@ -111,7 +136,7 @@ def enforce_rate_limit(
 ) -> Callable[[Request], None]:
     """FastAPI dependency for endpoint rate limiting."""
     def dependency(request: Request) -> None:
-        client_ip = request.client.host if request.client else "unknown"
+        client_ip = get_client_ip(request)
         key = f"{key_prefix}:{client_ip}"
         if not limiter.is_allowed(key, max_requests=max_requests, window_seconds=window_seconds):
             logger.warning(f"Rate limit exceeded for {key} ({max_requests} req / {window_seconds}s)")
@@ -143,11 +168,14 @@ class LANSecurityManager:
         "/",
         "/health",
         "/api/v1/health",
+        "/favicon.ico",
+        "/robots.txt",
+    ]
+
+    DOCS_PREFIXES: List[str] = [
         "/docs",
         "/openapi.json",
         "/redoc",
-        "/favicon.ico",
-        "/robots.txt",
     ]
 
     ALLOWED_LAN_PREFIXES: List[str] = [
@@ -160,16 +188,16 @@ class LANSecurityManager:
         "/api/v1/ai/",
         "/api/v1/chat",
         "/api/v1/auth/",
+        "/api/v1/admin/",
+        "/api/v1/access-codes/",
+        "/api/v1/entitlements/",
         "/api/v1/updates/",
         "/api/v1/pairing/",
         "/api/v1/sync/",
         "/api/v1/info",
         "/api/v1/voice/",
         "/api/v1/personal/",
-        "/api/v1/performance/",
         "/api/v1/assistant/",
-        "/api/v1/system/telemetry",
-        "/api/v1/system/permissions",
         "/api/v1/system/health",
         "/api/v1/system/info",
     ]
@@ -234,15 +262,13 @@ class LANSecurityManager:
     @classmethod
     def is_path_allowed_on_lan(cls, path: str) -> bool:
         """Verify whether an incoming request path is in the permitted public/LAN/cloud allowlist."""
-        import os
-        from app.config import get_settings
         settings = get_settings()
 
         normalized = path.lower().rstrip("/")
         if not normalized:
             normalized = "/"
 
-        # Inherently public endpoints (health probes, docs)
+        # Inherently public endpoints (health probes)
         for pub in cls.PUBLIC_PREFIXES:
             norm_pub = pub.lower().rstrip("/")
             if not norm_pub:
@@ -250,6 +276,13 @@ class LANSecurityManager:
                     return True
             elif normalized == norm_pub or normalized.startswith(norm_pub + "/"):
                 return True
+
+        # Interactive OpenAPI docs only exposed when DEBUG is active outside cloud deployment
+        if settings.DEBUG and not settings.is_cloud_deployment:
+            for doc_pub in cls.DOCS_PREFIXES:
+                norm_doc = doc_pub.lower().rstrip("/")
+                if normalized == norm_doc or normalized.startswith(norm_doc + "/"):
+                    return True
 
         # Standard LAN prefixes
         for prefix in cls.ALLOWED_LAN_PREFIXES:
@@ -331,12 +364,18 @@ async def get_authenticated_device(
             headers={"WWW-Authenticate": "Bearer error=\"invalid_format\""},
         )
 
-    # Enforce transport security on LAN: Bearer tokens are prohibited over unencrypted HTTP
+    # Enforce transport security on LAN/remote callers: Bearer tokens require HTTPS.
+    # Only trust X-Forwarded-Proto inside managed cloud reverse proxy deployments (Render), never on direct LAN.
     raw_client_host = getattr(request.client, "host", None) if getattr(request, "client", None) else None
     client_ip = raw_client_host if isinstance(raw_client_host, str) else "unknown"
     if not LANSecurityManager.is_loopback(client_ip):
+        settings = get_settings()
         scheme = request.url.scheme.lower() if hasattr(request, "url") and hasattr(request.url, "scheme") else "http"
-        forwarded_proto = request.headers.get("x-forwarded-proto", "").lower()
+        forwarded_proto = (
+            request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+            if settings.is_cloud_deployment
+            else ""
+        )
         if scheme != "https" and forwarded_proto != "https":
             logger.warning(f"Insecure transport blocked: remote client {client_ip} transmitted Bearer token over unencrypted HTTP")
             raise HTTPException(
@@ -352,7 +391,7 @@ async def get_authenticated_device(
     try:
         cur = conn.cursor()
         cur.execute("""
-            SELECT id, device_name, device_type, status, permissions_json, ip_address
+            SELECT id, device_name, device_type, status, permissions_json, ip_address, owner_id
             FROM paired_devices
             WHERE auth_token_hash = ?
         """, (token_hash,))
@@ -385,6 +424,7 @@ async def get_authenticated_device(
 
         permissions = json.loads(row["permissions_json"]) if row["permissions_json"] else {}
 
+        owner_id = row["owner_id"] if "owner_id" in row.keys() and row["owner_id"] else "primary_user"
         return {
             "id": row["id"],
             "device_name": row["device_name"],
@@ -392,6 +432,7 @@ async def get_authenticated_device(
             "status": row["status"],
             "permissions": permissions,
             "ip_address": client_ip,
+            "owner_id": owner_id,
         }
     finally:
         conn.close()
@@ -399,7 +440,7 @@ async def get_authenticated_device(
 
 def require_device_permission(permission_key: str) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
     """FastAPI dependency factory: Ensure authenticated device holds a specific permission."""
-    def dependency(device: Dict[str, Any] = Header(...)) -> Dict[str, Any]:
+    def dependency(device: Dict[str, Any] = Depends(get_authenticated_device)) -> Dict[str, Any]:
         permissions = device.get("permissions", {})
         if not permissions.get(permission_key, False):
             logger.warning(f"Permission denied: Device {device.get('id')} lacks '{permission_key}'")

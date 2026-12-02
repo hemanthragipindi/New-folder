@@ -18,6 +18,10 @@ export class SyncEngine {
   private lastCursor: string | null = null;
   private processedIdempotencyKeys = new Set<string>();
 
+  constructor() {
+    this.lastCursor = storage.getSyncCursor();
+  }
+
   /**
    * Generate high-entropy unique idempotency key.
    */
@@ -28,11 +32,15 @@ export class SyncEngine {
   }
 
   getLastCursor(): string | null {
+    if (!this.lastCursor) {
+      this.lastCursor = storage.getSyncCursor();
+    }
     return this.lastCursor;
   }
 
   setLastCursor(cursor: string | null): void {
     this.lastCursor = cursor;
+    storage.setSyncCursor(cursor);
   }
 
   async syncNow(): Promise<{ success: boolean; syncedItems: number; error?: string }> {
@@ -53,60 +61,84 @@ export class SyncEngine {
     this.isSyncing = true;
 
     try {
-      // 2. Verify desktop reachability
+      // 2. Verify backend reachability & live device authorization (detects immediate revocation)
       const isOnline = await mobileApi.checkConnection();
       if (!isOnline) {
-        return { success: false, syncedItems: 0, error: 'Windows desktop unreachable' };
+        return { success: false, syncedItems: 0, error: 'Backend unreachable' };
       }
+      await mobileApi.getDeviceInfo();
 
       let totalSynced = 0;
 
-      // 3. Flush offline push queue
-      // Ensure any quarantined items are validated against the current authenticated server account
+      // 3. Flush offline push queue (preserving quarantined items and retrying failed batches safely)
       storage.rebindOfflineQueueToDevice(pairingState.deviceId, (pairingState as any).serverFingerprint);
       const queue = storage.getOfflineQueue();
-      // Only push items that are in 'pending' status (quarantined items are safely isolated)
       const pendingItems = queue.filter((item) => item.status === 'pending');
       if (pendingItems.length > 0) {
-        // Filter out items already confirmed processed
         const uncommitted = pendingItems.filter((item) => !this.processedIdempotencyKeys.has(item.idempotencyKey));
+        const alreadyProcessedIds = pendingItems
+          .filter((item) => this.processedIdempotencyKeys.has(item.idempotencyKey))
+          .map((item) => item.id);
+
+        if (alreadyProcessedIds.length > 0) {
+          storage.removeOfflineQueueItems(alreadyProcessedIds);
+        }
 
         if (uncommitted.length > 0) {
           const pushResult = await mobileApi.pushChanges(uncommitted);
           totalSynced += pushResult.applied_count;
 
-          // Record processed idempotency keys
-          for (const item of uncommitted) {
-            this.processedIdempotencyKeys.add(item.idempotencyKey);
+          if (pushResult.failed_count === 0) {
+            for (const item of uncommitted) {
+              this.processedIdempotencyKeys.add(item.idempotencyKey);
+            }
+            storage.removeOfflineQueueItems(uncommitted.map((item) => item.id));
           }
         }
-        storage.clearOfflineQueue();
       }
 
-      // 4. Pull incremental deltas from desktop
-      const pullResult = await mobileApi.pullChanges(this.lastCursor);
+      // 4. Pull incremental deltas from desktop / cloud
+      const pullResult = await mobileApi.pullChanges(this.getLastCursor());
       if (pullResult && pullResult.changes) {
         for (const change of pullResult.changes) {
+          const data = change.data || {};
           if (change.entity_type === 'task') {
-            const data = change.data;
             if (change.operation === 'delete') {
               storage.deleteCachedTask(change.entity_id);
             } else {
+              const normalizedStatus = data.status === 'completed' ? 'done' : (data.status || 'todo');
               storage.upsertCachedTask({
                 id: change.entity_id,
                 title: data.title || 'Task',
                 description: data.description,
                 priority: data.priority || 'medium',
-                status: data.status || 'todo',
+                status: normalizedStatus,
                 due_date: data.due_date,
-                created_at: change.timestamp,
+                created_at: data.created_at || change.timestamp,
+                updated_at: data.updated_at || change.timestamp,
                 synced: true,
               });
             }
             totalSynced += 1;
+          } else if (change.entity_type === 'message') {
+            if (change.operation === 'delete') {
+              storage.deleteCachedMessage(change.entity_id);
+            } else {
+              storage.addCachedMessage({
+                id: change.entity_id,
+                conversation_id: data.conversation_id,
+                role: data.role || 'assistant',
+                content: data.content || '',
+                created_at: data.created_at || change.timestamp,
+                synced: true,
+              });
+            }
+            totalSynced += 1;
+          } else if (change.entity_type === 'conversation' || change.entity_type === 'personal_memory') {
+            totalSynced += 1;
           }
         }
-        this.lastCursor = pullResult.cursor;
+        this.setLastCursor(pullResult.cursor);
       }
 
       // 5. Update last sync timestamp
@@ -116,10 +148,8 @@ export class SyncEngine {
       return { success: true, syncedItems: totalSynced };
     } catch (err) {
       if (err instanceof AuthenticationExpiredOrRevokedError) {
-        // Device token has been revoked on desktop or expired
-        // Security response: unpair locally and wipe credentials, PRESERVING pending offline user data
         await storage.clearCredentials({ preservePendingData: true, reason: 'token_revoked' });
-        this.lastCursor = null;
+        this.setLastCursor(null);
         return {
           success: false,
           syncedItems: 0,
@@ -158,7 +188,9 @@ export class SyncEngine {
     // 2. Generate secure idempotency key bound to device and entity
     const idempotencyKey = this.generateIdempotencyKey(deviceId, task.id);
 
-    // 3. Add to offline queue
+    // 3. Add to offline queue (normalize 'done' -> 'completed' for backend schema compatibility)
+    const nowIso = new Date().toISOString();
+    const backendStatus = task.status === 'done' ? 'completed' : task.status;
     const queueItem: OfflineSyncQueueItem = {
       id: `queue_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       idempotencyKey,
@@ -169,11 +201,12 @@ export class SyncEngine {
         title: task.title,
         description: task.description,
         priority: task.priority,
-        status: task.status,
+        status: backendStatus,
         due_date: task.due_date,
         created_at: task.created_at,
+        updated_at: nowIso,
       },
-      timestamp: new Date().toISOString(),
+      timestamp: nowIso,
       deviceId,
     };
     storage.addToOfflineQueue(queueItem);

@@ -2,6 +2,8 @@
 
 from fastapi import APIRouter
 from app.api.v1.endpoints import (
+    access_codes,
+    admin,
     ai,
     assistant,
     auth,
@@ -18,6 +20,8 @@ from app.api.v1.endpoints import (
 api_router = APIRouter()
 api_router.include_router(info.router, tags=["System Info"])
 api_router.include_router(auth.router, tags=["Account & Devices"])
+api_router.include_router(admin.router, tags=["Admin Portal"])
+api_router.include_router(access_codes.router, tags=["Access Codes & Entitlements"])
 api_router.include_router(updates.router, tags=["Updates & Releases"])
 api_router.include_router(assistant.router, tags=["Floating Assistant"])
 api_router.include_router(ai.router, tags=["AI Intelligence"])

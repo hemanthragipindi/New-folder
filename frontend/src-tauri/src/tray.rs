@@ -1,7 +1,7 @@
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager,
+    AppHandle, Emitter, Manager,
 };
 
 pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
@@ -48,27 +48,36 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                 if crate::updater::is_mandatory_locked() {
                     return;
                 }
-                // Post pause command to voice endpoint
-                let client = reqwest::Client::new();
+                let app_handle = app.clone();
                 tauri::async_runtime::spawn(async move {
-                    let _ = client
+                    if let Ok(resp) = crate::backend::loopback_client()
                         .post("http://127.0.0.1:8000/api/v1/voice/wakeword/control")
                         .json(&serde_json::json!({ "enabled": false }))
                         .send()
-                        .await;
+                        .await
+                    {
+                        if resp.status().is_success() {
+                            let _ = app_handle.emit("wakeword://updated", serde_json::json!({ "enabled": false }));
+                        }
+                    }
                 });
             }
             "resume_voice" => {
                 if crate::updater::is_mandatory_locked() {
                     return;
                 }
-                let client = reqwest::Client::new();
+                let app_handle = app.clone();
                 tauri::async_runtime::spawn(async move {
-                    let _ = client
+                    if let Ok(resp) = crate::backend::loopback_client()
                         .post("http://127.0.0.1:8000/api/v1/voice/wakeword/control")
                         .json(&serde_json::json!({ "enabled": true }))
                         .send()
-                        .await;
+                        .await
+                    {
+                        if resp.status().is_success() {
+                            let _ = app_handle.emit("wakeword://updated", serde_json::json!({ "enabled": true }));
+                        }
+                    }
                 });
             }
             "settings" => {
@@ -98,16 +107,27 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             }
             _ => {}
         })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
+        .on_tray_icon_event(|tray, event| match event {
+            TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
                 ..
-            } = event
-            {
+            } => {
                 let app = tray.app_handle();
                 let _ = crate::toggle_assistant_window_internal(app);
             }
+            TrayIconEvent::DoubleClick {
+                button: MouseButton::Left,
+                ..
+            } => {
+                let app = tray.app_handle();
+                if let Some(w) = app.get_webview_window("dashboard") {
+                    let _ = w.show();
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+            }
+            _ => {}
         })
         .build(app)?;
 

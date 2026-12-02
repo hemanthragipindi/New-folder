@@ -188,13 +188,19 @@ def test_cross_device_sync_push_and_pull():
     finally:
         conn.close()
 
-    # 4. Pull changes for a second device (not test_device_id)
-    pull_res = CrossDeviceSyncService.pull_changes(
-        since_timestamp="2020-01-01T00:00:00",
-        device_id="desktop_or_another_device",
-    )
-    assert len(pull_res.changes) >= 4
-    pulled_ids = [c.entity_id for c in pull_res.changes]
+    # 4. Pull changes for a second device (not test_device_id), paginating cleanly via has_more/cursor
+    pulled_ids = []
+    cursor = "2020-01-01T00:00:00"
+    for _ in range(10):
+        pull_res = CrossDeviceSyncService.pull_changes(
+            since_timestamp=cursor,
+            device_id="desktop_or_another_device",
+        )
+        pulled_ids.extend(c.entity_id for c in pull_res.changes)
+        if not pull_res.has_more:
+            break
+        cursor = pull_res.cursor
+    assert len(pulled_ids) >= 4
     assert task_id in pulled_ids
     assert memory_id in pulled_ids
 

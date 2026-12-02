@@ -67,9 +67,14 @@ export class MobileApiClient {
   public sanitizeErrorMessage(msg: string): string {
     return msg
       .replace(/Bearer\s+[A-Za-z0-9_\-\.]+/gi, 'Bearer [REDACTED]')
+      .replace(/hvk_dev_[A-Za-z0-9_\-]+/gi, 'hvk_dev_[REDACTED]')
+      .replace(/hevika_usr_[A-Za-z0-9_\-]+/gi, 'hevika_usr_[REDACTED]')
       .replace(/token_[A-Za-z0-9_\-]+/gi, 'token_[REDACTED]')
       .replace(/qr_token=[^&\s]+/gi, 'qr_token=[REDACTED]')
+      .replace(/token=[^&\s]+/gi, 'token=[REDACTED]')
+      .replace(/\b(?:PIN|code)(?:\s+|[=:]\s*)\d{4,8}\b/gi, 'PIN [REDACTED]')
       .replace(/"authToken":\s*"[^"]+"/gi, '"authToken":"[REDACTED]"')
+      .replace(/"auth_token":\s*"[^"]+"/gi, '"auth_token":"[REDACTED]"')
       .replace(/"token":\s*"[^"]+"/gi, '"token":"[REDACTED]"');
   }
 
@@ -138,10 +143,12 @@ export class MobileApiClient {
     options: RequestInit = {},
     requiresAuth: boolean = true,
     timeoutMs: number = DEFAULT_TIMEOUT_MS,
-    maxBytes: number = MAX_PAYLOAD_BYTES
+    maxBytes: number = MAX_PAYLOAD_BYTES,
+    requireTls: boolean = false,
+    tokenScope: 'auto' | 'cloud' | 'device' = 'auto'
   ): Promise<any> {
-    // 1. Validate transport security
-    this.validateTransport(url, requiresAuth);
+    // 1. Validate transport security (enforce TLS for all Bearer/password/pairing-token traffic)
+    this.validateTransport(url, requiresAuth || requireTls);
 
     // 2. Setup headers
     const headers: Record<string, string> = {
@@ -150,9 +157,10 @@ export class MobileApiClient {
     };
 
     if (requiresAuth) {
-      const token = storage.getCloudAccountState().token || storage.getPairingState().authToken;
+      // Paired companion authenticates exclusively with Desktop-issued device Bearer tokens
+      const token = storage.getPairingState().authToken;
       if (!token) {
-        throw new AuthenticationExpiredOrRevokedError('Device or account is not authenticated. Auth token is missing.');
+        throw new AuthenticationExpiredOrRevokedError('Device is not linked. Please link to HEVIKA Desktop.');
       }
       headers['Authorization'] = `Bearer ${token}`;
     }
@@ -255,7 +263,8 @@ export class MobileApiClient {
           sessionId: json.data?.session_id,
         };
       }
-      return { success: false, message: this.sanitizeErrorMessage(json.error || 'Pairing rejected') };
+      const errRaw = typeof json.error === 'string' ? json.error : json.error?.message || json.detail || 'Pairing rejected';
+      return { success: false, message: this.sanitizeErrorMessage(String(errRaw)) };
     } catch (err) {
       return { success: false, message: this.sanitizeErrorMessage(String(err)) };
     }
@@ -266,6 +275,7 @@ export class MobileApiClient {
    */
   async checkPairingStatus(sessionId: string): Promise<{
     status: string;
+    sessionId?: string;
     deviceId?: string;
     authToken?: string;
     message: string;
@@ -279,7 +289,14 @@ export class MobileApiClient {
     if (!json.data || !json.data.status) {
       throw new MalformedApiResponseError('Pairing status check response missing status field');
     }
-    return json.data;
+    const d = json.data;
+    return {
+      status: d.status,
+      sessionId: d.sessionId ?? d.session_id,
+      deviceId: d.deviceId ?? d.device_id,
+      authToken: d.authToken ?? d.auth_token,
+      message: d.message || '',
+    };
   }
 
   /**
@@ -300,7 +317,15 @@ export class MobileApiClient {
       url += `&since=${encodeURIComponent(sinceCursor)}`;
     }
 
-    const res = await this.safeFetch(url, { method: 'GET' }, true, DEFAULT_TIMEOUT_MS);
+    const res = await this.safeFetch(
+      url,
+      { method: 'GET' },
+      true,
+      DEFAULT_TIMEOUT_MS,
+      MAX_PAYLOAD_BYTES,
+      false,
+      'device'
+    );
     if (!res.ok) {
       throw new Error(`Pull failed: HTTP ${res.status}`);
     }
@@ -308,7 +333,11 @@ export class MobileApiClient {
     if (!json.data || !Array.isArray(json.data.changes)) {
       throw new MalformedApiResponseError('Pull response missing changes array');
     }
-    return json.data;
+    return {
+      changes: json.data.changes,
+      cursor: json.data.cursor,
+      hasMore: Boolean(json.data.hasMore ?? json.data.has_more),
+    };
   }
 
   /**
@@ -342,7 +371,10 @@ export class MobileApiClient {
         body: JSON.stringify({ device_id: deviceId, changes: mappedChanges }),
       },
       true,
-      DEFAULT_TIMEOUT_MS
+      DEFAULT_TIMEOUT_MS,
+      MAX_PAYLOAD_BYTES,
+      false,
+      'device'
     );
 
     if (!res.ok) {
@@ -358,7 +390,11 @@ export class MobileApiClient {
   /**
    * Send an AI chat message through HEVIKA Cloud API (Groq-backed).
    */
-  async sendChatMessage(content: string, conversationId?: string): Promise<MobileChatMessage> {
+  async sendChatMessage(
+    content: string,
+    conversationId?: string,
+    clientMessageId?: string
+  ): Promise<MobileChatMessage> {
     const url = `${this.getBaseUrl()}/api/v1/ai/chat`;
     const res = await this.safeFetch(
       url,
@@ -369,14 +405,21 @@ export class MobileApiClient {
           message: content,
           model: 'openai/gpt-oss-120b',
           conversation_id: conversationId || undefined,
+          client_message_id: clientMessageId || undefined,
         }),
       },
       true,
-      AI_TIMEOUT_MS
+      AI_TIMEOUT_MS,
+      MAX_PAYLOAD_BYTES,
+      false,
+      'cloud'
     );
 
     if (!res.ok) {
-      throw new Error(`Cloud chat request failed: HTTP ${res.status}`);
+      const errMsg = typeof res.data?.error === 'string'
+        ? res.data.error
+        : res.data?.error?.message || res.data?.detail || `HTTP ${res.status}`;
+      throw new Error(`Cloud chat request failed: ${this.sanitizeErrorMessage(String(errMsg))}`);
     }
     const json = res.data;
     const assistantContent =
@@ -384,109 +427,62 @@ export class MobileApiClient {
 
     return {
       id: `msg_${Date.now()}`,
+      conversation_id: json.conversation_id || conversationId,
       role: 'assistant',
       content: assistantContent,
       created_at: json.created_at || new Date().toISOString(),
+      synced: true,
     };
   }
 
-  /**
-   * Register user account & Android device on HEVIKA Cloud API.
-   */
-  async authRegister(
-    email: string,
-    password: string,
-    displayName: string,
-    deviceName: string = 'HEVIKA Android'
-  ): Promise<{ success: boolean; message: string }> {
-    const url = `${this.getBaseUrl()}/api/v1/auth/register`;
-    const res = await this.safeFetch(
-      url,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password,
-          display_name: displayName,
-          device_name: deviceName,
-          device_type: 'android',
-          platform: 'Android',
-          app_version: '0.5.0',
-        }),
-      },
-      false,
-      DEFAULT_TIMEOUT_MS
-    );
-
-    if (!res.ok) {
-      return { success: false, message: this.sanitizeErrorMessage(res.data?.detail || 'Registration failed') };
+  async fetchConversationMessages(conversationId: string): Promise<MobileChatMessage[]> {
+    const url = `${this.getBaseUrl()}/api/v1/ai/conversations/${encodeURIComponent(conversationId)}`;
+    const res = await this.safeFetch(url, { method: 'GET' }, true, DEFAULT_TIMEOUT_MS, MAX_PAYLOAD_BYTES, false, 'cloud');
+    if (!res.ok || !Array.isArray(res.data?.messages)) {
+      return [];
     }
-
-    await storage.setCloudAccountState({
-      token: res.data.access_token,
-      email: res.data.user?.email || email,
-      displayName: res.data.user?.display_name || displayName,
-      userId: res.data.user?.id || null,
-    });
-    if (res.data.device_id) {
-      await storage.setPairingState({ deviceId: res.data.device_id, deviceName });
-    }
-    return { success: true, message: res.data.message || 'Account registered.' };
+    return res.data.messages.map((m: any) => ({
+      id: m.id,
+      conversation_id: m.conversation_id,
+      role: m.role,
+      content: m.content,
+      created_at: m.created_at,
+      synced: true,
+    }));
   }
 
   /**
-   * Sign in to HEVIKA Cloud account & store session in Android Keystore.
+   * Fetch linked device identity & verify token has not been revoked on Desktop/Cloud.
    */
-  async authLogin(
-    email: string,
-    password: string,
-    deviceName: string = 'HEVIKA Android'
-  ): Promise<{ success: boolean; message: string }> {
-    const url = `${this.getBaseUrl()}/api/v1/auth/login`;
-    const res = await this.safeFetch(
-      url,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password,
-          device_id: storage.getPairingState().deviceId,
-          device_name: deviceName,
-          device_type: 'android',
-          platform: 'Android',
-          app_version: '0.5.0',
-        }),
-      },
-      false,
-      DEFAULT_TIMEOUT_MS
-    );
-
-    if (!res.ok) {
-      return { success: false, message: this.sanitizeErrorMessage(res.data?.detail || 'Sign in failed') };
-    }
-
-    await storage.setCloudAccountState({
-      token: res.data.access_token,
-      email: res.data.user?.email || email,
-      displayName: res.data.user?.display_name || email,
-      userId: res.data.user?.id || null,
-    });
-    if (res.data.device_id) {
-      await storage.setPairingState({ deviceId: res.data.device_id, deviceName });
-    }
-    return { success: true, message: res.data.message || 'Signed in.' };
-  }
-
-  async authLogout(): Promise<void> {
+  async getDeviceInfo(): Promise<{
+    device_id: string;
+    device_name: string;
+    device_type: string;
+    status: string;
+    owner_id: string;
+    permissions: Record<string, boolean>;
+  }> {
+    const url = `${this.getBaseUrl()}/api/v1/pairing/device`;
     try {
-      const url = `${this.getBaseUrl()}/api/v1/auth/logout`;
-      await this.safeFetch(url, { method: 'POST' }, true, 5000);
-    } catch {
-      // proceed with local wipe
+      const res = await this.safeFetch(
+        url,
+        { method: 'GET' },
+        true,
+        DEFAULT_TIMEOUT_MS,
+        MAX_PAYLOAD_BYTES,
+        false,
+        'device'
+      );
+      if (!res.ok || !res.data?.data?.device_id) {
+        throw new MalformedApiResponseError('Device info response missing device_id');
+      }
+      return res.data.data;
+    } catch (err) {
+      if (err instanceof AuthenticationExpiredOrRevokedError) {
+        await storage.clearCredentials({ preservePendingData: true, reason: 'token_revoked' });
+      }
+      throw err;
     }
-    await storage.setCloudAccountState({ token: null, email: null, displayName: null, userId: null });
   }
 
   async checkForUpdates(currentVersion: string = '0.5.0'): Promise<any> {
@@ -506,7 +502,15 @@ export class MobileApiClient {
     pending_approvals: MobileWorkflowApproval[];
   }> {
     const url = `${this.getBaseUrl()}/api/v1/sync/workflows`;
-    const res = await this.safeFetch(url, { method: 'GET' }, true, DEFAULT_TIMEOUT_MS);
+    const res = await this.safeFetch(
+      url,
+      { method: 'GET' },
+      true,
+      DEFAULT_TIMEOUT_MS,
+      MAX_PAYLOAD_BYTES,
+      false,
+      'device'
+    );
     if (!res.ok) {
       throw new Error(`Workflows fetch failed: HTTP ${res.status}`);
     }
@@ -543,33 +547,72 @@ export class MobileApiClient {
         }),
       },
       true,
-      DEFAULT_TIMEOUT_MS
+      DEFAULT_TIMEOUT_MS,
+      MAX_PAYLOAD_BYTES,
+      false,
+      'device'
     );
 
     const json = res.data;
+    const rawMsg =
+      json.data?.message ||
+      (typeof json.error === 'string' ? json.error : json.error?.message) ||
+      json.detail ||
+      'Processed';
     return {
       success: res.ok && json.success,
-      message: this.sanitizeErrorMessage(json.data?.message || json.error || 'Processed'),
+      message: this.sanitizeErrorMessage(String(rawMsg)),
     };
   }
 
   /**
-   * Check connection to HEVIKA Cloud or configured server endpoint.
+   * Check real connection and valid health JSON against HEVIKA backend.
    */
-  async checkConnection(): Promise<boolean> {
+  async probeConnection(): Promise<{
+    connected: boolean;
+    status: 'connected' | 'unreachable' | 'invalid_response';
+    detail?: string;
+  }> {
+    let lastHealthStatus: number | null = null;
     try {
       const healthUrl = `${this.getBaseUrl()}/health`;
-      const res = await this.safeFetch(healthUrl, { method: 'GET' }, false, 3500);
-      return res.ok;
-    } catch {
-      try {
-        const url = `${this.getBaseUrl()}/api/v1/sync/status`;
-        const res = await this.safeFetch(url, { method: 'GET' }, false, 3000);
-        return res.ok;
-      } catch {
-        return false;
+      const res = await this.safeFetch(healthUrl, { method: 'GET' }, false, 4500);
+      lastHealthStatus = res.status;
+      if (res.ok && res.data && res.data.status === 'healthy') {
+        return { connected: true, status: 'connected' };
+      }
+    } catch (err) {
+      if (err instanceof MalformedApiResponseError || err instanceof CertificateMismatchError || err instanceof InsecureTransportError) {
+        return { connected: false, status: 'invalid_response', detail: err.message };
       }
     }
+
+    try {
+      const syncStatusUrl = `${this.getBaseUrl()}/api/v1/sync/status`;
+      const fallbackRes = await this.safeFetch(syncStatusUrl, { method: 'GET' }, false, 4500);
+      if (
+        fallbackRes.ok &&
+        fallbackRes.data &&
+        (fallbackRes.data.status === 'ok' || fallbackRes.data.status === 'healthy')
+      ) {
+        return { connected: true, status: 'connected' };
+      }
+      return {
+        connected: false,
+        status: 'invalid_response',
+        detail: `Unexpected /health HTTP ${lastHealthStatus ?? fallbackRes.status}`,
+      };
+    } catch (err) {
+      if (err instanceof MalformedApiResponseError || err instanceof CertificateMismatchError || err instanceof InsecureTransportError) {
+        return { connected: false, status: 'invalid_response', detail: err.message };
+      }
+      return { connected: false, status: 'unreachable', detail: this.sanitizeErrorMessage(String(err)) };
+    }
+  }
+
+  async checkConnection(): Promise<boolean> {
+    const probe = await this.probeConnection();
+    return probe.connected;
   }
 }
 

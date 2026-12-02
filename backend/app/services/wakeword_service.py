@@ -109,6 +109,7 @@ class WakeWordService:
     _stop_event = threading.Event()
     _on_wake_callback: Optional[Callable[[], None]] = None
     _loaded_from_db: bool = False
+    _persisted_enabled: bool = False
 
     _available_models: List[str] = [m["id"] for m in BUILTIN_WAKEWORD_MODELS]
 
@@ -128,6 +129,7 @@ class WakeWordService:
                     """
                 ).fetchone()
                 if row:
+                    cls._persisted_enabled = bool(row["enabled"])
                     cls._active_model = row["active_model"] or "hey_jarvis"
                     cls._wake_phrase = row["wake_phrase"] or "Hey HEVIKA"
                     cls._custom_model_path = row["custom_model_path"]
@@ -137,6 +139,14 @@ class WakeWordService:
                 conn.close()
         except Exception as e:
             logger.debug(f"WakeWord persisted config load skipped: {e}")
+
+    @classmethod
+    def restore_persisted_state(cls) -> bool:
+        """Restore persisted wake-word listening state on desktop backend startup."""
+        cls._ensure_loaded_from_db()
+        if cls._persisted_enabled and not cls._is_listening:
+            return cls.start_listening()
+        return cls._is_listening
 
     @classmethod
     def _save_to_db(cls, enabled: bool) -> None:
@@ -260,16 +270,24 @@ class WakeWordService:
         framework = "onnx"
 
         if active_model.startswith("custom:") or custom_model_path:
-            model_file = custom_model_path
+            allowed_dir = CUSTOM_MODELS_DIR.resolve()
+            model_file: Optional[str] = None
+            if custom_model_path:
+                candidate_path = Path(custom_model_path).expanduser().resolve()
+                if not candidate_path.is_relative_to(allowed_dir):
+                    raise ValueError("Security rejection: custom_model_path must reside inside custom wake-word directory.")
+                if candidate_path.suffix.lower() not in (".onnx", ".tflite"):
+                    raise ValueError("Custom wake-word model must be .onnx or .tflite.")
+                model_file = str(candidate_path)
             if not model_file and active_model.startswith("custom:"):
-                stem = active_model.split("custom:", 1)[1]
+                stem = Path(active_model.split("custom:", 1)[1]).name
                 for ext in (".onnx", ".tflite"):
-                    candidate = CUSTOM_MODELS_DIR / f"{stem}{ext}"
-                    if candidate.exists():
+                    candidate = (allowed_dir / f"{stem}{ext}").resolve()
+                    if candidate.is_relative_to(allowed_dir) and candidate.exists():
                         model_file = str(candidate)
                         break
             if not model_file or not os.path.exists(model_file):
-                raise FileNotFoundError(f"Custom wake-word model file not found: {model_file}")
+                raise FileNotFoundError("Custom wake-word model file not found.")
             framework = "tflite" if model_file.lower().endswith(".tflite") else "onnx"
             target_arg = [model_file]
         else:
@@ -465,7 +483,12 @@ class WakeWordService:
             if on_wake is not None:
                 cls._on_wake_callback = on_wake
 
-            cls.load_model(force_reload=True)
+            loaded = cls.load_model(force_reload=True)
+            if OPENWAKEWORD_AVAILABLE and not loaded:
+                cls._is_listening = False
+                cls._microphone_active = False
+                cls._microphone_status = "Wake-word model load failed"
+                return False
             cls._stop_event.clear()
             cls._is_listening = True
 
@@ -528,76 +551,80 @@ class WakeWordService:
         persist: bool = True,
     ) -> Tuple[bool, str, WakeWordStatus]:
         """Atomically apply wake-word configuration with full resource release and rollback on error."""
-        cls._ensure_loaded_from_db()
+        with cls._lock:
+            cls._ensure_loaded_from_db()
 
-        # Snapshot previous working state for rollback
-        prev_state = {
-            "enabled": cls._is_listening,
-            "active_model": cls._active_model,
-            "wake_phrase": cls._wake_phrase,
-            "custom_model_path": cls._custom_model_path,
-            "threshold": cls._threshold,
-            "device_index": cls._device_index,
-            "on_wake": cls._on_wake_callback,
-        }
+            # Snapshot previous working state for rollback
+            prev_state = {
+                "enabled": cls._is_listening,
+                "active_model": cls._active_model,
+                "wake_phrase": cls._wake_phrase,
+                "custom_model_path": cls._custom_model_path,
+                "threshold": cls._threshold,
+                "device_index": cls._device_index,
+                "on_wake": cls._on_wake_callback,
+            }
 
-        target_model = active_model or cls._active_model
-        target_phrase = wake_phrase if wake_phrase is not None else cls._wake_phrase
-        target_custom = custom_model_path if active_model is None or active_model.startswith("custom:") else None
-        if custom_model_path is not None:
-            target_custom = custom_model_path
-        target_threshold = threshold if threshold is not None else cls._threshold
-        target_device = device_index if device_index is not None else cls._device_index
-        target_callback = on_wake or cls._on_wake_callback
+            target_model = active_model or cls._active_model
+            target_phrase = wake_phrase if wake_phrase is not None else cls._wake_phrase
+            target_custom = custom_model_path if active_model is None or active_model.startswith("custom:") else None
+            if custom_model_path is not None:
+                target_custom = custom_model_path
+            target_threshold = threshold if threshold is not None else cls._threshold
+            target_device = device_index if device_index is not None else cls._device_index
+            target_callback = on_wake or cls._on_wake_callback
 
-        try:
-            # 1. Validate requested model before touching live stream
-            if OPENWAKEWORD_AVAILABLE:
-                cls._create_oww_model(target_model, target_custom)
-
-            # 2 & 3. Stop current listener & release microphone resources
-            cls.stop_listening()
-
-            # 4. Update & load new model
-            cls._active_model = target_model
-            cls._wake_phrase = target_phrase
-            cls._custom_model_path = target_custom
-            cls._threshold = target_threshold
-            cls._device_index = target_device
-            cls._oww_model = None
-
-            if enabled:
-                # 5 & 6. Restart listening & verify initialization
-                cls.start_listening(
-                    wake_phrase=target_phrase,
-                    threshold=target_threshold,
-                    on_wake=target_callback,
-                    active_model=target_model,
-                    custom_model_path=target_custom,
-                    device_index=target_device,
-                )
-            else:
+            try:
+                # 1. Validate requested model before touching live stream
                 if OPENWAKEWORD_AVAILABLE:
-                    cls.load_model(force_reload=True)
+                    cls._create_oww_model(target_model, target_custom)
 
-            if persist:
-                cls._save_to_db(enabled)
+                # 2 & 3. Stop current listener & release microphone resources
+                cls.stop_listening()
 
-            return True, f"Applied wake-word configuration ('{target_model}').", cls.get_status()
+                # 4. Update & load new model
+                cls._active_model = target_model
+                cls._wake_phrase = target_phrase
+                cls._custom_model_path = target_custom
+                cls._threshold = target_threshold
+                cls._device_index = target_device
+                cls._oww_model = None
 
-        except Exception as err:
-            # 7. Rollback to previous configuration cleanly
-            logger.error(f"Wake-word configuration failed ({err}). Rolling back to '{prev_state['active_model']}'.")
-            cls.stop_listening()
-            cls._active_model = prev_state["active_model"]
-            cls._wake_phrase = prev_state["wake_phrase"]
-            cls._custom_model_path = prev_state["custom_model_path"]
-            cls._threshold = prev_state["threshold"]
-            cls._device_index = prev_state["device_index"]
-            cls._oww_model = None
-            if prev_state["enabled"]:
-                cls.start_listening(on_wake=prev_state["on_wake"])
-            return False, f"Failed to load model '{target_model}': {err}. Restored previous configuration.", cls.get_status()
+                if enabled:
+                    # 5 & 6. Restart listening & verify initialization
+                    started = cls.start_listening(
+                        wake_phrase=target_phrase,
+                        threshold=target_threshold,
+                        on_wake=target_callback,
+                        active_model=target_model,
+                        custom_model_path=target_custom,
+                        device_index=target_device,
+                    )
+                    if not started:
+                        raise RuntimeError("Failed to start wake-word listener after model switch.")
+                else:
+                    if OPENWAKEWORD_AVAILABLE:
+                        cls.load_model(force_reload=True)
+
+                if persist:
+                    cls._persisted_enabled = enabled
+                    cls._save_to_db(enabled)
+
+                return True, f"Applied wake-word configuration ('{target_model}').", cls.get_status()
+
+            except Exception as err:
+                # 7. Rollback to previous configuration cleanly
+                logger.error(f"Wake-word configuration failed ({err}). Rolling back to '{prev_state['active_model']}'.")
+                cls.stop_listening()
+                cls._active_model = prev_state["active_model"]
+                cls._wake_phrase = prev_state["wake_phrase"]
+                cls._custom_model_path = prev_state["custom_model_path"]
+                cls._threshold = prev_state["threshold"]
+                cls._device_index = prev_state["device_index"]
+                cls._oww_model = None
+                if prev_state["enabled"]:
+                    cls.start_listening(on_wake=prev_state["on_wake"])
+                return False, f"Failed to load model '{target_model}': {err}. Restored previous configuration.", cls.get_status()
 
     @classmethod
     def import_custom_model(

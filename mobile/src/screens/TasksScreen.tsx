@@ -25,7 +25,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({ onOpenPairing }) => {
   const [newTitle, setNewTitle] = useState<string>('');
   const [newPriority, setNewPriority] = useState<'low' | 'medium' | 'high'>('medium');
   const [offlineQueueCount, setOfflineQueueCount] = useState<number>(0);
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [isOnline, setIsOnline] = useState<boolean>(false);
 
   const loadTasks = () => {
     setTasks(storage.getCachedTasks());
@@ -35,13 +35,17 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({ onOpenPairing }) => {
   useEffect(() => {
     loadTasks();
     mobileApi
-      .checkConnection()
-      .then(setIsOnline)
+      .probeConnection()
+      .then((probe) => setIsOnline(probe.connected))
       .catch(() => setIsOnline(false));
     // Attempt delta sync safely
     syncEngine
       .syncNow()
-      .then(() => {
+      .then((res) => {
+        if (res.error && /revoked|expired/i.test(res.error)) {
+          onOpenPairing();
+          return;
+        }
         loadTasks();
       })
       .catch(() => {

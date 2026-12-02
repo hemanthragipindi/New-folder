@@ -30,9 +30,26 @@ logger = get_logger("hevika.services.tasks")
 class PersonalTaskService:
     """Service for managing tasks, project organization, and reminder linkages."""
 
+    @staticmethod
+    def _record_sync(entity_id: str, operation: str, data: dict, owner_id: str = "primary_user") -> None:
+        try:
+            from app.models.cross_device import SyncEntityTypeEnum, SyncOperationEnum
+            from app.services.cross_device_sync_service import CrossDeviceSyncService
+            CrossDeviceSyncService.record_change(
+                entity_type=SyncEntityTypeEnum.TASK,
+                entity_id=entity_id,
+                operation=SyncOperationEnum(operation),
+                data=data,
+                source_device_id="desktop",
+                owner_id=owner_id or "primary_user",
+            )
+        except Exception:
+            pass
+
     @classmethod
-    def create_task(cls, request: TaskCreateRequest) -> TaskRecord:
+    def create_task(cls, request: TaskCreateRequest, owner_id: str = "primary_user") -> TaskRecord:
         """Create a new task and optionally schedule an attached reminder."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
         task_id = str(uuid.uuid4())
         now = datetime.now(timezone.utc).isoformat()
 
@@ -41,9 +58,9 @@ class PersonalTaskService:
             conn.execute("""
                 INSERT INTO personal_tasks (
                     id, title, description, category, priority, status,
-                    created_at, due_date, reminder_date, completed_at,
-                    project_id, project_name, recurrence_rule
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
+                    created_at, updated_at, due_date, reminder_date, completed_at,
+                    project_id, project_name, recurrence_rule, owner_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
             """, (
                 task_id,
                 request.title.strip(),
@@ -52,11 +69,13 @@ class PersonalTaskService:
                 request.priority.value,
                 TaskStatusEnum.TODO.value,
                 now,
+                now,
                 request.due_date,
                 request.reminder_date,
                 request.project_id,
                 request.project_name,
                 request.recurrence_rule,
+                resolved_owner,
             ))
             conn.commit()
 
@@ -70,14 +89,13 @@ class PersonalTaskService:
                             message=request.description or f"Due date: {request.due_date or 'Today'}",
                             remind_at=request.reminder_date,
                             recurrence_rule=request.recurrence_rule,
-                        )
+                        ),
+                        owner_id=resolved_owner,
                     )
                 except Exception as e:
                     logger.error(f"Failed to auto-schedule reminder for task {task_id}: {e}")
 
-            record = cls.get_task(task_id)
-            logger.info(f"Created task {task_id}: '{request.title}' (priority={request.priority.value})")
-            return record or TaskRecord(
+            record = cls.get_task(task_id, owner_id=resolved_owner) or TaskRecord(
                 id=task_id,
                 title=request.title.strip(),
                 description=request.description,
@@ -92,12 +110,15 @@ class PersonalTaskService:
                 project_name=request.project_name,
                 recurrence_rule=request.recurrence_rule,
             )
+            cls._record_sync(task_id, "insert", {**record.model_dump(), "updated_at": now}, owner_id=resolved_owner)
+            logger.info(f"Created task {task_id}: '{request.title}' (priority={request.priority.value})")
+            return record
         finally:
             conn.close()
 
     @classmethod
-    def get_task(cls, task_id: str) -> Optional[TaskRecord]:
-        """Fetch a single task record by ID."""
+    def get_task(cls, task_id: str, owner_id: str = "primary_user") -> Optional[TaskRecord]:
+        """Fetch a single task record owned by owner_id."""
         conn = get_connection()
         try:
             cur = conn.cursor()
@@ -106,8 +127,8 @@ class PersonalTaskService:
                        created_at, due_date, reminder_date, completed_at,
                        project_id, project_name, recurrence_rule
                 FROM personal_tasks
-                WHERE id = ?
-            """, (task_id,))
+                WHERE id = ? AND owner_id = ?
+            """, (task_id, (owner_id or "primary_user").strip() or "primary_user"))
             row = cur.fetchone()
             if row:
                 return cls._row_to_record(row)
@@ -116,9 +137,10 @@ class PersonalTaskService:
             conn.close()
 
     @classmethod
-    def update_task(cls, task_id: str, request: TaskUpdateRequest) -> Tuple[Optional[TaskRecord], Optional[str]]:
-        """Update fields of an existing task."""
-        existing = cls.get_task(task_id)
+    def update_task(cls, task_id: str, request: TaskUpdateRequest, owner_id: str = "primary_user") -> Tuple[Optional[TaskRecord], Optional[str]]:
+        """Update fields of an existing owned task."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
+        existing = cls.get_task(task_id, owner_id=resolved_owner)
         if not existing:
             return None, "Task not found."
 
@@ -133,10 +155,10 @@ class PersonalTaskService:
         new_proj_name = request.project_name if request.project_name is not None else existing.project_name
         new_rec = request.recurrence_rule if request.recurrence_rule is not None else existing.recurrence_rule
 
-        # Handle completion timestamp
+        now = datetime.now(timezone.utc).isoformat()
         completed_at = existing.completed_at
         if request.status == TaskStatusEnum.COMPLETED and existing.status != TaskStatusEnum.COMPLETED:
-            completed_at = datetime.now(timezone.utc).isoformat()
+            completed_at = now
         elif request.status and request.status != TaskStatusEnum.COMPLETED:
             completed_at = None
 
@@ -145,15 +167,16 @@ class PersonalTaskService:
             conn.execute("""
                 UPDATE personal_tasks
                 SET title = ?, description = ?, category = ?, priority = ?,
-                    status = ?, due_date = ?, reminder_date = ?, completed_at = ?,
+                    status = ?, updated_at = ?, due_date = ?, reminder_date = ?, completed_at = ?,
                     project_id = ?, project_name = ?, recurrence_rule = ?
-                WHERE id = ?
+                WHERE id = ? AND owner_id = ?
             """, (
                 new_title,
                 new_desc,
                 new_cat,
                 new_pri,
                 new_stat,
+                now,
                 new_due,
                 new_remind,
                 completed_at,
@@ -161,12 +184,12 @@ class PersonalTaskService:
                 new_proj_name,
                 new_rec,
                 task_id,
+                resolved_owner,
             ))
             conn.commit()
 
-            # Reschedule reminder if reminder_date changed
             if request.reminder_date and request.reminder_date != existing.reminder_date:
-                PersonalReminderService.delete_reminder_for_task(task_id)
+                PersonalReminderService.delete_reminder_for_task(task_id, owner_id=resolved_owner)
                 PersonalReminderService.create_reminder(
                     ReminderCreateRequest(
                         task_id=task_id,
@@ -174,42 +197,51 @@ class PersonalTaskService:
                         message=new_desc or f"Due date: {new_due or 'Today'}",
                         remind_at=request.reminder_date,
                         recurrence_rule=new_rec,
-                    )
+                    ),
+                    owner_id=resolved_owner,
                 )
 
+            updated = cls.get_task(task_id, owner_id=resolved_owner)
+            if updated:
+                cls._record_sync(task_id, "update", {**updated.model_dump(), "updated_at": now}, owner_id=resolved_owner)
             logger.info(f"Updated task {task_id}: status={new_stat}")
-            return cls.get_task(task_id), None
+            return updated, None
         finally:
             conn.close()
 
     @classmethod
-    def delete_task(cls, task_id: str) -> bool:
-        """Delete task and any associated scheduled reminders."""
-        PersonalReminderService.delete_reminder_for_task(task_id)
+    def delete_task(cls, task_id: str, owner_id: str = "primary_user") -> bool:
+        """Delete owned task and any associated scheduled reminders."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
+        PersonalReminderService.delete_reminder_for_task(task_id, owner_id=resolved_owner)
         conn = get_connection()
         try:
-            conn.execute("DELETE FROM personal_tasks WHERE id = ?", (task_id,))
+            cur = conn.execute("DELETE FROM personal_tasks WHERE id = ? AND owner_id = ?", (task_id, resolved_owner))
             conn.commit()
+            deleted = cur.rowcount > 0
+            if deleted:
+                cls._record_sync(task_id, "delete", {"id": task_id}, owner_id=resolved_owner)
             logger.info(f"Deleted task {task_id}")
-            return True
+            return deleted
         finally:
             conn.close()
 
     @classmethod
-    def mark_task_completed(cls, task_id: str) -> Optional[TaskRecord]:
-        """Mark task as completed."""
-        rec, _ = cls.update_task(task_id, TaskUpdateRequest(status=TaskStatusEnum.COMPLETED))
+    def mark_task_completed(cls, task_id: str, owner_id: str = "primary_user") -> Optional[TaskRecord]:
+        """Mark owned task as completed."""
+        rec, _ = cls.update_task(task_id, TaskUpdateRequest(status=TaskStatusEnum.COMPLETED), owner_id=owner_id)
         return rec
 
     @classmethod
-    def reopen_task(cls, task_id: str) -> Optional[TaskRecord]:
-        """Reopen a completed task."""
-        rec, _ = cls.update_task(task_id, TaskUpdateRequest(status=TaskStatusEnum.TODO))
+    def reopen_task(cls, task_id: str, owner_id: str = "primary_user") -> Optional[TaskRecord]:
+        """Reopen an owned completed task."""
+        rec, _ = cls.update_task(task_id, TaskUpdateRequest(status=TaskStatusEnum.TODO), owner_id=owner_id)
         return rec
 
     @classmethod
-    def query_tasks(cls, filter_params: TaskFilter) -> List[TaskRecord]:
-        """Search and filter tasks."""
+    def query_tasks(cls, filter_params: TaskFilter, owner_id: str = "primary_user") -> List[TaskRecord]:
+        """Search and filter tasks owned by owner_id."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
         conn = get_connection()
         try:
             sql = """
@@ -217,9 +249,9 @@ class PersonalTaskService:
                        created_at, due_date, reminder_date, completed_at,
                        project_id, project_name, recurrence_rule
                 FROM personal_tasks
-                WHERE 1=1
+                WHERE owner_id = ?
             """
-            params: List[Any] = []
+            params: List[Any] = [resolved_owner]
 
             if filter_params.status:
                 sql += " AND status = ?"
@@ -253,13 +285,14 @@ class PersonalTaskService:
             conn.close()
 
     @classmethod
-    def get_pending_tasks(cls, limit: int = 50) -> List[TaskRecord]:
-        """Fetch incomplete tasks (todo or in_progress)."""
-        return cls.query_tasks(TaskFilter(is_completed=False, limit=limit))
+    def get_pending_tasks(cls, limit: int = 50, owner_id: str = "primary_user") -> List[TaskRecord]:
+        """Fetch incomplete tasks (todo or in_progress) for owner_id."""
+        return cls.query_tasks(TaskFilter(is_completed=False, limit=limit), owner_id=owner_id)
 
     @classmethod
-    def get_overdue_tasks(cls) -> List[TaskRecord]:
-        """Fetch tasks whose due_date is in the past and status is not completed."""
+    def get_overdue_tasks(cls, owner_id: str = "primary_user") -> List[TaskRecord]:
+        """Fetch overdue incomplete tasks for owner_id."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
         now_iso = datetime.now(timezone.utc).isoformat()
         conn = get_connection()
         try:
@@ -269,17 +302,18 @@ class PersonalTaskService:
                        created_at, due_date, reminder_date, completed_at,
                        project_id, project_name, recurrence_rule
                 FROM personal_tasks
-                WHERE status != 'completed' AND status != 'cancelled'
+                WHERE owner_id = ? AND status != 'completed' AND status != 'cancelled'
                   AND due_date IS NOT NULL AND due_date < ?
                 ORDER BY due_date ASC
-            """, (now_iso,))
+            """, (resolved_owner, now_iso))
             return [cls._row_to_record(row) for row in cur.fetchall()]
         finally:
             conn.close()
 
     @classmethod
-    def get_upcoming_tasks(cls, days: int = 7) -> List[TaskRecord]:
-        """Fetch tasks due within the next N days."""
+    def get_upcoming_tasks(cls, days: int = 7, owner_id: str = "primary_user") -> List[TaskRecord]:
+        """Fetch tasks due within the next N days for owner_id."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
         now_dt = datetime.now(timezone.utc)
         now_iso = now_dt.isoformat()
         future_iso = (now_dt + timedelta(days=days)).isoformat()
@@ -292,17 +326,18 @@ class PersonalTaskService:
                        created_at, due_date, reminder_date, completed_at,
                        project_id, project_name, recurrence_rule
                 FROM personal_tasks
-                WHERE status != 'completed' AND status != 'cancelled'
+                WHERE owner_id = ? AND status != 'completed' AND status != 'cancelled'
                   AND due_date IS NOT NULL AND due_date >= ? AND due_date <= ?
                 ORDER BY due_date ASC
-            """, (now_iso, future_iso))
+            """, (resolved_owner, now_iso, future_iso))
             return [cls._row_to_record(row) for row in cur.fetchall()]
         finally:
             conn.close()
 
     @classmethod
-    def get_recently_completed_tasks(cls, limit: int = 10) -> List[TaskRecord]:
-        """Fetch recently completed tasks."""
+    def get_recently_completed_tasks(cls, limit: int = 10, owner_id: str = "primary_user") -> List[TaskRecord]:
+        """Fetch recently completed tasks for owner_id."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
         conn = get_connection()
         try:
             cur = conn.cursor()
@@ -311,9 +346,9 @@ class PersonalTaskService:
                        created_at, due_date, reminder_date, completed_at,
                        project_id, project_name, recurrence_rule
                 FROM personal_tasks
-                WHERE status = 'completed'
+                WHERE owner_id = ? AND status = 'completed'
                 ORDER BY completed_at DESC LIMIT ?
-            """, (limit,))
+            """, (resolved_owner, limit))
             return [cls._row_to_record(row) for row in cur.fetchall()]
         finally:
             conn.close()

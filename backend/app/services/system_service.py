@@ -38,14 +38,21 @@ class SystemService:
 
     @classmethod
     def get_health_response(cls) -> HealthResponse:
+        from app.db.database import check_database_health
+
         settings = get_settings()
+        db_ok = check_database_health()
+        ai_configured = bool(settings.GROQ_API_KEY) if settings.AI_PROVIDER == "groq" else True
         return HealthResponse(
-            status="healthy",
+            status="healthy" if db_ok else "degraded",
             uptime_seconds=cls.get_uptime_seconds(),
             timestamp=datetime.now(timezone.utc).isoformat(),
             version=settings.VERSION,
             environment=settings.ENVIRONMENT,
             platform=settings.PLATFORM,
+            database_ready=db_ok,
+            ai_provider=settings.AI_PROVIDER,
+            ai_configured=ai_configured,
         )
 
     @classmethod

@@ -1,12 +1,11 @@
 /**
  * Safe asynchronous startup coordinator for HEVIKA Mobile Companion.
- * Guarantees that missing credentials, empty caches, offline devices, unreachable
- * backend/update endpoints, or SecureStore read errors never terminate the app.
+ * Authenticates exclusively through Desktop-linked device credentials (no email/password login).
  */
 
 import type { AndroidUpdateCheckPayload } from './update_policy.ts';
 
-export type StartupDestination = 'login' | 'home';
+export type StartupDestination = 'link_desktop' | 'home';
 
 export interface MobileStartupResult {
   status: 'ready';
@@ -16,14 +15,15 @@ export interface MobileStartupResult {
   updatePolicy: AndroidUpdateCheckPayload | null;
   updateError: string | null;
   storageWarning: string | null;
+  revokedNotice: string | null;
   cachedTaskCount: number;
   cachedMessageCount: number;
 }
 
 export interface StartupStorageLike {
   loadStoredCredentials(): Promise<void>;
-  getCloudAccountState(): { token: string | null; email: string | null; displayName: string | null; userId: string | null };
   getPairingState(): { isPaired: boolean; authToken: string | null; deviceId: string | null };
+  clearCredentials(options?: { preservePendingData?: boolean; reason?: 'unpair' | 'logout' | 'token_revoked' | 'user_reset' }): Promise<void>;
   getCachedTasks(): unknown[];
   getCachedMessages(): unknown[];
   getAdapterError?: () => string | null;
@@ -32,6 +32,7 @@ export interface StartupStorageLike {
 export interface StartupApiLike {
   checkForUpdates(version: string): Promise<AndroidUpdateCheckPayload>;
   checkConnection(): Promise<boolean>;
+  getDeviceInfo?(): Promise<{ device_id: string; status: string; owner_id?: string }>;
   sanitizeErrorMessage?(msg: string): string;
 }
 
@@ -48,18 +49,18 @@ export async function initializeMobileStartup(params: {
   const { storage, api, installedVersion } = params;
 
   let storageWarning: string | null = storage.getAdapterError?.() || null;
+  let revokedNotice: string | null = null;
 
-  // 1. Safely hydrate encrypted credentials (never crash on empty or corrupt storage)
+  // 1. Safely hydrate encrypted Keystore credentials (never crash on empty or corrupt storage)
   try {
     await storage.loadStoredCredentials();
   } catch (err) {
     storageWarning = safeErrorString(err, api);
   }
 
-  // 2. Determine authentication state without failing on missing cached data
-  const cloud = storage.getCloudAccountState();
-  const pairing = storage.getPairingState();
-  const hasCredentials = Boolean(cloud?.token || (pairing?.isPaired && pairing?.authToken));
+  // 2. Verify authentic linked-device credentials only (no demo / email-password bypass)
+  let pairing = storage.getPairingState();
+  let hasCredentials = Boolean(pairing?.isPaired && pairing?.authToken && pairing?.deviceId);
 
   let cachedTaskCount = 0;
   let cachedMessageCount = 0;
@@ -71,7 +72,7 @@ export async function initializeMobileStartup(params: {
     cachedMessageCount = 0;
   }
 
-  // 3. Probe update policy and backend health concurrently without throwing on offline errors
+  // 3. Probe update policy & real backend health concurrently without throwing offline errors
   const [updateSettled, connSettled] = await Promise.allSettled([
     api.checkForUpdates(installedVersion),
     api.checkConnection(),
@@ -88,14 +89,38 @@ export async function initializeMobileStartup(params: {
   const isBackendReachable =
     connSettled.status === 'fulfilled' ? Boolean(connSettled.value) : false;
 
+  // 4. If device claims linked state and backend is reachable, verify device has not been revoked on Desktop
+  if (hasCredentials && isBackendReachable && api.getDeviceInfo) {
+    try {
+      const dev = await api.getDeviceInfo();
+      if (!dev || dev.status !== 'active') {
+        await storage.clearCredentials({ preservePendingData: true, reason: 'token_revoked' });
+        hasCredentials = false;
+        revokedNotice = 'This Android device was revoked from HEVIKA Desktop. Please link again.';
+      }
+    } catch (err) {
+      const errName = (err as any)?.name || '';
+      const errMsg = safeErrorString(err, api);
+      if (
+        errName === 'AuthenticationExpiredOrRevokedError' ||
+        /401|403|revoked|expired|invalid/i.test(errMsg)
+      ) {
+        await storage.clearCredentials({ preservePendingData: true, reason: 'token_revoked' });
+        hasCredentials = false;
+        revokedNotice = 'Device session expired or revoked on HEVIKA Desktop. Please link again.';
+      }
+    }
+  }
+
   return {
     status: 'ready',
-    destination: hasCredentials ? 'home' : 'login',
+    destination: hasCredentials ? 'home' : 'link_desktop',
     hasCredentials,
     isBackendReachable,
     updatePolicy,
     updateError,
     storageWarning,
+    revokedNotice,
     cachedTaskCount,
     cachedMessageCount,
   };

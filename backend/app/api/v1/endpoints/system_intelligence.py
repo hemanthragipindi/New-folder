@@ -39,7 +39,7 @@ from app.services.windows_notification_service import WindowsNotificationService
 from app.services.windows_system_service import WindowsSystemService
 
 logger = get_logger("hevika.api.system_intelligence")
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(enforce_loopback_only)])
 
 
 @router.get(
@@ -65,13 +65,17 @@ async def list_installed_apps(
 )
 async def launch_app(req: AppLaunchRequest) -> dict:
     """Launch a recognized application safely without arbitrary shell commands."""
-    success, message = WindowsAppService.launch_application(
+    outcome = WindowsAppService.launch_application_detailed(
         app_name_or_query=req.app_name,
         executable_path=req.executable_path,
     )
-    if not success:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message)
-    return {"success": True, "message": message}
+    if not outcome.success:
+        raise HTTPException(status_code=outcome.status_code, detail=outcome.message)
+    return {
+        "success": True,
+        "message": outcome.message,
+        "requires_elevation": outcome.requires_elevation,
+    }
 
 
 @router.get(

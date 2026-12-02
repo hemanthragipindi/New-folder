@@ -59,6 +59,7 @@ if __name__ == "__main__":
                 access_log=False,
             )
             server = uvicorn.Server(config)
+            app.state.sidecar_server = server
             server.run()
             break
         except OSError as e:

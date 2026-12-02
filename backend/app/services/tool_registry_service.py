@@ -340,11 +340,7 @@ class ToolRegistryService:
                 "message": {"type": "string", "required": True},
                 "trigger_at": {"type": "string", "required": True},
             },
-            handler=lambda params: PersonalReminderService.schedule_reminder(
-                title=params["title"],
-                message=params["message"],
-                trigger_at=params["trigger_at"],
-            ).dict(),
+            handler=cls._tool_schedule_reminder,
             required_permissions=["personal_tasks"],
         )
 
@@ -375,24 +371,58 @@ class ToolRegistryService:
         res = WindowsAppService.request_close_confirmation(pid=int(pid), process_name=str(proc_name))
         return res.dict() if hasattr(res, "dict") else res
 
+    @staticmethod
+    def _resolve_approved_target(directory_id: Optional[str], relative_or_path: str) -> str:
+        from pathlib import Path
+        candidate = str(relative_or_path or "").strip()
+        p = Path(candidate)
+        if p.is_absolute():
+            return str(p)
+        approved = WindowsFileService.list_approved_directories()
+        target_dir = next((d for d in approved if d.id == (directory_id or "documents")), None)
+        if not target_dir and approved:
+            target_dir = approved[0]
+        if target_dir:
+            return str(Path(target_dir.path) / p)
+        return candidate
+
+    @classmethod
+    def _tool_schedule_reminder(cls, params: Dict[str, Any]) -> Dict[str, Any]:
+        from app.models.personal_intelligence import ReminderCreateRequest
+        reminder = PersonalReminderService.create_reminder(
+            ReminderCreateRequest(
+                title=params["title"],
+                message=params["message"],
+                remind_at=params["trigger_at"],
+            )
+        )
+        return reminder.model_dump() if hasattr(reminder, "model_dump") else reminder.dict()
+
     @classmethod
     def _tool_search_files(cls, params: Dict[str, Any]) -> Dict[str, Any]:
         directory = params.get("directory", "downloads")
-        query = params.get("query")
-        extensions = params.get("extensions")
+        query = params.get("query") or ""
+        extensions = params.get("extensions") or []
         min_size_mb = params.get("min_size_mb")
+        single_ext = extensions[0] if isinstance(extensions, list) and len(extensions) == 1 else None
 
         files = WindowsFileService.search_files(
             query=query,
+            extension=single_ext,
             directory_id=directory,
-            extensions=extensions,
-            min_size_bytes=int(min_size_mb * 1024 * 1024) if min_size_mb else None,
             max_results=params.get("limit", 50),
         )
+        if isinstance(extensions, list) and len(extensions) > 1:
+            norm_exts = {ext.lower() if ext.startswith(".") else f".{ext.lower()}" for ext in extensions}
+            files = [f for f in files if (f.extension or "").lower() in norm_exts]
+        if min_size_mb:
+            min_bytes = int(float(min_size_mb) * 1024 * 1024)
+            files = [f for f in files if (f.size_bytes or 0) >= min_bytes]
+
         return {
             "count": len(files),
             "directory": directory,
-            "files": [f.dict() if hasattr(f, "dict") else f for f in files],
+            "files": [f.model_dump() if hasattr(f, "model_dump") else f for f in files],
         }
 
     @classmethod
@@ -401,12 +431,12 @@ class ToolRegistryService:
         directory = params.get("directory", "documents")
         if not rel_path:
             raise ToolExecutionError("Parameter 'relative_path' is required.")
-        doc = WindowsFileService.read_document(
-            relative_path=rel_path,
-            directory_key=directory,
+        target_path = cls._resolve_approved_target(directory, rel_path)
+        doc = WindowsFileService.read_document_preview(
+            file_path=target_path,
             max_chars=params.get("max_chars", 10000),
         )
-        return doc.dict() if hasattr(doc, "dict") else doc
+        return doc.model_dump() if hasattr(doc, "model_dump") else doc
 
     @classmethod
     def _tool_send_notification(cls, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -421,8 +451,10 @@ class ToolRegistryService:
         parent = params.get("parent_directory", "documents")
         if not name:
             raise ToolExecutionError("Parameter 'folder_name' is required.")
-        ok, msg, path = WindowsFileService.create_folder(folder_name=name, directory_key=parent)
-        return {"success": ok, "message": msg, "created_path": str(path) if path else None}
+        ok, msg = WindowsFileService.create_folder(folder_name=name, parent_directory_id=parent)
+        if not ok:
+            raise ToolExecutionError(msg)
+        return {"success": ok, "message": msg, "folder_name": name, "parent_directory": parent}
 
     @classmethod
     def _tool_open_file(cls, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -430,7 +462,10 @@ class ToolRegistryService:
         directory = params.get("directory", "documents")
         if not rel_path:
             raise ToolExecutionError("Parameter 'relative_path' is required.")
-        ok, msg = WindowsFileService.open_file_with_default_app(relative_path=rel_path, directory_key=directory)
+        target_path = cls._resolve_approved_target(directory, rel_path)
+        ok, msg = WindowsFileService.open_file_in_default_app(file_path=target_path)
+        if not ok:
+            raise ToolExecutionError(msg)
         return {"success": ok, "message": msg, "target": rel_path}
 
     @classmethod
@@ -447,13 +482,13 @@ class ToolRegistryService:
         req = MemoryCreateRequest(
             category=category_enum,
             content=content,
-            source=MemorySourceEnum.AGENT_INFERRED,
+            source=MemorySourceEnum.AI_SUGGESTED,
             tags=params.get("tags", []),
         )
         mem, duplicate = PersonalMemoryService.create_memory(req)
         return {
             "created": mem is not None,
-            "memory": mem.dict() if mem else None,
+            "memory": (mem.model_dump() if hasattr(mem, "model_dump") else mem.dict()) if mem else None,
             "duplicate_warning": duplicate,
         }
 
@@ -574,21 +609,27 @@ class ToolRegistryService:
                     f"Validation failure for tool '{tool_def.name}': Unexpected parameter '{k}' is not permitted."
                 )
 
-        # 3. Check types and security bounds
+        # 3. Check types and security bounds (both schema fields and alias path keys)
+        path_param_names = ("relative_path", "path", "folder_name", "file_name", "directory", "parent_directory")
         for param_name, val in parameters.items():
-            if param_name in schema and val is not None:
+            if val is None:
+                continue
+            if param_name in path_param_names:
+                if not isinstance(val, str):
+                    raise ToolExecutionError(
+                        f"Validation failure for tool '{tool_def.name}': Path parameter '{param_name}' must be a string."
+                    )
+                if ".." in val or val.startswith(("/", "\\")) or (len(val) >= 2 and val[1] == ":"):
+                    raise ToolExecutionError(
+                        f"Security rejection for tool '{tool_def.name}': Path traversal or absolute path detected in '{param_name}'."
+                    )
+            if param_name in schema:
                 expected_type = schema[param_name].get("type")
                 if expected_type == "string":
                     if not isinstance(val, str):
                         raise ToolExecutionError(
                             f"Validation failure for tool '{tool_def.name}': Parameter '{param_name}' must be a string."
                         )
-                    # Path traversal defense
-                    if param_name in ("relative_path", "path", "folder_name", "file_name", "directory", "parent_directory"):
-                        if ".." in val or val.startswith(("/", "\\")):
-                            raise ToolExecutionError(
-                                f"Security rejection for tool '{tool_def.name}': Path traversal or absolute path detected in '{param_name}'."
-                            )
                 elif expected_type == "integer":
                     if not isinstance(val, int) or isinstance(val, bool):
                         raise ToolExecutionError(
@@ -634,7 +675,18 @@ class ToolRegistryService:
 
         t0 = time.time()
         try:
-            result = handler(parameters)
+            import concurrent.futures
+            executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            future = executor.submit(handler, parameters)
+            try:
+                result = future.result(timeout=float(tool.timeout_seconds or 30))
+            except concurrent.futures.TimeoutError:
+                executor.shutdown(wait=False, cancel_futures=True)
+                raise ToolExecutionError(
+                    f"Tool '{tool_name}' timed out after {tool.timeout_seconds}s."
+                )
+            else:
+                executor.shutdown(wait=False)
             elapsed_ms = int((time.time() - t0) * 1000)
             return {
                 "success": True,

@@ -63,9 +63,10 @@ class DevicePairingService:
         return ips
 
     @classmethod
-    def start_pairing_session(cls) -> PairingStartResponse:
+    def start_pairing_session(cls, owner_id: str = "primary_user") -> PairingStartResponse:
         """Initialize a new pairing ceremony on Windows desktop."""
         cls.cleanup_expired_sessions()
+        clean_owner = (owner_id or "primary_user").strip() or "primary_user"
         session_id = f"sess_{uuid.uuid4().hex[:12]}"
         # Generate 6-digit numeric PIN
         session_code = f"{secrets.randbelow(900000) + 100000}"
@@ -95,11 +96,11 @@ class DevicePairingService:
         try:
             conn.execute("""
                 INSERT INTO pairing_sessions (
-                    id, session_code, qr_token, status, expires_at, created_at, client_metadata_json
-                ) VALUES (?, ?, ?, 'pending', ?, ?, '{}')
-            """, (session_id, session_code, qr_token, expires_str, now_str))
+                    id, session_code, qr_token, status, expires_at, created_at, client_metadata_json, owner_id
+                ) VALUES (?, ?, ?, 'pending', ?, ?, '{}', ?)
+            """, (session_id, session_code, qr_token, expires_str, now_str, clean_owner))
             conn.commit()
-            logger.info(f"Started pairing ceremony session {session_id} with PIN {session_code}")
+            logger.info(f"Started pairing ceremony session {session_id}")
         finally:
             conn.close()
 
@@ -129,14 +130,31 @@ class DevicePairingService:
         """Process mobile pairing request submitted via QR scan or manual PIN."""
         cls.cleanup_expired_sessions()
         now_str = datetime.now(timezone.utc).isoformat()
+        clean_code = (session_code or "").strip()
+        clean_qr = (qr_token or "").strip()
         conn = get_connection()
         try:
             cur = conn.cursor()
-            cur.execute("""
-                SELECT id, session_code, qr_token, status, expires_at 
-                FROM pairing_sessions 
-                WHERE (session_code = ? OR qr_token = ?) AND status = 'pending' AND expires_at > ?
-            """, (session_code.strip(), qr_token.strip(), now_str))
+            if clean_qr and clean_qr.lower() != "manual" and clean_code:
+                cur.execute("""
+                    SELECT id, session_code, qr_token, status, expires_at 
+                    FROM pairing_sessions 
+                    WHERE session_code = ? AND qr_token = ? AND status = 'pending' AND expires_at > ?
+                """, (clean_code, clean_qr, now_str))
+            elif clean_qr and clean_qr.lower() != "manual":
+                cur.execute("""
+                    SELECT id, session_code, qr_token, status, expires_at 
+                    FROM pairing_sessions 
+                    WHERE qr_token = ? AND status = 'pending' AND expires_at > ?
+                """, (clean_qr, now_str))
+            elif clean_code:
+                cur.execute("""
+                    SELECT id, session_code, qr_token, status, expires_at 
+                    FROM pairing_sessions 
+                    WHERE session_code = ? AND status = 'pending' AND expires_at > ?
+                """, (clean_code, now_str))
+            else:
+                return False, "Invalid, expired, or already used pairing session code.", None
             row = cur.fetchone()
 
             if not row:
@@ -167,7 +185,7 @@ class DevicePairingService:
             conn.close()
 
     @classmethod
-    def get_pending_requests(cls) -> List[PendingPairingRequest]:
+    def get_pending_requests(cls, owner_id: Optional[str] = None) -> List[PendingPairingRequest]:
         """List active pairing requests awaiting desktop user approval."""
         cls.cleanup_expired_sessions()
         now_str = datetime.now(timezone.utc).isoformat()
@@ -175,12 +193,20 @@ class DevicePairingService:
         pending = []
         try:
             cur = conn.cursor()
-            cur.execute("""
-                SELECT id, session_code, expires_at, created_at, client_metadata_json
-                FROM pairing_sessions
-                WHERE status = 'awaiting_approval' AND expires_at > ?
-                ORDER BY created_at DESC
-            """, (now_str,))
+            if owner_id:
+                cur.execute("""
+                    SELECT id, session_code, expires_at, created_at, client_metadata_json
+                    FROM pairing_sessions
+                    WHERE status = 'awaiting_approval' AND expires_at > ? AND owner_id = ?
+                    ORDER BY created_at DESC
+                """, (now_str, owner_id))
+            else:
+                cur.execute("""
+                    SELECT id, session_code, expires_at, created_at, client_metadata_json
+                    FROM pairing_sessions
+                    WHERE status = 'awaiting_approval' AND expires_at > ?
+                    ORDER BY created_at DESC
+                """, (now_str,))
             rows = cur.fetchall()
             for r in rows:
                 meta = json.loads(r["client_metadata_json"] or "{}")
@@ -205,6 +231,7 @@ class DevicePairingService:
         session_id: str,
         approved: bool,
         permissions: Optional[Dict[str, bool]] = None,
+        owner_id: Optional[str] = None,
     ) -> Tuple[bool, str]:
         """Approve or reject a pending pairing session on desktop."""
         cls.cleanup_expired_sessions()
@@ -213,13 +240,18 @@ class DevicePairingService:
         try:
             cur = conn.cursor()
             cur.execute("""
-                SELECT id, status, client_metadata_json, expires_at 
-                FROM pairing_sessions 
+                SELECT id, status, client_metadata_json, expires_at, owner_id
+                FROM pairing_sessions
                 WHERE id = ?
             """, (session_id,))
             row = cur.fetchone()
             if not row:
                 return False, f"Pairing session {session_id} not found."
+
+            session_owner = row["owner_id"] if "owner_id" in row.keys() and row["owner_id"] else "primary_user"
+            if owner_id and session_owner != owner_id:
+                logger.warning(f"Security block: cross-account pairing approval blocked for session {session_id}")
+                return False, "Access denied: cannot approve or reject another user's pairing session."
 
             if row["status"] != "awaiting_approval":
                 return False, f"Session is in '{row['status']}' state, cannot approve/reject."
@@ -236,7 +268,7 @@ class DevicePairingService:
                 logger.info(f"Desktop rejected pairing session {session_id}")
                 return True, "Pairing request rejected."
 
-            # Approved: Generate device ID and bearer token
+            # Approved: Generate device ID and bearer token bound to desktop owner
             device_id = f"dev_{uuid.uuid4().hex[:12]}"
             raw_token = f"hvk_dev_{secrets.token_hex(24)}"
             token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
@@ -254,8 +286,8 @@ class DevicePairingService:
                 INSERT INTO paired_devices (
                     id, device_name, device_type, public_key, auth_token_hash,
                     paired_at, last_seen_at, status, permissions_json,
-                    ip_address, device_model, os_version
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)
+                    ip_address, device_model, os_version, owner_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)
             """, (
                 device_id,
                 meta.get("device_name", "Android Companion"),
@@ -268,6 +300,7 @@ class DevicePairingService:
                 meta.get("ip_address"),
                 meta.get("device_model", "Android"),
                 meta.get("os_version", "Android"),
+                session_owner,
             ))
 
             # Store the raw token ephemerally in the session so mobile can fetch it once
@@ -288,6 +321,7 @@ class DevicePairingService:
     @classmethod
     def check_pairing_status(cls, session_id: str) -> PairingClientStatusResponse:
         """Polled by mobile while awaiting desktop approval."""
+        cls.cleanup_expired_sessions()
         conn = get_connection()
         try:
             cur = conn.cursor()
@@ -307,13 +341,38 @@ class DevicePairingService:
             status = row["status"]
             meta = json.loads(row["client_metadata_json"] or "{}")
 
+            if status in ("expired", "cancelled"):
+                return PairingClientStatusResponse(
+                    session_id=session_id,
+                    status="expired",
+                    message="Pairing session has expired or been cancelled.",
+                )
+
             if status == "approved":
+                token = meta.pop("auth_token", None)
+                dev_id = meta.get("device_id")
+                # Purge plaintext bearer token after single-time delivery so polling/replay cannot leak it again
+                conn.execute("""
+                    UPDATE pairing_sessions
+                    SET status = 'completed',
+                        client_metadata_json = ?
+                    WHERE id = ?
+                """, (json.dumps(meta), session_id))
+                conn.commit()
                 return PairingClientStatusResponse(
                     session_id=session_id,
                     status="approved",
-                    device_id=meta.get("device_id"),
-                    auth_token=meta.get("auth_token"),
+                    device_id=dev_id,
+                    auth_token=token,
                     message="Pairing approved by Windows desktop.",
+                )
+            elif status == "completed":
+                return PairingClientStatusResponse(
+                    session_id=session_id,
+                    status="completed",
+                    device_id=meta.get("device_id"),
+                    auth_token=None,
+                    message="Pairing token was already delivered to the paired device.",
                 )
             elif status == "rejected":
                 return PairingClientStatusResponse(
@@ -337,18 +396,45 @@ class DevicePairingService:
             conn.close()
 
     @classmethod
-    def list_paired_devices(cls) -> List[PairedDeviceItem]:
+    def cancel_pairing_session(cls, session_id: str, owner_id: Optional[str] = None) -> Tuple[bool, str]:
+        """Cancel an open pending/awaiting pairing ceremony on desktop."""
+        conn = get_connection()
+        try:
+            row = conn.execute("SELECT id, status, owner_id FROM pairing_sessions WHERE id = ?", (session_id,)).fetchone()
+            if not row:
+                return False, "Pairing session not found."
+            session_owner = row["owner_id"] if "owner_id" in row.keys() and row["owner_id"] else "primary_user"
+            if owner_id and session_owner != owner_id:
+                return False, "Access denied: cannot cancel another account's pairing session."
+            if row["status"] in ("pending", "awaiting_approval"):
+                conn.execute("UPDATE pairing_sessions SET status = 'cancelled' WHERE id = ?", (session_id,))
+                conn.commit()
+            return True, "Pairing session cancelled."
+        finally:
+            conn.close()
+
+    @classmethod
+    def list_paired_devices(cls, owner_id: Optional[str] = None) -> List[PairedDeviceItem]:
         """List all active and historical paired companion devices."""
         conn = get_connection()
         devices = []
         try:
             cur = conn.cursor()
-            cur.execute("""
-                SELECT id, device_name, device_type, device_model, os_version,
-                       ip_address, status, paired_at, last_seen_at, permissions_json
-                FROM paired_devices
-                ORDER BY paired_at DESC
-            """)
+            if owner_id:
+                cur.execute("""
+                    SELECT id, device_name, device_type, device_model, os_version,
+                           ip_address, status, paired_at, last_seen_at, permissions_json
+                    FROM paired_devices
+                    WHERE owner_id = ?
+                    ORDER BY paired_at DESC
+                """, (owner_id,))
+            else:
+                cur.execute("""
+                    SELECT id, device_name, device_type, device_model, os_version,
+                           ip_address, status, paired_at, last_seen_at, permissions_json
+                    FROM paired_devices
+                    ORDER BY paired_at DESC
+                """)
             rows = cur.fetchall()
             for r in rows:
                 devices.append(PairedDeviceItem(
@@ -368,16 +454,25 @@ class DevicePairingService:
             conn.close()
 
     @classmethod
-    def revoke_device(cls, device_id: str) -> bool:
+    def revoke_device(cls, device_id: str, owner_id: Optional[str] = None) -> bool:
         """Revoke a paired device, immediately terminating access."""
         conn = get_connection()
         try:
-            conn.execute("""
-                UPDATE paired_devices
-                SET status = 'revoked'
-                WHERE id = ?
-            """, (device_id,))
+            if owner_id:
+                cur = conn.execute("""
+                    UPDATE paired_devices
+                    SET status = 'revoked'
+                    WHERE id = ? AND owner_id = ?
+                """, (device_id, owner_id))
+            else:
+                cur = conn.execute("""
+                    UPDATE paired_devices
+                    SET status = 'revoked'
+                    WHERE id = ?
+                """, (device_id,))
             conn.commit()
+            if cur.rowcount == 0:
+                return False
             logger.info(f"Revoked mobile device {device_id}")
             return True
         finally:
@@ -420,7 +515,7 @@ class DevicePairingService:
         try:
             cur = conn.cursor()
             cur.execute("""
-                SELECT id, device_name, device_type, status, permissions_json
+                SELECT id, device_name, device_type, status, permissions_json, owner_id
                 FROM paired_devices
                 WHERE auth_token_hash = ? AND status = 'active'
             """, (token_hash,))
@@ -431,10 +526,12 @@ class DevicePairingService:
             conn.execute("UPDATE paired_devices SET last_seen_at = ? WHERE id = ?", (now_str, row["id"]))
             conn.commit()
 
+            owner_id = row["owner_id"] if "owner_id" in row.keys() and row["owner_id"] else "primary_user"
             return {
                 "id": row["id"],
                 "device_name": row["device_name"],
                 "device_type": row["device_type"],
+                "owner_id": owner_id,
                 "permissions": json.loads(row["permissions_json"] or "{}"),
             }
         finally:

@@ -62,21 +62,42 @@ class DatabaseOptimizerService:
     @classmethod
     def get_database_statistics(cls) -> Dict[str, Any]:
         """Inspect active database size, page count, journal mode, and cache metrics."""
-        db_path = get_db_path()
-        file_size_kb = round(db_path.stat().st_size / 1024, 1) if db_path.exists() else 0.0
+        from app.config import get_settings
 
-        wal_path = Path(str(db_path) + "-wal")
-        wal_size_kb = round(wal_path.stat().st_size / 1024, 1) if wal_path.exists() else 0.0
+        settings = get_settings()
+        total_requests = cls._cache_hits + cls._cache_misses
+        hit_rate_pct = round((cls._cache_hits / total_requests) * 100, 1) if total_requests > 0 else 100.0
 
         conn = get_connection()
         try:
+            if settings.DATABASE_URL:
+                row = conn.execute("SELECT pg_database_size(current_database()) AS db_bytes;").fetchone()
+                db_bytes = int(row["db_bytes"]) if row and row["db_bytes"] is not None else 0
+                file_size_kb = round(db_bytes / 1024, 1)
+                return {
+                    "db_file_path": "postgresql://neon-cloud",
+                    "file_size_kb": file_size_kb,
+                    "wal_size_kb": 0.0,
+                    "total_size_kb": file_size_kb,
+                    "page_size_bytes": 8192,
+                    "page_count": db_bytes // 8192 if db_bytes else 0,
+                    "journal_mode": "POSTGRES_WAL",
+                    "synchronous_level": 1,
+                    "cache_hits": cls._cache_hits,
+                    "cache_misses": cls._cache_misses,
+                    "cache_hit_rate_percent": hit_rate_pct,
+                    "cached_items_count": len(cls._query_cache),
+                }
+
+            db_path = get_db_path()
+            file_size_kb = round(db_path.stat().st_size / 1024, 1) if db_path.exists() else 0.0
+            wal_path = Path(str(db_path) + "-wal")
+            wal_size_kb = round(wal_path.stat().st_size / 1024, 1) if wal_path.exists() else 0.0
+
             page_size = conn.execute("PRAGMA page_size;").fetchone()[0]
             page_count = conn.execute("PRAGMA page_count;").fetchone()[0]
             journal_mode = conn.execute("PRAGMA journal_mode;").fetchone()[0].upper()
             synchronous = conn.execute("PRAGMA synchronous;").fetchone()[0]
-
-            total_requests = cls._cache_hits + cls._cache_misses
-            hit_rate_pct = round((cls._cache_hits / total_requests) * 100, 1) if total_requests > 0 else 100.0
 
             return {
                 "db_file_path": str(db_path),
@@ -97,11 +118,15 @@ class DatabaseOptimizerService:
 
     @classmethod
     def run_safe_maintenance(cls) -> Dict[str, Any]:
-        """Runs PRAGMA optimize and ANALYZE safely to update query planner indexes."""
+        """Runs dialect-safe optimize and ANALYZE to update query planner indexes."""
+        from app.config import get_settings
+
+        settings = get_settings()
         conn = get_connection()
         t0 = time.perf_counter()
         try:
-            conn.execute("PRAGMA optimize;")
+            if not settings.DATABASE_URL:
+                conn.execute("PRAGMA optimize;")
             conn.execute("ANALYZE;")
             conn.commit()
             duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -109,7 +134,7 @@ class DatabaseOptimizerService:
             return {
                 "status": "success",
                 "duration_ms": duration_ms,
-                "message": "PRAGMA optimize and query planner statistics updated successfully.",
+                "message": "Database optimizer statistics updated successfully.",
             }
         finally:
             conn.close()

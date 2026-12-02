@@ -9,11 +9,13 @@ import {
   Modal,
   AppState,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { MobileTab } from './src/types';
 import { storage } from './src/services/storage';
 import { mobileApi } from './src/services/api_client';
 import { initializeMobileStartup } from './src/services/startup';
+import { parseAndValidatePairingPayload } from './src/utils/pairing';
 import {
   evaluateAndroidUpdateGate,
   INSTALLED_ANDROID_VERSION,
@@ -27,16 +29,17 @@ import { TasksScreen } from './src/screens/TasksScreen';
 import { WorkflowsScreen } from './src/screens/WorkflowsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { PairingScreen } from './src/screens/PairingScreen';
-import { AuthLoginScreen } from './src/screens/AuthLoginScreen';
+import { LinkDesktopScreen } from './src/screens/LinkDesktopScreen';
 import { colors, radii, typography, spacing } from './src/theme/tokens';
 
 export default function App() {
   const [bootState, setBootState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [bootError, setBootError] = useState<string | null>(null);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
+  const [revokedNotice, setRevokedNotice] = useState<string | null>(null);
   const [isBackendReachable, setIsBackendReachable] = useState<boolean>(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [continueOffline, setContinueOffline] = useState<boolean>(false);
+  const [isLinked, setIsLinked] = useState<boolean>(false);
+  const [pendingDeepLink, setPendingDeepLink] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
   const [isPairingOpen, setIsPairingOpen] = useState<boolean>(false);
@@ -46,11 +49,10 @@ export default function App() {
 
   const syncAuthFlagsFromStorage = useCallback(() => {
     try {
-      const cloud = storage.getCloudAccountState();
       const pairing = storage.getPairingState();
-      setIsAuthenticated(Boolean(cloud?.token || (pairing?.isPaired && pairing?.authToken)));
+      setIsLinked(Boolean(pairing?.isPaired && pairing?.authToken && pairing?.deviceId));
     } catch {
-      setIsAuthenticated(false);
+      setIsLinked(false);
     }
   }, []);
 
@@ -76,11 +78,12 @@ export default function App() {
         api: mobileApi,
         installedVersion: INSTALLED_ANDROID_VERSION,
       });
-      setIsAuthenticated(result.hasCredentials);
+      setIsLinked(result.destination === 'home' && result.hasCredentials);
       setIsBackendReachable(result.isBackendReachable);
       setRawUpdatePolicy(result.updatePolicy);
       setUpdateError(result.updateError);
       setStorageWarning(result.storageWarning);
+      setRevokedNotice(result.revokedNotice);
       setBootState('ready');
     } catch (err) {
       setBootError(
@@ -92,12 +95,51 @@ export default function App() {
     }
   }, []);
 
+  const verifyDeviceLinkOnResume = useCallback(async () => {
+    const pairing = storage.getPairingState();
+    if (!pairing?.isPaired || !pairing?.authToken || !pairing?.deviceId) {
+      return;
+    }
+    try {
+      await mobileApi.getDeviceInfo();
+      setIsBackendReachable(true);
+    } catch (err: any) {
+      if (err?.name === 'AuthenticationExpiredOrRevokedError') {
+        await storage.clearCredentials({ preservePendingData: false, reason: 'token_revoked' });
+        setIsLinked(false);
+        setRevokedNotice('This companion device was revoked from HEVIKA Desktop. Please link again.');
+      }
+    }
+  }, []);
+
+  const handleIncomingDeepLink = useCallback((url: string | null | undefined) => {
+    if (!url) return;
+    const validated = parseAndValidatePairingPayload(url);
+    if (!validated.ok) {
+      return;
+    }
+    setPendingDeepLink(url);
+    const pairing = storage.getPairingState();
+    if (pairing?.isPaired && pairing?.authToken) {
+      setIsPairingOpen(true);
+    }
+  }, []);
+
   useEffect(() => {
     runBootstrap();
+    const unsubAuth = storage.subscribeAuthChange(() => {
+      syncAuthFlagsFromStorage();
+    });
+
+    void Linking.getInitialURL().then(handleIncomingDeepLink).catch(() => {});
+    const urlSub = Linking.addEventListener('url', ({ url }) => {
+      handleIncomingDeepLink(url);
+    });
 
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         syncAuthFlagsFromStorage();
+        void verifyDeviceLinkOnResume();
         checkUpdates();
       }
     });
@@ -106,10 +148,12 @@ export default function App() {
     }, 15 * 60 * 1000);
 
     return () => {
+      unsubAuth();
+      urlSub.remove();
       sub.remove();
       clearInterval(interval);
     };
-  }, [runBootstrap, checkUpdates, syncAuthFlagsFromStorage]);
+  }, [runBootstrap, checkUpdates, syncAuthFlagsFromStorage, verifyDeviceLinkOnResume, handleIncomingDeepLink]);
 
   const updateGate = evaluateAndroidUpdateGate(
     rawUpdatePolicy,
@@ -153,15 +197,6 @@ export default function App() {
           <TouchableOpacity style={styles.retryBtn} onPress={runBootstrap}>
             <Text style={styles.retryBtnText}>Retry Initialization</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.offlineBtn}
-            onPress={() => {
-              setContinueOffline(true);
-              setBootState('ready');
-            }}
-          >
-            <Text style={styles.offlineBtnText}>Open Offline Mode</Text>
-          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
@@ -180,7 +215,7 @@ export default function App() {
     );
   }
 
-  if (!isAuthenticated && !continueOffline) {
+  if (!isLinked) {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor={colors.background} />
@@ -189,27 +224,22 @@ export default function App() {
           onRetryCheck={checkUpdates}
           onDismiss={handleDismissUpdate}
         />
-        <AuthLoginScreen
-          isBackendReachable={isBackendReachable}
-          storageWarning={storageWarning}
-          onAuthSuccess={() => {
+        <LinkDesktopScreen
+          initialDeepLink={pendingDeepLink}
+          revokedNotice={
+            revokedNotice ||
+            storageWarning ||
+            (!isBackendReachable
+              ? 'Server unreachable right now. Point camera at Desktop QR or check connection when ready.'
+              : null)
+          }
+          onLinkedSuccess={() => {
+            setPendingDeepLink(null);
+            setRevokedNotice(null);
             syncAuthFlagsFromStorage();
             setActiveTab('home');
           }}
-          onContinueOffline={() => {
-            setContinueOffline(true);
-            setActiveTab('home');
-          }}
-          onOpenPairing={() => setIsPairingOpen(true)}
         />
-        <Modal visible={isPairingOpen} animationType="slide" presentationStyle="fullScreen">
-          <PairingScreen
-            onClose={() => {
-              setIsPairingOpen(false);
-              syncAuthFlagsFromStorage();
-            }}
-          />
-        </Modal>
       </SafeAreaView>
     );
   }
@@ -225,7 +255,16 @@ export default function App() {
       case 'workflows':
         return <WorkflowsScreen onOpenPairing={() => setIsPairingOpen(true)} />;
       case 'settings':
-        return <SettingsScreen onOpenPairing={() => setIsPairingOpen(true)} />;
+        return (
+          <SettingsScreen
+            onOpenPairing={() => setIsPairingOpen(true)}
+            onUnpaired={() => {
+              syncAuthFlagsFromStorage();
+              setRevokedNotice(null);
+              setActiveTab('home');
+            }}
+          />
+        );
       default:
         return <HomeScreen onNavigate={setActiveTab} onOpenPairing={() => setIsPairingOpen(true)} />;
     }
@@ -286,8 +325,10 @@ export default function App() {
       {/* Pairing Modal */}
       <Modal visible={isPairingOpen} animationType="slide" presentationStyle="fullScreen">
         <PairingScreen
+          initialDeepLink={pendingDeepLink}
           onClose={() => {
             setIsPairingOpen(false);
+            setPendingDeepLink(null);
             syncAuthFlagsFromStorage();
           }}
         />

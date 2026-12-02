@@ -58,7 +58,7 @@ test('First installation with no credentials opens cleanly to login without cras
   });
 
   assert.equal(res.status, 'ready');
-  assert.equal(res.destination, 'login');
+  assert.equal(res.destination, 'link_desktop');
   assert.equal(res.hasCredentials, false);
   assert.equal(res.isBackendReachable, true);
   assert.equal(res.storageWarning, null);
@@ -85,20 +85,21 @@ test('Offline startup and unreachable backend/update manifest never crash the ap
   });
 
   assert.equal(res.status, 'ready');
-  assert.equal(res.destination, 'login');
+  assert.equal(res.destination, 'link_desktop');
   assert.equal(res.isBackendReachable, false);
   assert.equal(res.updatePolicy, null);
   assert.ok(res.updateError);
   assert.doesNotMatch(res.updateError || '', /secret_should_redact/);
 });
 
-test('Existing stored cloud login routes directly to home even when offline', async () => {
+test('Existing stored Desktop-linked device routes directly to home even when offline', async () => {
   const store = new StorageService();
-  await store.setCloudAccountState({
-    token: 'jwt_valid_mobile_token',
-    email: 'user@hevikafunds.in',
-    displayName: 'HEVIKA User',
-    userId: 'usr_123',
+  await store.setPairingState({
+    isPaired: true,
+    deviceId: 'dev_123',
+    deviceName: 'Pixel 9 Pro',
+    authToken: 'hvk_dev_valid_mobile_token',
+    serverUrl: 'https://hevika-ai.onrender.com',
   });
 
   const freshInstance = new StorageService((store as any).secureAdapter);
@@ -121,7 +122,35 @@ test('Existing stored cloud login routes directly to home even when offline', as
   assert.equal(res.isBackendReachable, false);
 });
 
-test('Corrupt SecureStore fails closed into recoverable login warning instead of crashing', async () => {
+test('Legacy stored cloudAccount alone cannot bypass Desktop linking', async () => {
+  const store = new StorageService();
+  await store.setCloudAccountState({
+    token: 'hevika_usr_legacy_token',
+    email: 'user@hevikafunds.in',
+    displayName: 'HEVIKA User',
+    userId: 'usr_123',
+  });
+
+  const freshInstance = new StorageService((store as any).secureAdapter);
+  const res = await initializeMobileStartup({
+    storage: freshInstance,
+    api: {
+      async checkForUpdates() {
+        throw new Error('Offline');
+      },
+      async checkConnection() {
+        return false;
+      },
+    },
+    installedVersion: '0.5.0',
+  });
+
+  assert.equal(res.status, 'ready');
+  assert.equal(res.destination, 'link_desktop');
+  assert.equal(res.hasCredentials, false);
+});
+
+test('Corrupt SecureStore fails closed into recoverable link_desktop warning instead of crashing', async () => {
   const corruptAdapter: ISecureStoreAdapter = {
     isHardwareBacked: () => true,
     getAdapterName: () => 'MockKeystoreCorrupt',
@@ -147,7 +176,7 @@ test('Corrupt SecureStore fails closed into recoverable login warning instead of
   });
 
   assert.equal(res.status, 'ready');
-  assert.equal(res.destination, 'login');
+  assert.equal(res.destination, 'link_desktop');
   assert.equal(res.hasCredentials, false);
   assert.match(res.storageWarning || '', /Corrupt/i);
 });

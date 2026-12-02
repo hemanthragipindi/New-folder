@@ -90,6 +90,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       tauriService.isAutostartEnabled().then(setAutostartEnabled);
     }
     loadSettingsData();
+    const onAuthChanged = () => {
+      setUser(apiService.getStoredUser());
+    };
+    window.addEventListener('hevika-auth-changed', onAuthChanged);
+    window.addEventListener('storage', onAuthChanged);
+    return () => {
+      window.removeEventListener('hevika-auth-changed', onAuthChanged);
+      window.removeEventListener('storage', onAuthChanged);
+    };
   }, [isTauri]);
 
   const showToast = (msg: string) => {

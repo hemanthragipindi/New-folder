@@ -57,10 +57,12 @@ export const RuntimeStatusModal: React.FC<RuntimeStatusModalProps> = ({
       case 'ready':
       case 'running':
       case 'cloud':
+      case 'available':
+      case 'authenticated':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-950/80 text-emerald-400 border border-emerald-800">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Ready
+            {state.charAt(0).toUpperCase() + state.slice(1)}
           </span>
         );
       case 'starting':
@@ -72,17 +74,19 @@ export const RuntimeStatusModal: React.FC<RuntimeStatusModalProps> = ({
           </span>
         );
       case 'offline':
+      case 'degraded':
+      case 'anonymous':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-amber-950/80 text-amber-400 border border-amber-800">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-            Offline
+            {state.charAt(0).toUpperCase() + state.slice(1)}
           </span>
         );
       default:
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-rose-950/80 text-rose-400 border border-rose-800">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-            Error
+            {state.charAt(0).toUpperCase() + state.slice(1)}
           </span>
         );
     }
@@ -186,11 +190,63 @@ export const RuntimeStatusModal: React.FC<RuntimeStatusModalProps> = ({
               <div className="flex items-center gap-2.5">
                 <Shield className="w-4 h-4 text-cyan-400" />
                 <div>
-                  <p className="text-xs font-medium text-slate-300">Groq Cloud AI</p>
+                  <p className="text-xs font-medium text-slate-300">
+                    {(status.ai_provider || 'groq').toUpperCase()} Provider
+                  </p>
                   <p className="text-[10px] text-slate-500 font-mono">{status.model_name}</p>
                 </div>
               </div>
-              {getStatusBadge(status.ai_ready ? 'Ready' : status.cloud_status)}
+              {getStatusBadge(
+                status.cloud_status === 'checking'
+                  ? 'checking'
+                  : status.groq_ready
+                  ? 'ready'
+                  : status.cloud_connected
+                  ? 'error'
+                  : 'offline'
+              )}
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Activity className="w-4 h-4 text-cyan-400" />
+                <div>
+                  <p className="text-xs font-medium text-slate-300">Model Availability</p>
+                  <p className="text-[10px] text-slate-500 font-mono truncate max-w-[160px]">
+                    {status.model_name}
+                  </p>
+                </div>
+              </div>
+              {getStatusBadge(
+                status.cloud_status === 'checking'
+                  ? 'checking'
+                  : status.model_available
+                  ? 'available'
+                  : status.cloud_connected
+                  ? 'error'
+                  : 'offline'
+              )}
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Server className="w-4 h-4 text-cyan-400" />
+                <div>
+                  <p className="text-xs font-medium text-slate-300">Database &amp; Auth</p>
+                  <p className="text-[10px] text-slate-500 font-mono">
+                    DB: {status.database_ready ? 'Ready' : 'Degraded'} • Session: {status.auth_status || 'anonymous'}
+                  </p>
+                </div>
+              </div>
+              {getStatusBadge(
+                status.auth_status === 'invalid'
+                  ? 'error'
+                  : status.database_ready
+                  ? status.auth_valid
+                    ? 'authenticated'
+                    : 'ready'
+                  : 'degraded'
+              )}
             </div>
           </div>
 

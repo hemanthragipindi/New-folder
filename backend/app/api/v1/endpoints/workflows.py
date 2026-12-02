@@ -1,9 +1,10 @@
 """FastAPI REST Endpoints for HEVIKA Autonomous Workflows (Phase 7)."""
 
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.logging import get_logger
+from app.core.security import enforce_loopback_only
 from app.models.workflow_engine import (
     BaseResponse,
     ToolDefinitionModel,
@@ -23,7 +24,7 @@ from app.services.workflow_planner_service import WorkflowPlannerService
 from app.services.workflow_scheduler_service import WorkflowSchedulerService
 
 logger = get_logger("hevika.api.workflows")
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(enforce_loopback_only)])
 
 
 # ----------------------------------------------------------------------

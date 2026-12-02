@@ -13,9 +13,14 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   icon: Icon,
   title,
   subtitle,
-  badge = 'UI Placeholder',
-  phase = 'Phase 1 Foundation',
+  badge = 'Live Module',
+  phase = 'Production Runtime',
 }) => {
+  const isIncomplete =
+    badge.toLowerCase().includes('incomplete') ||
+    badge.toLowerCase().includes('placeholder') ||
+    badge.toLowerCase().includes('preview');
+
   return (
     <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-800/80">
       <div className="flex items-center gap-3.5">
@@ -25,9 +30,17 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white">{title}</h1>
-            <span className="px-2 py-0.5 text-xs font-mono font-medium rounded-full bg-cyan-950/60 text-cyan-300 border border-cyan-700/50">
-              {badge}
-            </span>
+            {badge && (
+              <span
+                className={`px-2 py-0.5 text-xs font-mono font-medium rounded-full border ${
+                  isIncomplete
+                    ? 'bg-amber-950/60 text-amber-300 border-amber-700/50'
+                    : 'bg-cyan-950/60 text-cyan-300 border-cyan-700/50'
+                }`}
+              >
+                {badge}
+              </span>
+            )}
           </div>
           <p className="text-sm text-slate-400 mt-0.5">{subtitle}</p>
         </div>

@@ -125,6 +125,12 @@ try:
 except Exception:
     pass
 
+try:
+    hiddenimports += collect_submodules("av")
+    datas += collect_data_files("av")
+except Exception:
+    pass
+
 a = Analysis(
     ["run_sidecar.py"],
     pathex=["."],
@@ -134,7 +140,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "matplotlib"],
+    excludes=["tkinter", "matplotlib", "pytest", "_pytest", "pluggy", "IPython", "jupyter", "notebook"],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,

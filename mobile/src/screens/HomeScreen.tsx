@@ -14,17 +14,17 @@ interface HomeScreenProps {
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onOpenPairing }) => {
-  const [orbState, setOrbState] = useState<AIOrbState>('idle');
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [orbState, setOrbState] = useState<AIOrbState>('offline');
+  const [isOnline, setIsOnline] = useState<boolean>(false);
 
   useEffect(() => {
     const unsub = voiceService.subscribe((s) => setOrbState(s));
-    // Check initial connection safely without throwing on offline state
+    // Check initial connection safely without assuming online state before probe
     mobileApi
-      .checkConnection()
-      .then((online) => {
-        setIsOnline(online);
-        if (!online) setOrbState('offline');
+      .probeConnection()
+      .then((probe) => {
+        setIsOnline(probe.connected);
+        setOrbState(probe.connected ? 'idle' : 'offline');
       })
       .catch(() => {
         setIsOnline(false);
@@ -35,17 +35,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onOpenPairin
   }, []);
 
   const handleOrbPress = () => {
-    if (orbState === 'idle') {
-      voiceService.startListening();
-      setTimeout(() => {
-        voiceService.processPrompt();
-        setTimeout(() => {
-          voiceService.speakResponse();
-        }, 1200);
-      }, 2500);
-    } else {
-      voiceService.cancel();
-    }
+    // Native Android microphone STT/TTS is not yet implemented; route to AI Chat honestly.
+    onNavigate('chat');
   };
 
   const handleManualSync = async () => {
@@ -63,15 +54,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onOpenPairin
         <View style={styles.orbSection}>
           <AIOrb state={orbState} onPress={handleOrbPress} size={150} />
           <Text style={styles.instruction}>
-            {orbState === 'listening'
-              ? 'Listening to your voice...'
-              : orbState === 'thinking'
-              ? 'Thinking via HEVIKA Cloud...'
-              : orbState === 'speaking'
-              ? 'Speaking response...'
-              : orbState === 'offline'
-              ? 'Cloud unreachable. Tap Settings to check connection.'
-              : 'Tap the orb to interact with HEVIKA Cloud'}
+            {orbState === 'offline'
+              ? 'Server unreachable. Check Companion Settings or internet.'
+              : 'Tap the orb to open AI Chat (Voice capture preview is Desktop-only)'}
           </Text>
         </View>
 

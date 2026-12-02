@@ -10,6 +10,8 @@ export const BrowserPage: React.FC = () => {
         icon={Globe}
         title="Browser Automation"
         subtitle="Web research agents, form autofill, and headless session orchestration"
+        badge="Incomplete • Planned"
+        phase="Roadmap Preview"
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

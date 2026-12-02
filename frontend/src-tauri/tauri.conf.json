@@ -46,7 +46,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://127.0.0.1:* http://localhost:* https://hevika-ai.onrender.com https://ai.hevikafunds.in data: blob: ws://127.0.0.1:* ws://localhost:*; connect-src 'self' http://127.0.0.1:* http://localhost:* https://hevika-ai.onrender.com https://ai.hevikafunds.in ws://127.0.0.1:* ws://localhost:*;"
+      "csp": "default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 http://localhost:5173 ws://localhost:5173 https://hevika-ai.onrender.com https://ai.hevikafunds.in; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
     },
     "trayIcon": {
       "id": "hevika-tray",
@@ -70,8 +70,8 @@
     ],
     "windows": {
       "digestAlgorithm": "sha256",
-      "timestampUrl": "http://timestamp.digicert.com",
-      "allowDowngrades": true,
+      "timestampUrl": "https://timestamp.digicert.com",
+      "allowDowngrades": false,
       "nsis": {
         "installMode": "currentUser",
         "displayLanguageSelector": false

@@ -1,10 +1,11 @@
 """Assistant interaction endpoints controlling the floating voice interface."""
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
+from app.core.security import enforce_loopback_only
 from app.models.assistant import AssistantStateUpdateRequest, AssistantStatus
 from app.services.assistant_service import AssistantService
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(enforce_loopback_only)])
 
 
 @router.get(

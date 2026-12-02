@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { BackendStatusState } from '../types';
 import { apiService } from '../services/api';
 
-export function useBackendStatus(pollIntervalMs: number = 10000): BackendStatusState & { refetch: () => Promise<void> } {
+export function useBackendStatus(pollIntervalMs: number = 20000): BackendStatusState & { refetch: () => Promise<void> } {
   const [state, setState] = useState<BackendStatusState>({
     isConnected: false,
     isLoading: true,
@@ -14,6 +14,9 @@ export function useBackendStatus(pollIntervalMs: number = 10000): BackendStatusS
   });
 
   const checkStatus = useCallback(async () => {
+    if (typeof document !== 'undefined' && document.hidden) {
+      return;
+    }
     const startTime = performance.now();
     try {
       const [health, info] = await Promise.all([
@@ -47,8 +50,27 @@ export function useBackendStatus(pollIntervalMs: number = 10000): BackendStatusS
 
   useEffect(() => {
     checkStatus();
-    const interval = setInterval(checkStatus, pollIntervalMs);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        checkStatus();
+      }
+    }, pollIntervalMs);
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        checkStatus();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }, [checkStatus, pollIntervalMs]);
 
   return { ...state, refetch: checkStatus };

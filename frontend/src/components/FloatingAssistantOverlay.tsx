@@ -55,6 +55,7 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
   const abortControllerRef = useRef<AbortController | null>(null);
   const captureTimerRef = useRef<number | null>(null);
   const followUpTimerRef = useRef<number | null>(null);
+  const isProcessingRef = useRef<boolean>(false);
   const voiceRecorder = useVoiceRecorder();
 
   const getFollowUpMs = () => {
@@ -85,7 +86,22 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
         if (ww?.wake_phrase) setWakePhraseLabel(ww.wake_phrase);
       })
       .catch(() => {});
-    return () => clearTimers();
+
+    const onAuthChanged = () => {
+      if (!apiService.getStoredToken()) {
+        setActiveConversationId(undefined);
+        setTranscript('');
+        setResponse('');
+      }
+    };
+    window.addEventListener('hevika-auth-changed', onAuthChanged);
+    window.addEventListener('storage', onAuthChanged);
+
+    return () => {
+      clearTimers();
+      window.removeEventListener('hevika-auth-changed', onAuthChanged);
+      window.removeEventListener('storage', onAuthChanged);
+    };
   }, []);
 
   const syncBackendState = async (newState: AssistantState, newTranscript?: string, newResponse?: string) => {
@@ -117,6 +133,7 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
 
   const handleStopAll = useCallback(() => {
     clearTimers();
+    isProcessingRef.current = false;
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
@@ -126,13 +143,14 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
     }
     voiceRecorder.stopAudioPlayback();
     setPipelineStage('STANDBY');
-    setOrbState('idle');
+    syncBackendState('idle');
   }, [voiceRecorder]);
 
   // Core Voice + Cloud Groq + Local TTS Turn
   const handleSendMessage = useCallback(
     async (userPrompt: string) => {
-      if (!userPrompt.trim()) return;
+      if (!userPrompt.trim() || isProcessingRef.current) return;
+      isProcessingRef.current = true;
       clearTimers();
       setErrorNotice(null);
       setTranscript(userPrompt);
@@ -148,61 +166,72 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
       abortControllerRef.current = abortController;
 
       let accumulated = '';
+      let firstTokenSynced = false;
 
-      await apiService.streamChatMessage(
-        userPrompt,
-        activeConversationId,
-        undefined,
-        (token: string) => {
-          accumulated += token;
-          setResponse(accumulated);
-          setPipelineStage('SPEAKING');
-          setOrbState('speaking');
-        },
-        async (fullReply: string, convId: string) => {
-          setActiveConversationId(convId);
-          setResponse(fullReply);
+      try {
+        await apiService.streamChatMessage(
+          userPrompt,
+          activeConversationId,
+          undefined,
+          (token: string) => {
+            accumulated += token;
+            setResponse(accumulated);
+            setPipelineStage('SPEAKING');
+            setOrbState('speaking');
+            if (!firstTokenSynced) {
+              firstTokenSynced = true;
+              syncBackendState('speaking', userPrompt, '');
+            }
+          },
+          async (fullReply: string, convId: string) => {
+            isProcessingRef.current = false;
+            setActiveConversationId(convId);
+            setResponse(fullReply);
 
-          const enterFollowUpWindow = () => {
-            const followUpMs = getFollowUpMs();
-            if (followUpMs > 0) {
-              setPipelineStage('FOLLOW_UP');
-              setOrbState('idle');
-              followUpTimerRef.current = window.setTimeout(() => {
+            const enterFollowUpWindow = () => {
+              const followUpMs = getFollowUpMs();
+              if (followUpMs > 0) {
+                setPipelineStage('FOLLOW_UP');
+                syncBackendState('idle', userPrompt, fullReply);
+                followUpTimerRef.current = window.setTimeout(() => {
+                  returnToStandbyAndHide();
+                }, followUpMs);
+              } else {
                 returnToStandbyAndHide();
-              }, followUpMs);
-            } else {
-              returnToStandbyAndHide();
-            }
-          };
-
-          if (autoSpeak && fullReply.trim()) {
-            try {
-              const ttsResp = await apiService.synthesizeSpeech(fullReply.slice(0, 700), undefined, 1.0, 1.0);
-              if (ttsResp.audio_base64) {
-                setPipelineStage('SPEAKING');
-                setOrbState('speaking');
-                voiceRecorder.playAudioBase64(ttsResp.audio_base64, ttsResp.audio_format, () => {
-                  enterFollowUpWindow();
-                });
-                return;
               }
-            } catch {
-              // Graceful TTS failure handling: display text & continue lifecycle
+            };
+
+            if (autoSpeak && fullReply.trim()) {
+              try {
+                const ttsResp = await apiService.synthesizeSpeech(fullReply.slice(0, 700), undefined, 1.0, 1.0);
+                if (ttsResp.audio_base64) {
+                  setPipelineStage('SPEAKING');
+                  await syncBackendState('speaking', userPrompt, fullReply);
+                  voiceRecorder.playAudioBase64(ttsResp.audio_base64, ttsResp.audio_format, () => {
+                    enterFollowUpWindow();
+                  });
+                  return;
+                }
+              } catch {
+                // Graceful TTS failure handling: display text & continue lifecycle
+              }
             }
-          }
-          enterFollowUpWindow();
-        },
-        (errMsg: string) => {
-          setErrorNotice(errMsg || 'HEVIKA Cloud is currently unavailable.');
-          setPipelineStage('FOLLOW_UP');
-          setOrbState('idle');
-          followUpTimerRef.current = window.setTimeout(() => {
-            returnToStandbyAndHide();
-          }, 5000);
-        },
-        abortController.signal
-      );
+            enterFollowUpWindow();
+          },
+          (errMsg: string) => {
+            isProcessingRef.current = false;
+            setErrorNotice(errMsg || 'HEVIKA Cloud is currently unavailable.');
+            setPipelineStage('FOLLOW_UP');
+            syncBackendState('idle');
+            followUpTimerRef.current = window.setTimeout(() => {
+              returnToStandbyAndHide();
+            }, 5000);
+          },
+          abortController.signal
+        );
+      } finally {
+        isProcessingRef.current = false;
+      }
     },
     [activeConversationId, autoSpeak, returnToStandbyAndHide, voiceRecorder]
   );
@@ -211,7 +240,8 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
   const finishCaptureAndProcess = useCallback(async () => {
     clearTimers();
     const audioBlob = await voiceRecorder.stopRecording();
-    if (!audioBlob || audioBlob.size <= 200) {
+    if (!audioBlob || audioBlob.size <= 32) {
+      setErrorNotice('No speech audio captured. Please speak clearly and tap again.');
       setPipelineStage('STANDBY');
       setOrbState('idle');
       return;
@@ -286,10 +316,10 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
     };
   }, [startVoiceCapture]);
 
-  // Global Alt+Space shortcut inside overlay
+  // Keyboard handling inside overlay (Alt+Space handled globally by Tauri outside web browser mode)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey && e.code === 'Space') {
+      if (!tauriService.isTauri() && e.altKey && e.code === 'Space') {
         e.preventDefault();
         if (voiceRecorder.isRecording) {
           finishCaptureAndProcess();
@@ -352,9 +382,13 @@ export const FloatingAssistantOverlay: React.FC<FloatingAssistantOverlayProps> =
                 <span className="uppercase tracking-wider text-cyan-300 font-semibold">
                   {pipelineStage.replace('_', ' ')}
                 </span>
-                {runtimeStatus && !runtimeStatus.cloud_connected && (
+                {runtimeStatus && !runtimeStatus.cloud_connected ? (
                   <span className="text-amber-400 ml-1">(Cloud Offline)</span>
-                )}
+                ) : runtimeStatus && (!runtimeStatus.groq_ready || !runtimeStatus.model_available) ? (
+                  <span className="text-rose-400 ml-1">(AI Unavailable)</span>
+                ) : runtimeStatus?.auth_status === 'invalid' ? (
+                  <span className="text-amber-400 ml-1">(Session Expired)</span>
+                ) : null}
               </div>
 
               <div className="flex items-center gap-1">

@@ -57,13 +57,14 @@ export const ApplicationsPage: React.FC = () => {
 
   useEffect(() => {
     loadData();
-    // Auto-refresh running processes every 12 seconds if processes tab is visible
+    // Auto-refresh running processes every 20 seconds when tab/window is visible
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       apiService
         .getRunningProcesses()
         .then((p) => setProcesses(p))
         .catch(() => {});
-    }, 12000);
+    }, 20000);
     return () => clearInterval(interval);
   }, []);
 

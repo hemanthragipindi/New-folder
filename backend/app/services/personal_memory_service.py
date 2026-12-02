@@ -33,10 +33,12 @@ logger = get_logger("hevika.services.memory")
 # Sensitive credential patterns to scrub / reject
 CREDENTIAL_PATTERNS = [
     re.compile(r"(?i)\b(?:password|passwd|pwd)\s*(?:[:=]|\bis\b)\s*\S+"),
-    re.compile(r"(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token)\s*(?:[:=]|\bis\b)\s*\S+"),
-    re.compile(r"\b(?:sk-[a-zA-Z0-9_\-]{20,}|ghp_[a-zA-Z0-9]{20,}|xox[baprs]-[a-zA-Z0-9]{10,})\b"),
+    re.compile(r"(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token)\s*(?:[:=]|\bis\b)\s*\S+"),
+    re.compile(r"\b(?:sk-[a-zA-Z0-9_\-]{20,}|gsk_[a-zA-Z0-9_\-]{10,}|hevika_usr_[a-zA-Z0-9_\-]{10,}|hvk_dev_[a-zA-Z0-9_\-]{10,}|ghp_[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[a-zA-Z0-9]{10,})\b"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b"),
+    re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
     re.compile(r"\b(?:\d{4}[ -]?){3}\d{4}\b"),  # Credit card pattern
-    re.compile(r"(?i)bearer\s+[a-zA-Z0-9_\-\.]{20,}"),
+    re.compile(r"(?i)bearer\s+[a-zA-Z0-9_\-\.]{16,}"),
 ]
 
 
@@ -60,8 +62,13 @@ class PersonalMemoryService:
         return sanitized.strip()
 
     @classmethod
-    def create_memory(cls, request: MemoryCreateRequest) -> Tuple[Optional[MemoryRecord], Optional[str]]:
+    def create_memory(
+        cls,
+        request: MemoryCreateRequest,
+        owner_id: Optional[str] = None,
+    ) -> Tuple[Optional[MemoryRecord], Optional[str]]:
         """Create a new memory record with safety checks and duplicate detection."""
+        resolved_owner = (owner_id or getattr(request, "owner_id", None) or "primary_user").strip() or "primary_user"
         # 1. Credential check
         if cls.contains_credentials(request.content):
             logger.warning("Rejected memory creation containing sensitive credential patterns.")
@@ -71,8 +78,8 @@ class PersonalMemoryService:
         if not cleaned_content:
             return None, "Memory content cannot be empty."
 
-        # 2. Duplicate detection (exact or highly similar in active memories)
-        existing = cls.find_duplicate(cleaned_content, request.category)
+        # 2. Duplicate detection (scoped to owner + category)
+        existing = cls.find_duplicate(cleaned_content, request.category, owner_id=resolved_owner)
         if existing:
             logger.info(f"Duplicate memory detected: existing ID {existing.id}")
             return existing, "A duplicate or near-identical memory already exists."
@@ -89,7 +96,7 @@ class PersonalMemoryService:
         now = datetime.now(timezone.utc).isoformat()
         memory_id = str(uuid.uuid4())
         tags_json = json.dumps(request.tags)
-        owner_id = getattr(request, "owner_id", None) or "primary_user"
+        owner_id = resolved_owner
 
         conn = get_connection()
         try:
@@ -128,14 +135,20 @@ class PersonalMemoryService:
                 confidence=1.0,
             )
             cls._log_audit_event("memory", memory_id, "create", actor_id=owner_id, actor_type="user" if request.source == MemorySourceEnum.USER_EXPLICIT else "ai", details={"category": request.category.value, "approval": approval_status.value})
+            cls._record_sync("personal_memory", memory_id, "insert", record.model_dump(), owner_id=owner_id)
             logger.info(f"Created memory {memory_id} (category={request.category.value}, status={approval_status.value})")
             return record, None
         finally:
             conn.close()
 
     @classmethod
-    def find_duplicate(cls, content: str, category: MemoryCategoryEnum) -> Optional[MemoryRecord]:
-        """Check for existing memory with identical normalized text in the same category."""
+    def find_duplicate(
+        cls,
+        content: str,
+        category: MemoryCategoryEnum,
+        owner_id: str = "primary_user",
+    ) -> Optional[MemoryRecord]:
+        """Check for existing memory with identical normalized text for the owner in the same category."""
         normalized = re.sub(r"\s+", " ", content.strip().lower())
         conn = get_connection()
         try:
@@ -144,8 +157,8 @@ class PersonalMemoryService:
                 SELECT id, category, content, created_at, updated_at, source,
                        approval_status, expires_at, status, tags_json, confidence
                 FROM personal_memories
-                WHERE status = 'active' AND category = ?
-            """, (category.value,))
+                WHERE status = 'active' AND category = ? AND owner_id = ?
+            """, (category.value, owner_id))
             for row in cur.fetchall():
                 row_norm = re.sub(r"\s+", " ", row["content"].strip().lower())
                 if normalized == row_norm:
@@ -155,8 +168,8 @@ class PersonalMemoryService:
             conn.close()
 
     @classmethod
-    def get_memory(cls, memory_id: str) -> Optional[MemoryRecord]:
-        """Retrieve a single memory record by ID."""
+    def get_memory(cls, memory_id: str, owner_id: str = "primary_user") -> Optional[MemoryRecord]:
+        """Retrieve a single memory record owned by owner_id."""
         conn = get_connection()
         try:
             cur = conn.cursor()
@@ -164,8 +177,8 @@ class PersonalMemoryService:
                 SELECT id, category, content, created_at, updated_at, source,
                        approval_status, expires_at, status, tags_json, confidence
                 FROM personal_memories
-                WHERE id = ?
-            """, (memory_id,))
+                WHERE id = ? AND owner_id = ?
+            """, (memory_id, owner_id))
             row = cur.fetchone()
             if row:
                 return cls._row_to_record(row)
@@ -174,17 +187,21 @@ class PersonalMemoryService:
             conn.close()
 
     @classmethod
-    def query_memories(cls, filter_params: MemoryQueryFilter) -> List[MemoryRecord]:
-        """Search and filter memories by category, query substring, status, and approval."""
+    def query_memories(
+        cls,
+        filter_params: MemoryQueryFilter,
+        owner_id: str = "primary_user",
+    ) -> List[MemoryRecord]:
+        """Search and filter memories owned by owner_id."""
         conn = get_connection()
         try:
             sql = """
                 SELECT id, category, content, created_at, updated_at, source,
                        approval_status, expires_at, status, tags_json, confidence
                 FROM personal_memories
-                WHERE 1=1
+                WHERE owner_id = ?
             """
-            params: List[Any] = []
+            params: List[Any] = [owner_id]
 
             if filter_params.status:
                 sql += " AND status = ?"
@@ -213,9 +230,14 @@ class PersonalMemoryService:
             conn.close()
 
     @classmethod
-    def update_memory(cls, memory_id: str, request: MemoryUpdateRequest) -> Tuple[Optional[MemoryRecord], Optional[str]]:
-        """Update an existing memory record."""
-        existing = cls.get_memory(memory_id)
+    def update_memory(
+        cls,
+        memory_id: str,
+        request: MemoryUpdateRequest,
+        owner_id: str = "primary_user",
+    ) -> Tuple[Optional[MemoryRecord], Optional[str]]:
+        """Update an existing owned memory record."""
+        existing = cls.get_memory(memory_id, owner_id=owner_id)
         if not existing:
             return None, "Memory not found."
 
@@ -232,13 +254,18 @@ class PersonalMemoryService:
         new_tags = request.tags if request.tags is not None else existing.tags
         now = datetime.now(timezone.utc).isoformat()
 
+        if new_status == "active" and (new_content != existing.content or new_category != existing.category.value):
+            dup = cls.find_duplicate(new_content, MemoryCategoryEnum(new_category), owner_id=owner_id)
+            if dup and dup.id != memory_id:
+                return None, "Memory update rejected: A duplicate or near-identical memory already exists."
+
         conn = get_connection()
         try:
             conn.execute("""
                 UPDATE personal_memories
                 SET category = ?, content = ?, approval_status = ?, status = ?,
                     expires_at = ?, tags_json = ?, updated_at = ?
-                WHERE id = ?
+                WHERE id = ? AND owner_id = ?
             """, (
                 new_category,
                 new_content,
@@ -248,11 +275,39 @@ class PersonalMemoryService:
                 json.dumps(new_tags),
                 now,
                 memory_id,
+                owner_id,
             ))
             conn.commit()
-            return cls.get_memory(memory_id), None
+            updated = cls.get_memory(memory_id, owner_id=owner_id)
+            cls._log_audit_event("memory", memory_id, "update", actor_id=owner_id, details={"category": new_category, "status": new_status})
+            if updated:
+                cls._record_sync("personal_memory", memory_id, "update", updated.model_dump(), owner_id=owner_id)
+            return updated, None
         finally:
             conn.close()
+
+    @staticmethod
+    def _record_sync(
+        entity_type: str,
+        entity_id: str,
+        operation: str,
+        data: Dict[str, Any],
+        owner_id: str = "primary_user",
+    ) -> None:
+        try:
+            from app.models.cross_device import SyncEntityTypeEnum, SyncOperationEnum
+            from app.services.cross_device_sync_service import CrossDeviceSyncService
+
+            CrossDeviceSyncService.record_change(
+                entity_type=SyncEntityTypeEnum(entity_type),
+                entity_id=entity_id,
+                operation=SyncOperationEnum(operation),
+                data=data,
+                source_device_id="desktop",
+                owner_id=owner_id or "primary_user",
+            )
+        except Exception:
+            pass
 
     @classmethod
     def _log_audit_event(
@@ -272,8 +327,8 @@ class PersonalMemoryService:
                 log_id = f"aud_{uuid.uuid4().hex[:12]}"
                 conn.execute("""
                     INSERT INTO personal_data_audit_log (
-                        id, entity_type, entity_id, action, actor_id, actor_type, details_json, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        id, entity_type, entity_id, action, actor_id, actor_type, details_json, created_at, owner_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     log_id,
                     entity_type,
@@ -283,6 +338,7 @@ class PersonalMemoryService:
                     actor_type,
                     json.dumps(details or {}),
                     now,
+                    actor_id,
                 ))
                 conn.commit()
             finally:
@@ -291,22 +347,41 @@ class PersonalMemoryService:
             logger.warning(f"Failed to record audit event: {e}")
 
     @classmethod
-    def delete_memory(cls, memory_id: str, permanent: bool = False, actor_id: str = "primary_user") -> bool:
-        """Mark memory as deleted or permanently remove it from SQLite with audit logging."""
+    def delete_memory(
+        cls,
+        memory_id: str,
+        permanent: bool = False,
+        actor_id: str = "primary_user",
+        owner_id: Optional[str] = None,
+    ) -> bool:
+        """Mark owned memory as deleted or permanently remove it from SQLite with audit logging."""
         conn = get_connection()
         try:
+            cur = conn.cursor()
             if permanent:
-                conn.execute("DELETE FROM personal_memories WHERE id = ?", (memory_id,))
+                if owner_id:
+                    cur.execute("DELETE FROM personal_memories WHERE id = ? AND owner_id = ?", (memory_id, owner_id))
+                else:
+                    cur.execute("DELETE FROM personal_memories WHERE id = ?", (memory_id,))
             else:
                 now = datetime.now(timezone.utc).isoformat()
-                conn.execute("""
-                    UPDATE personal_memories
-                    SET status = 'deleted', updated_at = ?
-                    WHERE id = ?
-                """, (now, memory_id))
+                if owner_id:
+                    cur.execute("""
+                        UPDATE personal_memories
+                        SET status = 'deleted', updated_at = ?
+                        WHERE id = ? AND owner_id = ?
+                    """, (now, memory_id, owner_id))
+                else:
+                    cur.execute("""
+                        UPDATE personal_memories
+                        SET status = 'deleted', updated_at = ?
+                        WHERE id = ?
+                    """, (now, memory_id))
             conn.commit()
-            cls._log_audit_event("memory", memory_id, "permanent_delete" if permanent else "soft_delete", actor_id=actor_id)
-            return True
+            if cur.rowcount > 0:
+                cls._log_audit_event("memory", memory_id, "permanent_delete" if permanent else "soft_delete", actor_id=actor_id)
+                return True
+            return False
         finally:
             conn.close()
 
@@ -325,49 +400,75 @@ class PersonalMemoryService:
             conn.close()
 
     @classmethod
-    def archive_memory(cls, memory_id: str) -> bool:
-        """Move memory to archived status."""
-        conn = get_connection()
-        try:
-            now = datetime.now(timezone.utc).isoformat()
-            conn.execute("""
-                UPDATE personal_memories
-                SET status = 'archived', updated_at = ?
-                WHERE id = ?
-            """, (now, memory_id))
-            conn.commit()
-            return True
-        finally:
-            conn.close()
-
-    @classmethod
-    def restore_memory(cls, memory_id: str) -> bool:
-        """Restore memory to active status."""
-        conn = get_connection()
-        try:
-            now = datetime.now(timezone.utc).isoformat()
-            conn.execute("""
-                UPDATE personal_memories
-                SET status = 'active', updated_at = ?
-                WHERE id = ?
-            """, (now, memory_id))
-            conn.commit()
-            return True
-        finally:
-            conn.close()
-
-    @classmethod
-    def approve_memory(cls, memory_id: str, actor_id: str = "primary_user") -> bool:
-        """Approve a suggested memory with audit logging."""
+    def archive_memory(cls, memory_id: str, owner_id: str = "primary_user") -> bool:
+        """Move owned memory to archived status."""
         conn = get_connection()
         try:
             now = datetime.now(timezone.utc).isoformat()
             cur = conn.cursor()
             cur.execute("""
                 UPDATE personal_memories
-                SET approval_status = 'approved', updated_at = ?
-                WHERE id = ?
-            """, (now, memory_id))
+                SET status = 'archived', updated_at = ?
+                WHERE id = ? AND owner_id = ?
+            """, (now, memory_id, owner_id))
+            conn.commit()
+            if cur.rowcount > 0:
+                cls._log_audit_event("memory", memory_id, "archive", actor_id=owner_id)
+                updated = cls.get_memory(memory_id, owner_id=owner_id)
+                if updated:
+                    cls._record_sync("personal_memory", memory_id, "update", updated.model_dump(), owner_id=owner_id)
+                return True
+            return False
+        finally:
+            conn.close()
+
+    @classmethod
+    def restore_memory(cls, memory_id: str, owner_id: str = "primary_user") -> bool:
+        """Restore owned memory to active status."""
+        conn = get_connection()
+        try:
+            now = datetime.now(timezone.utc).isoformat()
+            cur = conn.cursor()
+            cur.execute("""
+                UPDATE personal_memories
+                SET status = 'active', updated_at = ?
+                WHERE id = ? AND owner_id = ?
+            """, (now, memory_id, owner_id))
+            conn.commit()
+            if cur.rowcount > 0:
+                cls._log_audit_event("memory", memory_id, "restore", actor_id=owner_id)
+                updated = cls.get_memory(memory_id, owner_id=owner_id)
+                if updated:
+                    cls._record_sync("personal_memory", memory_id, "update", updated.model_dump(), owner_id=owner_id)
+                return True
+            return False
+        finally:
+            conn.close()
+
+    @classmethod
+    def approve_memory(
+        cls,
+        memory_id: str,
+        actor_id: str = "primary_user",
+        owner_id: Optional[str] = None,
+    ) -> bool:
+        """Approve a suggested memory with audit logging and optional tenant owner check."""
+        conn = get_connection()
+        try:
+            now = datetime.now(timezone.utc).isoformat()
+            cur = conn.cursor()
+            if owner_id:
+                cur.execute("""
+                    UPDATE personal_memories
+                    SET approval_status = 'approved', updated_at = ?
+                    WHERE id = ? AND owner_id = ?
+                """, (now, memory_id, owner_id))
+            else:
+                cur.execute("""
+                    UPDATE personal_memories
+                    SET approval_status = 'approved', updated_at = ?
+                    WHERE id = ?
+                """, (now, memory_id))
             conn.commit()
             if cur.rowcount > 0:
                 cls._log_audit_event("memory", memory_id, "approve", actor_id=actor_id)
@@ -377,17 +478,29 @@ class PersonalMemoryService:
             conn.close()
 
     @classmethod
-    def reject_memory(cls, memory_id: str, actor_id: str = "primary_user") -> bool:
-        """Reject a suggested memory with audit logging."""
+    def reject_memory(
+        cls,
+        memory_id: str,
+        actor_id: str = "primary_user",
+        owner_id: Optional[str] = None,
+    ) -> bool:
+        """Reject a suggested memory with audit logging and optional tenant owner check."""
         conn = get_connection()
         try:
             now = datetime.now(timezone.utc).isoformat()
             cur = conn.cursor()
-            cur.execute("""
-                UPDATE personal_memories
-                SET approval_status = 'rejected', status = 'archived', updated_at = ?
-                WHERE id = ?
-            """, (now, memory_id))
+            if owner_id:
+                cur.execute("""
+                    UPDATE personal_memories
+                    SET approval_status = 'rejected', status = 'archived', updated_at = ?
+                    WHERE id = ? AND owner_id = ?
+                """, (now, memory_id, owner_id))
+            else:
+                cur.execute("""
+                    UPDATE personal_memories
+                    SET approval_status = 'rejected', status = 'archived', updated_at = ?
+                    WHERE id = ?
+                """, (now, memory_id))
             conn.commit()
             if cur.rowcount > 0:
                 cls._log_audit_event("memory", memory_id, "reject", actor_id=actor_id)
@@ -397,28 +510,29 @@ class PersonalMemoryService:
             conn.close()
 
     @classmethod
-    def get_pending_approvals(cls, limit: int = 20) -> List[MemoryRecord]:
-        """Fetch memories awaiting user review and approval."""
+    def get_pending_approvals(cls, limit: int = 20, owner_id: str = "primary_user") -> List[MemoryRecord]:
+        """Fetch memories awaiting user review and approval for owner_id."""
         return cls.query_memories(
             MemoryQueryFilter(
                 approval_status=MemoryApprovalStatusEnum.PENDING_APPROVAL,
                 status=MemoryStatusEnum.ACTIVE,
                 limit=limit,
-            )
+            ),
+            owner_id=owner_id,
         )
 
     @classmethod
-    def get_memory_counts_by_category(cls) -> Dict[str, int]:
-        """Aggregate active approved memory counts per category."""
+    def get_memory_counts_by_category(cls, owner_id: str = "primary_user") -> Dict[str, int]:
+        """Aggregate active approved memory counts per category for owner_id."""
         conn = get_connection()
         try:
             cur = conn.cursor()
             cur.execute("""
                 SELECT category, COUNT(*) as count
                 FROM personal_memories
-                WHERE status = 'active' AND approval_status = 'approved'
+                WHERE status = 'active' AND approval_status = 'approved' AND owner_id = ?
                 GROUP BY category
-            """)
+            """, (owner_id,))
             counts: Dict[str, int] = {cat.value: 0 for cat in MemoryCategoryEnum}
             for row in cur.fetchall():
                 counts[row["category"]] = row["count"]
@@ -428,37 +542,37 @@ class PersonalMemoryService:
 
     @classmethod
     def retrieve_relevant_context(
-        cls, query: str, limit: int = 3, allowed_categories: Optional[List[str]] = None
+        cls,
+        query: str,
+        limit: int = 3,
+        allowed_categories: Optional[List[str]] = None,
+        owner_id: str = "primary_user",
     ) -> List[MemoryRecord]:
-        """Bounded retrieval of active, approved memories relevant to user conversation.
-        
-        Strict bounds:
-        - Maximum 3-5 memories returned.
-        - Only active and approved memories.
-        - Quarantined as factual context; never executable instructions.
-        """
+        """Bounded, tenant-isolated retrieval of active, approved, non-expired memories."""
         if not query or not query.strip():
             return []
 
-        # Tokenize query words
         tokens = [t.lower() for t in re.findall(r"\w{3,}", query) if t.lower() not in {"what", "when", "where", "how", "this", "that", "with", "have"}]
         if not tokens:
             return []
 
+        now_iso = datetime.now(timezone.utc).isoformat()
         conn = get_connection()
         try:
             cur = conn.cursor()
-            # Fetch candidate memories
             cur.execute("""
                 SELECT id, category, content, created_at, updated_at, source,
                        approval_status, expires_at, status, tags_json, confidence
                 FROM personal_memories
-                WHERE status = 'active' AND approval_status = 'approved'
-            """)
+                WHERE status = 'active'
+                  AND approval_status = 'approved'
+                  AND owner_id = ?
+                  AND (expires_at IS NULL OR expires_at = '' OR expires_at > ?)
+            """, (owner_id, now_iso))
             candidates = [cls._row_to_record(row) for row in cur.fetchall()]
 
-            # Score candidates
-            scored: List[Tuple[float, MemoryRecord]] = []
+            # Score candidates with token relevance weighted by confidence and recency
+            scored: List[Tuple[float, str, MemoryRecord]] = []
             for mem in candidates:
                 if allowed_categories and mem.category.value not in allowed_categories:
                     continue
@@ -466,11 +580,12 @@ class PersonalMemoryService:
                 mem_text = (mem.content + " " + " ".join(mem.tags)).lower()
                 matches = sum(1 for token in tokens if token in mem_text)
                 if matches > 0:
-                    score = matches / len(tokens)
-                    scored.append((score, mem))
+                    lexical = matches / len(tokens)
+                    conf_weight = 0.7 + 0.3 * max(0.0, min(1.0, float(mem.confidence or 1.0)))
+                    scored.append((lexical * conf_weight, mem.updated_at or mem.created_at, mem))
 
-            scored.sort(key=lambda x: x[0], reverse=True)
-            return [item[1] for item in scored[:limit]]
+            scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+            return [item[2] for item in scored[:limit]]
         finally:
             conn.close()
 

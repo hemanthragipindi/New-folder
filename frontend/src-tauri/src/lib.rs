@@ -5,7 +5,7 @@ pub mod updater;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use runtime_manager::{RuntimeManager, UnifiedRuntimeStatus};
 
 pub static IS_EXITING: AtomicBool = AtomicBool::new(false);
@@ -145,12 +145,14 @@ fn set_always_on_top(
 }
 
 #[tauri::command]
-async fn check_backend_status() -> Result<bool, String> {
+async fn check_backend_status(caller: WebviewWindow) -> Result<bool, String> {
+    verify_caller(&caller)?;
     Ok(backend::is_backend_alive().await)
 }
 
 #[tauri::command]
-fn get_runtime_status() -> Result<UnifiedRuntimeStatus, String> {
+fn get_runtime_status(caller: WebviewWindow) -> Result<UnifiedRuntimeStatus, String> {
+    verify_caller(&caller)?;
     Ok(RuntimeManager::get_status())
 }
 
@@ -171,7 +173,8 @@ fn get_runtime_diagnostics(caller: WebviewWindow) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn get_app_version() -> Result<String, String> {
+fn get_app_version(caller: WebviewWindow) -> Result<String, String> {
+    verify_caller(&caller)?;
     Ok(env!("CARGO_PKG_VERSION").to_string())
 }
 
@@ -280,12 +283,23 @@ pub fn run() {
             // Initialize tray menu and icon
             let _ = tray::setup_tray(app.handle())?;
 
-            // Register global shortcut: Alt + Space to toggle assistant orb
+            // Register global shortcut: Alt + Space to toggle assistant orb (Pressed only so KeyUp doesn't immediately close it)
             let app_handle = app.handle().clone();
             if let Ok(shortcut) = "Alt+Space".parse::<Shortcut>() {
-                let _ = app.global_shortcut().on_shortcut(shortcut, move |_app, _shortcut, _event| {
-                    let _ = toggle_assistant_window_internal(&app_handle);
-                });
+                match app.global_shortcut().on_shortcut(shortcut, move |_app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        let _ = toggle_assistant_window_internal(&app_handle);
+                    }
+                }) {
+                    Ok(_) => runtime_manager::RuntimeLogger::log(
+                        "DESKTOP",
+                        "Global shortcut 'Alt+Space' registered successfully.",
+                    ),
+                    Err(err) => runtime_manager::RuntimeLogger::log(
+                        "DESKTOP",
+                        &format!("WARNING: Failed to register global shortcut 'Alt+Space': {}", err),
+                    ),
+                }
             }
 
             // Start Local Windows Agent + Cloud Health check (without Ollama)

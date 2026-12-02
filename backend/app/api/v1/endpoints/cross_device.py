@@ -12,6 +12,8 @@ Security Controls Enforced:
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 
+from app.api.v1.endpoints.auth import inspect_auth_header
+from app.config import get_settings
 from app.core.logging import get_logger
 from app.core.security import (
     authenticated_sync_limiter,
@@ -46,75 +48,154 @@ router = APIRouter()
 
 
 # -----------------------------------------------------------------------------
-# 1. Device Pairing Administrative Endpoints (Strict Loopback / Desktop Only)
+# 1. Device Pairing Administrative Endpoints (Desktop Loopback or Signed-in Cloud Owner)
 # -----------------------------------------------------------------------------
+
+async def resolve_desktop_pairing_actor(
+    request: Request,
+    authorization: Optional[str] = Header(None),
+) -> str:
+    """Authorize Windows Desktop pairing controls via signed-in user token or local desktop loopback."""
+    auth_state, user_ctx = inspect_auth_header(authorization)
+    if auth_state == "invalid":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Desktop session expired or invalid.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if user_ctx:
+        if user_ctx.get("auth_kind") == "device":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Linked companion devices cannot administer desktop pairing.",
+            )
+        return str(user_ctx["user_id"])
+
+    settings = get_settings()
+    if settings.is_cloud_deployment:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sign into your HEVIKA account on Desktop to manage cloud device pairing.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    enforce_loopback_only(request)
+    return "primary_user"
+
 
 @router.post(
     "/pairing/start",
     response_model=BaseResponse[PairingStartResponse],
-    dependencies=[Depends(enforce_loopback_only)],
     summary="Start Pairing Ceremony (Desktop Only)",
 )
-async def start_pairing_ceremony() -> BaseResponse[PairingStartResponse]:
+async def start_pairing_ceremony(
+    actor_id: str = Depends(resolve_desktop_pairing_actor),
+) -> BaseResponse[PairingStartResponse]:
     """Start a pairing ceremony on Windows desktop, generating single-use PIN and QR token."""
-    res = DevicePairingService.start_pairing_session()
+    res = DevicePairingService.start_pairing_session(owner_id=actor_id)
     return BaseResponse(data=res)
 
 
 @router.get(
     "/pairing/pending",
     response_model=BaseResponse[List[PendingPairingRequest]],
-    dependencies=[Depends(enforce_loopback_only)],
     summary="List Pending Pairing Requests (Desktop Only)",
 )
-async def list_pending_pairing_requests() -> BaseResponse[List[PendingPairingRequest]]:
+async def list_pending_pairing_requests(
+    actor_id: str = Depends(resolve_desktop_pairing_actor),
+) -> BaseResponse[List[PendingPairingRequest]]:
     """List pending pairing requests waiting for desktop confirmation."""
-    pending = DevicePairingService.get_pending_requests()
+    pending = DevicePairingService.get_pending_requests(owner_id=actor_id)
     return BaseResponse(data=pending)
 
 
 @router.post(
     "/pairing/approve",
     response_model=BaseResponse[Dict[str, Any]],
-    dependencies=[Depends(enforce_loopback_only)],
     summary="Approve or Reject Pairing (Desktop Only)",
 )
-async def decide_pairing_request(decision: PairingDecisionRequest) -> BaseResponse[Dict[str, Any]]:
+async def decide_pairing_request(
+    decision: PairingDecisionRequest,
+    actor_id: str = Depends(resolve_desktop_pairing_actor),
+) -> BaseResponse[Dict[str, Any]]:
     """Windows desktop user approves or rejects an incoming pairing request."""
     success, message = DevicePairingService.decide_pairing(
         session_id=decision.session_id,
         approved=decision.approved,
         permissions=decision.permissions,
+        owner_id=actor_id,
     )
     if not success:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message)
+        code = status.HTTP_403_FORBIDDEN if "Access denied" in message else status.HTTP_400_BAD_REQUEST
+        raise HTTPException(status_code=code, detail=message)
     return BaseResponse(data={"message": message, "approved": decision.approved})
+
+
+@router.post(
+    "/pairing/cancel/{session_id}",
+    response_model=BaseResponse[Dict[str, Any]],
+    summary="Cancel Active Pairing Ceremony (Desktop Only)",
+)
+async def cancel_pairing_request(
+    session_id: str,
+    actor_id: str = Depends(resolve_desktop_pairing_actor),
+) -> BaseResponse[Dict[str, Any]]:
+    """Cancel an open pending pairing request or QR code on desktop."""
+    success, message = DevicePairingService.cancel_pairing_session(session_id=session_id, owner_id=actor_id)
+    if not success:
+        code = status.HTTP_403_FORBIDDEN if "Access denied" in message else status.HTTP_404_NOT_FOUND
+        raise HTTPException(status_code=code, detail=message)
+    return BaseResponse(data={"message": message, "session_id": session_id})
 
 
 @router.get(
     "/pairing/devices",
     response_model=BaseResponse[List[PairedDeviceItem]],
-    dependencies=[Depends(enforce_loopback_only)],
     summary="List Paired Devices (Desktop Only)",
 )
-async def list_paired_devices() -> BaseResponse[List[PairedDeviceItem]]:
-    """List all paired companion devices on desktop."""
-    devices = DevicePairingService.list_paired_devices()
+async def list_paired_devices(
+    actor_id: str = Depends(resolve_desktop_pairing_actor),
+) -> BaseResponse[List[PairedDeviceItem]]:
+    """List all paired companion devices owned by current desktop account."""
+    devices = DevicePairingService.list_paired_devices(owner_id=actor_id)
     return BaseResponse(data=devices)
 
 
 @router.delete(
     "/pairing/devices/{device_id}",
     response_model=BaseResponse[Dict[str, Any]],
-    dependencies=[Depends(enforce_loopback_only)],
     summary="Revoke Paired Device (Desktop Only)",
 )
-async def revoke_paired_device(device_id: str) -> BaseResponse[Dict[str, Any]]:
+async def revoke_paired_device(
+    device_id: str,
+    actor_id: str = Depends(resolve_desktop_pairing_actor),
+) -> BaseResponse[Dict[str, Any]]:
     """Revoke a paired device, instantly terminating its access."""
-    success = DevicePairingService.revoke_device(device_id)
+    success = DevicePairingService.revoke_device(device_id, owner_id=actor_id)
     if not success:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
     return BaseResponse(data={"message": f"Device {device_id} revoked successfully."})
+
+
+@router.get(
+    "/pairing/device",
+    response_model=BaseResponse[Dict[str, Any]],
+    summary="Get Current Authenticated Paired Device Info",
+)
+async def get_current_paired_device_info(
+    auth_device: Dict[str, Any] = Depends(get_authenticated_device),
+) -> BaseResponse[Dict[str, Any]]:
+    """Verify current paired device token and return linked device metadata & permissions."""
+    return BaseResponse(
+        data={
+            "device_id": auth_device["id"],
+            "device_name": auth_device["device_name"],
+            "device_type": auth_device["device_type"],
+            "status": auth_device["status"],
+            "owner_id": auth_device.get("owner_id") or "primary_user",
+            "permissions": auth_device.get("permissions", {}),
+            "ip_address": auth_device.get("ip_address"),
+        }
+    )
 
 
 @router.post(
@@ -129,6 +210,7 @@ async def rotate_paired_device_token(
     
     Invalidates previous token hash and delivers a fresh single-use bearer token.
     """
+    enforce_device_rate_limit(authenticated_sync_limiter, "rotate_token", max_requests=10, window_seconds=60)(auth_device)
     device_id = auth_device["id"]
     success, message, new_token = DevicePairingService.rotate_device_token(device_id)
     if not success or not new_token:
@@ -229,9 +311,14 @@ async def pull_sync_changes(
     """
     verify_device_ownership(auth_device, device_id)
     enforce_device_rate_limit(authenticated_sync_limiter, "sync_pull", max_requests=120, window_seconds=60)(auth_device)
-    # Use authenticated device ID to prevent echo mutations
     effective_device_id = auth_device["id"]
-    res = CrossDeviceSyncService.pull_changes(since_timestamp=since, limit=limit, device_id=effective_device_id)
+    owner_id = auth_device.get("owner_id") or "primary_user"
+    res = CrossDeviceSyncService.pull_changes(
+        since_timestamp=since,
+        limit=limit,
+        device_id=effective_device_id,
+        owner_id=owner_id,
+    )
     return BaseResponse(data=res)
 
 
@@ -251,9 +338,10 @@ async def push_sync_changes(
     """
     verify_device_ownership(auth_device, request.device_id)
     enforce_device_rate_limit(authenticated_sync_limiter, "sync_push", max_requests=120, window_seconds=60)(auth_device)
-    # Ensure request records carry authenticated device identity
+    # Ensure request records carry authenticated device identity and owner scope
     request.device_id = auth_device["id"]
-    res = CrossDeviceSyncService.push_changes(request)
+    owner_id = auth_device.get("owner_id") or "primary_user"
+    res = CrossDeviceSyncService.push_changes(request, owner_id=owner_id)
     return BaseResponse(data=res)
 
 
@@ -305,14 +393,15 @@ async def get_workflows_for_companion(
     
     Requires workflows_view capability on authenticated device.
     """
-    if not auth_device.get("permissions", {}).get("workflows_view", True):
+    if not auth_device.get("permissions", {}).get("workflows_view", False):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: This paired device does not have permission to view workflows.",
         )
     enforce_device_rate_limit(authenticated_workflow_limiter, "workflows_view", max_requests=60, window_seconds=60)(auth_device)
 
-    data = CrossDeviceSyncService.get_workflows_for_mobile(limit=limit)
+    owner_id = auth_device.get("owner_id") or "primary_user"
+    data = CrossDeviceSyncService.get_workflows_for_mobile(limit=limit, owner_id=owner_id)
     return BaseResponse(data=data)
 
 
@@ -330,7 +419,7 @@ async def submit_remote_workflow_decision(
     
     Requires workflows_approve capability and verified device ownership.
     """
-    if not auth_device.get("permissions", {}).get("workflows_approve", True):
+    if not auth_device.get("permissions", {}).get("workflows_approve", False):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: This paired device does not have permission to approve workflows.",

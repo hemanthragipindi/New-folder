@@ -55,6 +55,7 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=10000, description="User prompt text")
     conversation_id: Optional[str] = Field(None, description="Target conversation ID (creates new if omitted)")
     model: Optional[str] = Field(None, description="Optional override model name")
+    client_message_id: Optional[str] = Field(None, max_length=128, description="Optional client idempotency ID for retry deduplication")
 
 
 class ChatResponse(BaseModel):
@@ -85,7 +86,7 @@ class ModelsListResponse(BaseModel):
 
 
 class AIStatusResponse(BaseModel):
-    """Diagnostic status of the local Ollama connection and model readiness."""
+    """Diagnostic status of the AI provider connection and model readiness."""
 
     is_connected: bool
     ollama_host: str
@@ -94,3 +95,9 @@ class AIStatusResponse(BaseModel):
     installed_models: List[str]
     ollama_version: Optional[str] = None
     guidance: Optional[str] = None
+    provider: str = "ollama"
+    provider_ready: bool = False
+    database_ready: bool = True
+    auth_valid: bool = False
+    auth_status: str = "anonymous"
+    error_code: Optional[str] = None

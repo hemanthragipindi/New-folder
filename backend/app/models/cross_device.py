@@ -122,6 +122,7 @@ class SyncChangeItem(BaseModel):
     data: Dict[str, Any] = Field(default_factory=dict)
     timestamp: str
     source_device_id: Optional[str] = "mobile"
+    idempotency_key: Optional[str] = Field(None, max_length=128)
 
 
 class SyncPushRequest(BaseModel):

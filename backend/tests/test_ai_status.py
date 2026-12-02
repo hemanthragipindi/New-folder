@@ -4,11 +4,26 @@ import pytest
 import httpx
 from unittest.mock import AsyncMock, patch
 
+from app.config import get_settings
 from app.models.ai import ModelInfo
 
 
+@pytest.fixture
+def ollama_mode():
+    """Temporarily configure AI_PROVIDER='ollama' cleanly for Ollama-specific unit tests."""
+    settings = get_settings()
+    orig_provider, orig_key = settings.AI_PROVIDER, settings.GROQ_API_KEY
+    settings.AI_PROVIDER = "ollama"
+    settings.GROQ_API_KEY = None
+    try:
+        yield settings
+    finally:
+        settings.AI_PROVIDER = orig_provider
+        settings.GROQ_API_KEY = orig_key
+
+
 @pytest.mark.asyncio
-async def test_ai_status_when_ollama_offline(async_client: httpx.AsyncClient) -> None:
+async def test_ai_status_when_ollama_offline(async_client: httpx.AsyncClient, ollama_mode) -> None:
     """When Ollama is unreachable, return is_connected=False with guidance."""
     with patch("app.services.ollama_service.OllamaService.check_connection", new_callable=AsyncMock) as mock_conn:
         mock_conn.return_value = (False, None)
@@ -23,7 +38,7 @@ async def test_ai_status_when_ollama_offline(async_client: httpx.AsyncClient) ->
 
 
 @pytest.mark.asyncio
-async def test_ai_status_when_ollama_online_and_model_ready(async_client: httpx.AsyncClient) -> None:
+async def test_ai_status_when_ollama_online_and_model_ready(async_client: httpx.AsyncClient, ollama_mode) -> None:
     """When Ollama is online and default model is present, return model_available=True."""
     with patch("app.services.ollama_service.OllamaService.check_connection", new_callable=AsyncMock) as mock_conn, \
          patch("app.services.ollama_service.OllamaService.get_installed_models", new_callable=AsyncMock) as mock_models:
@@ -43,7 +58,7 @@ async def test_ai_status_when_ollama_online_and_model_ready(async_client: httpx.
 
 
 @pytest.mark.asyncio
-async def test_ai_status_when_model_is_missing(async_client: httpx.AsyncClient) -> None:
+async def test_ai_status_when_model_is_missing(async_client: httpx.AsyncClient, ollama_mode) -> None:
     """When Ollama is online but target model is missing, return model_available=False + pull command."""
     with patch("app.services.ollama_service.OllamaService.check_connection", new_callable=AsyncMock) as mock_conn, \
          patch("app.services.ollama_service.OllamaService.get_installed_models", new_callable=AsyncMock) as mock_models:
@@ -62,7 +77,7 @@ async def test_ai_status_when_model_is_missing(async_client: httpx.AsyncClient) 
 
 
 @pytest.mark.asyncio
-async def test_get_ai_models_list(async_client: httpx.AsyncClient) -> None:
+async def test_get_ai_models_list(async_client: httpx.AsyncClient, ollama_mode) -> None:
     """Verify listing locally installed models."""
     with patch("app.services.ollama_service.OllamaService.get_installed_models", new_callable=AsyncMock) as mock_models:
         mock_models.return_value = [

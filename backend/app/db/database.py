@@ -12,6 +12,7 @@ from app.core.logging import get_logger
 logger = get_logger("hevika.db")
 _init_lock = threading.Lock()
 _initialized = False
+_initialized_target: Optional[str] = None
 
 # PostgreSQL Connection Pool Globals
 _pg_pool: Optional[Any] = None
@@ -180,6 +181,19 @@ def get_postgres_connection(database_url: str) -> PostgresConnectionAdapter:
     return PostgresConnectionAdapter(raw_conn, pool)
 
 
+def close_postgres_pool() -> None:
+    """Close all pooled PostgreSQL connections cleanly on shutdown."""
+    global _pg_pool
+    with _pg_pool_lock:
+        if _pg_pool is not None:
+            try:
+                _pg_pool.closeall()
+            except Exception as exc:
+                logger.warning(f"Error closing PostgreSQL pool: {exc}")
+            finally:
+                _pg_pool = None
+
+
 def get_db_path() -> Path:
     """Resolve database path relative to project root or Windows %APPDATA% in desktop/frozen mode."""
     import sys
@@ -210,32 +224,66 @@ def get_db_path() -> Path:
 
 def get_connection(db_path: Optional[Path] = None):
     """Return a configured database connection (Neon PostgreSQL pool or local SQLite)."""
-    global _initialized
+    global _initialized, _initialized_target
     settings = get_settings()
 
     if settings.DATABASE_URL:
-        if not _initialized:
+        target_key = f"pg:{settings.DATABASE_URL}"
+        if not _initialized or _initialized_target != target_key:
             with _init_lock:
-                if not _initialized:
+                if not _initialized or _initialized_target != target_key:
                     init_db()
                     _initialized = True
+                    _initialized_target = target_key
         return get_postgres_connection(settings.DATABASE_URL)
 
     target_path = db_path or get_db_path()
-    if not _initialized:
+    target_key = f"sqlite:{target_path}"
+    if not _initialized or _initialized_target != target_key:
         with _init_lock:
-            if not _initialized:
+            if not _initialized or _initialized_target != target_key:
                 init_db(target_path)
                 _initialized = True
+                _initialized_target = target_key
 
-    conn = sqlite3.connect(str(target_path), check_same_thread=False)
+    conn = sqlite3.connect(str(target_path), timeout=15.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 5000;")
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute("PRAGMA journal_mode = WAL;")
     conn.execute("PRAGMA synchronous = NORMAL;")
     conn.execute("PRAGMA cache_size = -64000;")
     conn.execute("PRAGMA temp_store = MEMORY;")
     return conn
+
+
+def begin_immediate_transaction(conn: Any) -> None:
+    """Start an immediate write-serialized transaction on SQLite or ensure active transaction on Postgres."""
+    if isinstance(conn, PostgresConnectionAdapter):
+        return
+    if getattr(conn, "in_transaction", False):
+        conn.commit()
+    conn.execute("BEGIN IMMEDIATE;")
+
+
+def check_database_health() -> bool:
+    """Verify active SQLite or PostgreSQL database connectivity with a minimal SELECT 1 probe."""
+    conn = None
+    try:
+        conn = get_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT 1;")
+        row = cur.fetchone()
+        return row is not None
+    except Exception as err:
+        logger.warning(f"Database health probe failed: {err}")
+        return False
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 def init_db(db_path: Optional[Path] = None) -> None:
@@ -275,7 +323,8 @@ def _init_postgres_db(database_url: str) -> None:
                 actor_id TEXT NOT NULL,
                 actor_type TEXT NOT NULL,
                 details_json TEXT,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
         conn.execute("""
@@ -285,7 +334,8 @@ def _init_postgres_db(database_url: str) -> None:
                 role TEXT NOT NULL,
                 content TEXT NOT NULL,
                 created_at TEXT NOT NULL,
-                tokens INTEGER
+                tokens INTEGER,
+                client_message_id TEXT
             );
         """)
         conn.execute("""
@@ -297,7 +347,8 @@ def _init_postgres_db(database_url: str) -> None:
                 type TEXT NOT NULL DEFAULT 'info',
                 is_read INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
-                metadata_json TEXT
+                metadata_json TEXT,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
         conn.execute("""
@@ -362,7 +413,8 @@ def _init_postgres_db(database_url: str) -> None:
                 personalization_enabled INTEGER NOT NULL DEFAULT 1,
                 memory_retrieval_enabled INTEGER NOT NULL DEFAULT 1,
                 active_memory_categories_json TEXT NOT NULL DEFAULT '["personal_facts", "preferences", "projects", "education"]',
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
         conn.execute("""
@@ -374,12 +426,14 @@ def _init_postgres_db(database_url: str) -> None:
                 priority TEXT NOT NULL DEFAULT 'medium',
                 status TEXT NOT NULL DEFAULT 'todo',
                 created_at TEXT NOT NULL,
+                updated_at TEXT,
                 due_date TEXT,
                 reminder_date TEXT,
                 completed_at TEXT,
                 project_id TEXT,
                 project_name TEXT,
-                recurrence_rule TEXT
+                recurrence_rule TEXT,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
         conn.execute("""
@@ -393,7 +447,9 @@ def _init_postgres_db(database_url: str) -> None:
                 status TEXT NOT NULL DEFAULT 'pending',
                 recurrence_rule TEXT,
                 dispatched_at TEXT,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                updated_at TEXT,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
         conn.execute("""
@@ -410,7 +466,8 @@ def _init_postgres_db(database_url: str) -> None:
                 reminder_minutes_before INTEGER,
                 task_id TEXT,
                 created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
         conn.execute("""
@@ -425,7 +482,8 @@ def _init_postgres_db(database_url: str) -> None:
                 last_synced_at TEXT,
                 error_details TEXT,
                 created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
         conn.execute("""
@@ -597,7 +655,8 @@ def _init_postgres_db(database_url: str) -> None:
                 status TEXT NOT NULL DEFAULT 'pending',
                 expires_at TEXT NOT NULL,
                 created_at TEXT NOT NULL,
-                client_metadata_json TEXT DEFAULT '{}'
+                client_metadata_json TEXT DEFAULT '{}',
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
         conn.execute("""
@@ -608,7 +667,9 @@ def _init_postgres_db(database_url: str) -> None:
                 operation TEXT NOT NULL,
                 data_json TEXT,
                 timestamp TEXT NOT NULL,
-                source_device_id TEXT NOT NULL DEFAULT 'desktop'
+                source_device_id TEXT NOT NULL DEFAULT 'desktop',
+                owner_id TEXT NOT NULL DEFAULT 'primary_user',
+                idempotency_key TEXT
             );
         """)
         conn.execute("""
@@ -684,26 +745,139 @@ def _init_postgres_db(database_url: str) -> None:
                 updated_by TEXT
             );
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS admin_users (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+                role TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                granted_by TEXT,
+                notes TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS admin_sessions (
+                id TEXT PRIMARY KEY,
+                admin_id TEXT NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL UNIQUE,
+                ip_address TEXT,
+                user_agent TEXT,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                last_used_at TEXT NOT NULL,
+                revoked_at TEXT
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS access_codes (
+                id TEXT PRIMARY KEY,
+                code_hash TEXT NOT NULL UNIQUE,
+                code_prefix TEXT NOT NULL,
+                batch_id TEXT,
+                purpose TEXT NOT NULL DEFAULT 'subscription',
+                tier TEXT NOT NULL DEFAULT 'pro',
+                entitlements_json TEXT NOT NULL DEFAULT '[]',
+                description TEXT,
+                max_uses INTEGER NOT NULL DEFAULT 1,
+                uses_count INTEGER NOT NULL DEFAULT 0,
+                expires_at TEXT,
+                revoked_at TEXT,
+                revoked_by TEXT,
+                revoked_reason TEXT,
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS access_code_redemptions (
+                id TEXT PRIMARY KEY,
+                code_id TEXT NOT NULL REFERENCES access_codes(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                tier TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'redeemed',
+                ip_address TEXT,
+                redeemed_at TEXT NOT NULL,
+                UNIQUE (code_id, user_id)
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS user_entitlements (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                tier TEXT NOT NULL,
+                features_json TEXT NOT NULL DEFAULT '[]',
+                source_type TEXT NOT NULL DEFAULT 'access_code',
+                source_code_id TEXT REFERENCES access_codes(id) ON DELETE SET NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                granted_at TEXT NOT NULL,
+                expires_at TEXT,
+                revoked_at TEXT,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS admin_audit_logs (
+                id TEXT PRIMARY KEY,
+                actor_admin_id TEXT,
+                actor_user_id TEXT,
+                actor_email TEXT,
+                actor_role TEXT,
+                action TEXT NOT NULL,
+                target_type TEXT NOT NULL,
+                target_id TEXT,
+                success INTEGER NOT NULL DEFAULT 1,
+                details_json TEXT NOT NULL DEFAULT '{}',
+                ip_address TEXT,
+                created_at TEXT NOT NULL
+            );
+        """)
 
-        try:
-            conn.execute("ALTER TABLE paired_devices ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';")
-        except Exception:
-            pass
+        pg_migrations = [
+            "ALTER TABLE paired_devices ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE pairing_sessions ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE personal_data_audit_log ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE messages ADD COLUMN IF NOT EXISTS client_message_id TEXT;",
+            "ALTER TABLE notifications ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE personal_profile ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE personal_tasks ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE personal_tasks ADD COLUMN IF NOT EXISTS updated_at TEXT;",
+            "ALTER TABLE scheduled_reminders ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE scheduled_reminders ADD COLUMN IF NOT EXISTS updated_at TEXT;",
+            "ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE connected_services ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE sync_change_log ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE sync_change_log ADD COLUMN IF NOT EXISTS idempotency_key TEXT;",
+            "ALTER TABLE access_codes ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'subscription';",
+        ]
+        for mig in pg_migrations:
+            try:
+                conn.execute(mig)
+            except Exception:
+                pass
 
         # Performance Indexes
         indexes = [
             "CREATE INDEX IF NOT EXISTS idx_personal_audit_created ON personal_data_audit_log(created_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_messages_conversation_id ON messages(conversation_id, created_at);",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_conv_client_msg ON messages(conversation_id, client_message_id) WHERE client_message_id IS NOT NULL;",
             "CREATE INDEX IF NOT EXISTS idx_conversations_updated_at ON conversations(updated_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_conversations_owner_id ON conversations(owner_id, updated_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_action_audit_created_at ON action_audit_log(created_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_memories_status_category ON personal_memories(status, category, approval_status);",
+            "CREATE INDEX IF NOT EXISTS idx_memories_owner_id ON personal_memories(owner_id, status, category);",
             "CREATE INDEX IF NOT EXISTS idx_memories_created_at ON personal_memories(created_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_tasks_status ON personal_tasks(status, due_date);",
+            "CREATE INDEX IF NOT EXISTS idx_tasks_owner_id ON personal_tasks(owner_id, status);",
             "CREATE INDEX IF NOT EXISTS idx_tasks_created_at ON personal_tasks(created_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_reminders_status_remind_at ON scheduled_reminders(status, remind_at);",
+            "CREATE INDEX IF NOT EXISTS idx_reminders_owner_id ON scheduled_reminders(owner_id, status);",
             "CREATE INDEX IF NOT EXISTS idx_events_start_time ON calendar_events(start_time, end_time);",
+            "CREATE INDEX IF NOT EXISTS idx_events_owner_id ON calendar_events(owner_id, start_time);",
             "CREATE INDEX IF NOT EXISTS idx_workflows_status ON workflows(status, updated_at DESC);",
             "CREATE INDEX IF NOT EXISTS idx_workflow_steps_wf_status ON workflow_steps(workflow_id, step_number, status);",
             "CREATE INDEX IF NOT EXISTS idx_workflow_executions_wf ON workflow_executions(workflow_id, created_at DESC);",
@@ -713,38 +887,32 @@ def _init_postgres_db(database_url: str) -> None:
             "CREATE INDEX IF NOT EXISTS idx_pairing_sessions_code ON pairing_sessions(session_code, status);",
             "CREATE INDEX IF NOT EXISTS idx_pairing_sessions_token ON pairing_sessions(qr_token, status);",
             "CREATE INDEX IF NOT EXISTS idx_sync_log_timestamp ON sync_change_log(timestamp DESC);",
+            "CREATE INDEX IF NOT EXISTS idx_sync_log_owner_ts ON sync_change_log(owner_id, timestamp ASC);",
             "CREATE INDEX IF NOT EXISTS idx_sync_log_entity ON sync_change_log(entity_type, entity_id);",
+            "CREATE INDEX IF NOT EXISTS idx_sync_log_idempotency ON sync_change_log(owner_id, idempotency_key) WHERE idempotency_key IS NOT NULL;",
             "CREATE INDEX IF NOT EXISTS idx_user_sessions_token ON user_sessions(token_hash);",
             "CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);",
             "CREATE INDEX IF NOT EXISTS idx_registered_devices_user ON registered_devices(user_id);",
+            "CREATE INDEX IF NOT EXISTS idx_admin_users_role ON admin_users(role, is_active);",
+            "CREATE INDEX IF NOT EXISTS idx_admin_sessions_token ON admin_sessions(token_hash);",
+            "CREATE INDEX IF NOT EXISTS idx_admin_sessions_admin ON admin_sessions(admin_id, revoked_at);",
+            "CREATE INDEX IF NOT EXISTS idx_access_codes_status ON access_codes(tier, revoked_at, expires_at);",
+            "CREATE INDEX IF NOT EXISTS idx_access_codes_batch ON access_codes(batch_id, created_at DESC);",
+            "CREATE INDEX IF NOT EXISTS idx_redemptions_user ON access_code_redemptions(user_id, redeemed_at DESC);",
+            "CREATE INDEX IF NOT EXISTS idx_redemptions_code ON access_code_redemptions(code_id, redeemed_at DESC);",
+            "CREATE INDEX IF NOT EXISTS idx_user_entitlements_user ON user_entitlements(user_id, status, expires_at);",
+            "CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_at DESC);",
+            "CREATE INDEX IF NOT EXISTS idx_admin_audit_actor ON admin_audit_logs(actor_admin_id, action);",
         ]
         for idx in indexes:
             conn.execute(idx)
 
-        # Seed initial records safely using ON CONFLICT DO NOTHING
-        now = datetime.now(timezone.utc).isoformat()
-        default_permissions = [
-            ("lan_companion_access", "Local Network (LAN) Companion Access", "Allow paired mobile companion devices on local Wi-Fi to synchronize data", 1),
-            ("app_control", "Application Launch & Management", "Allows HEVIKA to discover installed software, view active processes, and launch applications with user consent.", 1),
-            ("file_search", "File Search & Document Inspection", "Allows searching filenames and previewing supported documents within approved user folders.", 1),
-            ("file_create", "Folder Creation", "Allows HEVIKA to create organized subfolders in approved user workspaces.", 1),
-            ("system_telemetry", "System Resource Telemetry", "Allows reading CPU, RAM, disk, and battery levels for performance monitoring.", 1),
-            ("notifications_send", "Desktop Toast Notifications", "Allows HEVIKA to display native Windows alert banners.", 1),
-            ("personal_memory", "Personal Memory Engine", "Allows storing, retrieving, and updating user preferences and personal facts locally.", 1),
-            ("personal_tasks", "Task & Reminder Management", "Allows creating and managing tasks, deadlines, and Windows alert reminders.", 1),
-            ("personal_calendar", "Calendar Intelligence", "Allows managing events, scheduling meetings, and detecting calendar conflicts.", 1),
-            ("autonomous_workflows", "Autonomous Workflow Orchestration", "Allows HEVIKA to plan, coordinate, and execute multi-step workflows with user confirmation for sensitive actions.", 1),
-            ("workflow_scheduling", "Scheduled & Recurring Workflows", "Allows scheduling recurring automated workflows on specific intervals or timers.", 1),
-            ("device_pairing", "Mobile Device Pairing & Security", "Allows pairing authorized companion Android devices via cryptographically signed tokens.", 1),
-            ("cross_device_sync", "Cross-Device Data Synchronization", "Allows two-way delta synchronization of conversations, tasks, reminders, and memories with paired mobile devices.", 1),
-            ("remote_workflow_approval", "Remote Workflow Approvals", "Allows authorized paired mobile devices to review and approve workflow execution steps remotely.", 1),
-        ]
-        for p_key, p_name, p_desc, p_enabled in default_permissions:
-            conn.execute("""
-                INSERT INTO system_permissions (permission_key, display_name, description, is_enabled, updated_at)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT(permission_key) DO NOTHING
-            """, (p_key, p_name, p_desc, p_enabled, now))
+        conn.commit()
+        _seed_default_permissions_and_directories(conn)
+        _seed_phase6_defaults(conn)
+        _seed_phase7_defaults(conn)
+        _seed_phase8_defaults(conn)
+        _seed_phase9_defaults(conn)
 
         conn.commit()
         logger.info("Neon PostgreSQL schema initialization and seeding complete.")
@@ -781,11 +949,6 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
         except Exception:
             pass
 
-        try:
-            conn.execute("ALTER TABLE personal_memories ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';")
-        except Exception:
-            pass
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS personal_data_audit_log (
                 id TEXT PRIMARY KEY,
@@ -795,7 +958,8 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 actor_id TEXT NOT NULL,
                 actor_type TEXT NOT NULL,
                 details_json TEXT,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
 
@@ -812,6 +976,7 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 content TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 tokens INTEGER,
+                client_message_id TEXT,
                 FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
             );
         """)
@@ -838,7 +1003,8 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 type TEXT NOT NULL DEFAULT 'info',
                 is_read INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
-                metadata_json TEXT
+                metadata_json TEXT,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
 
@@ -910,7 +1076,8 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 expires_at TEXT,
                 status TEXT NOT NULL DEFAULT 'active',
                 tags_json TEXT NOT NULL DEFAULT '[]',
-                confidence REAL NOT NULL DEFAULT 1.0
+                confidence REAL NOT NULL DEFAULT 1.0,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
 
@@ -942,7 +1109,8 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 personalization_enabled INTEGER NOT NULL DEFAULT 1,
                 memory_retrieval_enabled INTEGER NOT NULL DEFAULT 1,
                 active_memory_categories_json TEXT NOT NULL DEFAULT '["personal_facts", "preferences", "projects", "education"]',
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
 
@@ -958,12 +1126,14 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 priority TEXT NOT NULL DEFAULT 'medium',
                 status TEXT NOT NULL DEFAULT 'todo',
                 created_at TEXT NOT NULL,
+                updated_at TEXT,
                 due_date TEXT,
                 reminder_date TEXT,
                 completed_at TEXT,
                 project_id TEXT,
                 project_name TEXT,
-                recurrence_rule TEXT
+                recurrence_rule TEXT,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
 
@@ -988,7 +1158,9 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 status TEXT NOT NULL DEFAULT 'pending',
                 recurrence_rule TEXT,
                 dispatched_at TEXT,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                updated_at TEXT,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
 
@@ -1014,7 +1186,8 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 reminder_minutes_before INTEGER,
                 task_id TEXT,
                 created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
 
@@ -1038,7 +1211,8 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 last_synced_at TEXT,
                 error_details TEXT,
                 created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
 
@@ -1283,7 +1457,8 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 status TEXT NOT NULL DEFAULT 'pending',
                 expires_at TEXT NOT NULL,
                 created_at TEXT NOT NULL,
-                client_metadata_json TEXT DEFAULT '{}'
+                client_metadata_json TEXT DEFAULT '{}',
+                owner_id TEXT NOT NULL DEFAULT 'primary_user'
             );
         """)
 
@@ -1305,7 +1480,9 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 operation TEXT NOT NULL,
                 data_json TEXT,
                 timestamp TEXT NOT NULL,
-                source_device_id TEXT NOT NULL DEFAULT 'desktop'
+                source_device_id TEXT NOT NULL DEFAULT 'desktop',
+                owner_id TEXT NOT NULL DEFAULT 'primary_user',
+                idempotency_key TEXT
             );
         """)
 
@@ -1392,18 +1569,147 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
                 updated_by TEXT
             );
         """)
-        try:
-            conn.execute("ALTER TABLE paired_devices ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';")
-        except Exception:
-            pass
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS admin_users (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+                role TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                granted_by TEXT,
+                notes TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS admin_sessions (
+                id TEXT PRIMARY KEY,
+                admin_id TEXT NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL UNIQUE,
+                ip_address TEXT,
+                user_agent TEXT,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                last_used_at TEXT NOT NULL,
+                revoked_at TEXT
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS access_codes (
+                id TEXT PRIMARY KEY,
+                code_hash TEXT NOT NULL UNIQUE,
+                code_prefix TEXT NOT NULL,
+                batch_id TEXT,
+                purpose TEXT NOT NULL DEFAULT 'subscription',
+                tier TEXT NOT NULL DEFAULT 'pro',
+                entitlements_json TEXT NOT NULL DEFAULT '[]',
+                description TEXT,
+                max_uses INTEGER NOT NULL DEFAULT 1,
+                uses_count INTEGER NOT NULL DEFAULT 0,
+                expires_at TEXT,
+                revoked_at TEXT,
+                revoked_by TEXT,
+                revoked_reason TEXT,
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS access_code_redemptions (
+                id TEXT PRIMARY KEY,
+                code_id TEXT NOT NULL REFERENCES access_codes(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                tier TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'redeemed',
+                ip_address TEXT,
+                redeemed_at TEXT NOT NULL,
+                UNIQUE (code_id, user_id)
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS user_entitlements (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                tier TEXT NOT NULL,
+                features_json TEXT NOT NULL DEFAULT '[]',
+                source_type TEXT NOT NULL DEFAULT 'access_code',
+                source_code_id TEXT REFERENCES access_codes(id) ON DELETE SET NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                granted_at TEXT NOT NULL,
+                expires_at TEXT,
+                revoked_at TEXT,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS admin_audit_logs (
+                id TEXT PRIMARY KEY,
+                actor_admin_id TEXT,
+                actor_user_id TEXT,
+                actor_email TEXT,
+                actor_role TEXT,
+                action TEXT NOT NULL,
+                target_type TEXT NOT NULL,
+                target_id TEXT,
+                success INTEGER NOT NULL DEFAULT 1,
+                details_json TEXT NOT NULL DEFAULT '{}',
+                ip_address TEXT,
+                created_at TEXT NOT NULL
+            );
+        """)
+
+        sqlite_migrations = [
+            "ALTER TABLE personal_memories ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE personal_data_audit_log ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE messages ADD COLUMN client_message_id TEXT;",
+            "ALTER TABLE notifications ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE personal_profile ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE personal_tasks ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE personal_tasks ADD COLUMN updated_at TEXT;",
+            "ALTER TABLE scheduled_reminders ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE scheduled_reminders ADD COLUMN updated_at TEXT;",
+            "ALTER TABLE calendar_events ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE connected_services ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE sync_change_log ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE sync_change_log ADD COLUMN idempotency_key TEXT;",
+            "ALTER TABLE paired_devices ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE pairing_sessions ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
+            "ALTER TABLE access_codes ADD COLUMN purpose TEXT NOT NULL DEFAULT 'subscription';",
+        ]
+        for mig in sqlite_migrations:
+            try:
+                conn.execute(mig)
+            except Exception:
+                pass
         conn.execute("CREATE INDEX IF NOT EXISTS idx_user_sessions_token ON user_sessions(token_hash);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_registered_devices_user ON registered_devices(user_id);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_admin_users_role ON admin_users(role, is_active);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_admin_sessions_token ON admin_sessions(token_hash);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_admin_sessions_admin ON admin_sessions(admin_id, revoked_at);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_access_codes_status ON access_codes(tier, revoked_at, expires_at);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_access_codes_purpose ON access_codes(purpose, revoked_at, expires_at);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_access_codes_batch ON access_codes(batch_id, created_at DESC);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_redemptions_user ON access_code_redemptions(user_id, redeemed_at DESC);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_redemptions_code ON access_code_redemptions(code_id, redeemed_at DESC);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_user_entitlements_user ON user_entitlements(user_id, status, expires_at);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_at DESC);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_admin_audit_actor ON admin_audit_logs(actor_admin_id, action);")
 
         # Performance Indexes for sub-millisecond query execution
         conn.execute("CREATE INDEX IF NOT EXISTS idx_conversations_updated_at ON conversations(updated_at DESC);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_conversations_owner_id ON conversations(owner_id, updated_at DESC);")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_conv_client_msg ON messages(conversation_id, client_message_id) WHERE client_message_id IS NOT NULL;")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_memories_cat_status ON personal_memories(category, status);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_memories_owner_id ON personal_memories(owner_id, status, category);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status_due ON personal_tasks(status, due_date);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_owner_id ON personal_tasks(owner_id, status);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_reminders_owner_id ON scheduled_reminders(owner_id, status);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_events_owner_id ON calendar_events(owner_id, start_time);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sync_log_owner_ts ON sync_change_log(owner_id, timestamp ASC);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sync_log_idempotency ON sync_change_log(owner_id, idempotency_key) WHERE idempotency_key IS NOT NULL;")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_calendar_dates ON calendar_events(start_time, end_time);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_workflow_executions_wf ON workflow_executions(workflow_id, created_at DESC);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_action_audit_type_created ON action_audit_log(action_type, created_at DESC);")
@@ -1623,6 +1929,7 @@ def _seed_phase9_defaults(conn: sqlite3.Connection) -> None:
     now = datetime.now(timezone.utc).isoformat()
 
     phase9_permissions = [
+        ("lan_companion_access", "Local Network (LAN) Companion Access", "Allow paired mobile companion devices on local Wi-Fi to synchronize data", 1),
         ("device_pairing", "Mobile Device Pairing & Security", "Allows pairing authorized companion Android devices via cryptographically signed tokens.", 1),
         ("cross_device_sync", "Cross-Device Data Synchronization", "Allows two-way delta synchronization of conversations, tasks, reminders, and memories with paired mobile devices.", 1),
         ("remote_workflow_approval", "Remote Workflow Approvals", "Allows authorized paired mobile devices to review and approve workflow execution steps remotely.", 1),

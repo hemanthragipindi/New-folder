@@ -31,7 +31,7 @@ export const SystemPage: React.FC = () => {
 
   // Auto-refresh controls
   const [isAutoRefreshActive, setIsAutoRefreshActive] = useState<boolean>(true);
-  const [refreshIntervalSec, setRefreshIntervalSec] = useState<number>(3);
+  const [refreshIntervalSec, setRefreshIntervalSec] = useState<number>(5);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -76,6 +76,7 @@ export const SystemPage: React.FC = () => {
 
     if (isAutoRefreshActive) {
       timerRef.current = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
         fetchTelemetry(false);
       }, refreshIntervalSec * 1000);
     }
@@ -370,7 +371,7 @@ export const SystemPage: React.FC = () => {
                     <Server className="w-4 h-4 text-cyan-400" /> Top Active Processes by Memory
                   </h4>
                   <a
-                    href="#/apps"
+                    href="#/applications"
                     className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors"
                   >
                     <span>View all in Applications</span>

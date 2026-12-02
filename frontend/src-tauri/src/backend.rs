@@ -1,9 +1,12 @@
+use std::collections::hash_map::RandomState;
 use std::fs::OpenOptions;
-use std::io::Write;
+use std::hash::BuildHasher;
+use std::io::{Read as IoRead, Write};
+use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Child, Command};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::AppHandle;
 
@@ -13,7 +16,67 @@ use std::os::windows::io::{AsRawHandle, RawHandle};
 use std::os::windows::process::CommandExt;
 
 static BACKEND_PROCESS: Mutex<Option<Child>> = Mutex::new(None);
+static SIDECAR_SHUTDOWN_TOKEN: Mutex<Option<String>> = Mutex::new(None);
+static MANAGED_BACKEND_PID: AtomicU32 = AtomicU32::new(0);
 static IS_STARTING: AtomicBool = AtomicBool::new(false);
+static LOOPBACK_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+
+pub fn loopback_client() -> &'static reqwest::Client {
+    LOOPBACK_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_millis(1200))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    })
+}
+
+pub fn get_managed_backend_pid() -> Option<u32> {
+    let pid = MANAGED_BACKEND_PID.load(Ordering::SeqCst);
+    if pid > 0 { Some(pid) } else { None }
+}
+
+#[cfg(windows)]
+#[link(name = "bcrypt")]
+extern "system" {
+    fn BCryptGenRandom(
+        h_algorithm: *mut std::ffi::c_void,
+        pb_buffer: *mut u8,
+        cb_buffer: u32,
+        dw_flags: u32,
+    ) -> i32;
+}
+
+fn generate_shutdown_token() -> String {
+    #[cfg(windows)]
+    {
+        let mut buf = [0u8; 16];
+        const BCRYPT_USE_SYSTEM_PREFERRED_RNG: u32 = 0x0000_0002;
+        let status = unsafe {
+            BCryptGenRandom(
+                std::ptr::null_mut(),
+                buf.as_mut_ptr(),
+                buf.len() as u32,
+                BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+            )
+        };
+        if status == 0 {
+            let mut out = String::with_capacity(32);
+            for b in buf {
+                out.push_str(&format!("{:02x}", b));
+            }
+            return out;
+        }
+    }
+    let h1 = RandomState::new().hash_one(std::process::id());
+    let h2 = RandomState::new().hash_one(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos(),
+    );
+    format!("{:016x}{:016x}", h1, h2)
+}
 
 #[cfg(windows)]
 static JOB_OBJECT: Mutex<Option<WindowsJob>> = Mutex::new(None);
@@ -67,8 +130,6 @@ struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
 #[cfg(windows)]
 const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
 #[cfg(windows)]
-const JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK: u32 = 0x0000_1000;
-#[cfg(windows)]
 const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: i32 = 9;
 
 #[cfg(windows)]
@@ -110,7 +171,10 @@ impl WindowsJob {
                 return None;
             }
             let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-            info.basic_limit_information.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+            // Do NOT set JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK: PyInstaller's --onefile
+            // bootloader spawns a worker child process that must remain inside this Job Object
+            // so closing or crashing the desktop host kills the entire sidecar tree.
+            info.basic_limit_information.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
             let success = SetInformationJobObject(
                 handle,
                 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
@@ -296,30 +360,19 @@ pub fn is_hevika_backend_process(pid: u32) -> bool {
     let is_python_exe = exe_path.ends_with("\\python.exe") || exe_path.ends_with("\\pythonw.exe");
 
     if is_python_exe {
-        // (A) Virtual Environment Path Boundary Check
-        // Executable MUST reside inside the HEVIKA virtual environment:
-        // e.g. <project_root>\backend\.venv\scripts\python.exe
-        let is_hevika_venv = (exe_path.contains("\\backend\\.venv\\scripts\\")
-            || exe_path.contains("\\.venv\\scripts\\")
-            || exe_path.contains("\\hevika\\backend\\.venv\\"))
-            && (exe_path.contains("hevika") || exe_path.contains("new folder"));
+        // (A) Virtual Environment Path Boundary Check: strict backend\.venv layout
+        let is_hevika_venv = exe_path.contains("\\backend\\.venv\\scripts\\")
+            || exe_path.contains("\\hevika\\backend\\.venv\\");
 
         if !is_hevika_venv {
-            // Unrelated python executable (e.g. C:\Python312\python.exe or another venv)
             return false;
         }
 
-        // (B) Exact Entrypoint & Project Path Check
-        // Command line must identify the HEVIKA backend entrypoint script
+        // (B) Exact Entrypoint Check
         let has_exact_entrypoint = cmd_line.contains("run_sidecar.py")
-            || (cmd_line.contains("-m app.main") || cmd_line.contains("uvicorn") && cmd_line.contains("app.main:app"));
+            || (cmd_line.contains("-m app.main") || (cmd_line.contains("uvicorn") && cmd_line.contains("app.main:app")));
 
-        // Must also verify project directory containment in arguments:
-        let has_project_context = cmd_line.contains("new folder")
-            || cmd_line.contains("hevika")
-            || cmd_line.contains("backend");
-
-        if is_hevika_venv && has_exact_entrypoint && has_project_context {
+        if is_hevika_venv && has_exact_entrypoint {
             return true;
         }
     }
@@ -360,14 +413,12 @@ fn clean_stale_port_8000_if_any() {
 }
 
 pub async fn is_backend_alive() -> bool {
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_millis(800))
-        .build();
-
-    if let Ok(c) = client {
-        if let Ok(res) = c.get("http://127.0.0.1:8000/health").send().await {
-            return res.status().is_success();
-        }
+    if let Ok(res) = loopback_client()
+        .get("http://127.0.0.1:8000/health")
+        .send()
+        .await
+    {
+        return res.status().is_success();
     }
     false
 }
@@ -402,11 +453,36 @@ pub async fn start_or_verify_backend(_app: &AppHandle) {
         }
     }
 
-    // 3. Check if port 8000 is already active
+    // 3. Check if port 8000 is already active and owned by a verified HEVIKA sidecar process
     if is_backend_alive().await {
-        log_lifecycle("Backend is currently responding on http://127.0.0.1:8000 (reusing healthy instance).");
-        IS_STARTING.store(false, Ordering::SeqCst);
-        return;
+        #[cfg(windows)]
+        let verified_owner = {
+            let mut owned = false;
+            let mut cmd = Command::new("cmd");
+            cmd.args(["/c", "netstat -ano -p tcp | findstr :8000 | findstr LISTENING"]);
+            cmd.creation_flags(0x08000000);
+            if let Ok(output) = cmd.output() {
+                for line in String::from_utf8_lossy(&output.stdout).lines() {
+                    if let Some(pid) = line.split_whitespace().last().and_then(|s| s.parse::<u32>().ok()) {
+                        if is_hevika_backend_process(pid) {
+                            MANAGED_BACKEND_PID.store(pid, Ordering::SeqCst);
+                            owned = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            owned
+        };
+        #[cfg(not(windows))]
+        let verified_owner = true;
+
+        if verified_owner {
+            log_lifecycle("Backend is currently responding on http://127.0.0.1:8000 (verified HEVIKA process reused).");
+            IS_STARTING.store(false, Ordering::SeqCst);
+            return;
+        }
+        log_lifecycle("SECURITY WARNING: Port 8000 responded to /health but listener is NOT a verified HEVIKA process. Refusing reuse.");
     }
 
     // 4. Clean any dead/stale socket holder on port 8000 if not responding
@@ -441,10 +517,12 @@ pub async fn start_or_verify_backend(_app: &AppHandle) {
     for path in candidate_paths {
         if path.exists() {
             log_lifecycle(&format!("Selected backend sidecar binary: {:?}", path));
+            let shutdown_token = generate_shutdown_token();
             let mut cmd = Command::new(&path);
             if let Some(parent) = path.parent() {
                 cmd.current_dir(parent);
             }
+            cmd.env("HEVIKA_SIDECAR_SHUTDOWN_TOKEN", &shutdown_token);
             #[cfg(windows)]
             {
                 cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
@@ -466,6 +544,11 @@ pub async fn start_or_verify_backend(_app: &AppHandle) {
             match cmd.spawn() {
                 Ok(child) => {
                     let child_pid = child.id();
+                    MANAGED_BACKEND_PID.store(child_pid, Ordering::SeqCst);
+                    {
+                        let mut tok_lock = SIDECAR_SHUTDOWN_TOKEN.lock().unwrap();
+                        *tok_lock = Some(shutdown_token);
+                    }
                     log_lifecycle(&format!(
                         "Backend sidecar spawned successfully (Bootloader PID: {}). Parent PID: {}",
                         child_pid,
@@ -474,8 +557,7 @@ pub async fn start_or_verify_backend(_app: &AppHandle) {
 
                     #[cfg(windows)]
                     {
-                        // Assign to Windows Job Object with SILENT_BREAKAWAY_OK if supported,
-                        // while preserving process tree termination via taskkill /F /T on exit.
+                        // Assign to Windows Job Object with KILL_ON_JOB_CLOSE (covers bootloader + worker child)
                         let mut job_lock = JOB_OBJECT.lock().unwrap();
                         let job = job_lock.get_or_insert_with(|| {
                             WindowsJob::new().unwrap_or(WindowsJob { handle: std::ptr::null_mut() })
@@ -507,14 +589,15 @@ pub async fn start_or_verify_backend(_app: &AppHandle) {
         return;
     }
 
-    // Polling readiness check for up to 15 seconds
+    // Polling readiness check for up to 35 seconds (accommodates cold PyInstaller --onefile decompression)
     log_lifecycle("Waiting for backend /health readiness on port 8000...");
-    for i in 1..=30 {
+    for i in 1..=70 {
         tokio::time::sleep(Duration::from_millis(500)).await;
         if is_backend_alive().await {
             log_lifecycle(&format!(
-                "Backend successfully initialized and verified on port 8000 (attempt {} / 15s).",
-                i
+                "Backend successfully initialized and verified on port 8000 (attempt {} / {:.1}s).",
+                i,
+                (i as f32) * 0.5
             ));
             IS_STARTING.store(false, Ordering::SeqCst);
             return;
@@ -528,6 +611,7 @@ pub async fn start_or_verify_backend(_app: &AppHandle) {
                     Ok(Some(status)) => {
                         log_lifecycle(&format!("ERROR: Backend child process exited prematurely with status: {:?}", status));
                         *lock = None;
+                        MANAGED_BACKEND_PID.store(0, Ordering::SeqCst);
                         break;
                     }
                     _ => {}
@@ -536,25 +620,72 @@ pub async fn start_or_verify_backend(_app: &AppHandle) {
         }
     }
 
-    log_lifecycle("WARNING: Backend health check timed out after 15 seconds. Frontend continuing.");
+    log_lifecycle("WARNING: Backend health check timed out after 35 seconds. Frontend continuing.");
     IS_STARTING.store(false, Ordering::SeqCst);
+}
+
+fn try_graceful_http_shutdown(token: &str) -> bool {
+    if let Ok(mut stream) = TcpStream::connect_timeout(
+        &"127.0.0.1:8000".parse().unwrap(),
+        Duration::from_millis(500),
+    ) {
+        let _ = stream.set_read_timeout(Some(Duration::from_millis(800)));
+        let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
+        let req = format!(
+            "POST /_internal/shutdown HTTP/1.1\r\nHost: 127.0.0.1:8000\r\nX-Hevika-Shutdown-Token: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            token
+        );
+        if stream.write_all(req.as_bytes()).is_ok() {
+            let mut buf = [0u8; 256];
+            let _ = stream.read(&mut buf);
+            return true;
+        }
+    }
+    false
 }
 
 pub fn stop_backend() {
     log_lifecycle("stop_backend() invoked.");
+    let token_opt = {
+        let mut tok_lock = SIDECAR_SHUTDOWN_TOKEN.lock().unwrap();
+        tok_lock.take()
+    };
+
     let mut lock = BACKEND_PROCESS.lock().unwrap();
     if let Some(mut child) = lock.take() {
         let pid = child.id();
-        log_lifecycle(&format!("Terminating backend child process tree (PID: {})...", pid));
-        kill_process_tree(pid);
-        let _ = child.kill();
-        match child.wait() {
-            Ok(status) => log_lifecycle(&format!("Child PID {} wait completed with: {}", pid, status)),
-            Err(e) => log_lifecycle(&format!("Child PID {} wait error: {}", pid, e)),
+        let mut exited_gracefully = false;
+
+        if let Some(token) = token_opt {
+            if try_graceful_http_shutdown(&token) {
+                log_lifecycle(&format!(
+                    "Sent graceful shutdown signal to backend PID {}. Waiting up to 2.5s for clean _MEI cleanup...",
+                    pid
+                ));
+                for _ in 0..25 {
+                    if let Ok(Some(st)) = child.try_wait() {
+                        log_lifecycle(&format!("Backend PID {} exited gracefully with status: {}", pid, st));
+                        exited_gracefully = true;
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            }
+        }
+
+        if !exited_gracefully {
+            log_lifecycle(&format!("Terminating backend child process tree (PID: {})...", pid));
+            kill_process_tree(pid);
+            let _ = child.kill();
+            match child.wait() {
+                Ok(status) => log_lifecycle(&format!("Child PID {} wait completed with: {}", pid, status)),
+                Err(e) => log_lifecycle(&format!("Child PID {} wait error: {}", pid, e)),
+            }
         }
     } else {
         log_lifecycle("stop_backend() called but no child process is registered in BACKEND_PROCESS.");
     }
+    MANAGED_BACKEND_PID.store(0, Ordering::SeqCst);
 
     #[cfg(windows)]
     {
@@ -567,4 +698,35 @@ pub fn stop_backend() {
     }
 
     log_lifecycle("stop_backend() cleanup finished.");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shutdown_token_is_32_hex_chars_and_unique() {
+        let t1 = generate_shutdown_token();
+        let t2 = generate_shutdown_token();
+        assert_eq!(t1.len(), 32);
+        assert_eq!(t2.len(), 32);
+        assert!(t1.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(t1, t2);
+    }
+
+    #[test]
+    fn reject_current_and_system_pids_as_backend_process() {
+        assert!(!is_hevika_backend_process(0));
+        assert!(!is_hevika_backend_process(4));
+        assert!(!is_hevika_backend_process(std::process::id()));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_job_creates_valid_handle_without_silent_breakaway() {
+        let job = WindowsJob::new();
+        assert!(job.is_some());
+        let job = job.unwrap();
+        assert!(!job.handle.is_null());
+    }
 }

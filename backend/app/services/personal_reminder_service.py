@@ -29,8 +29,9 @@ class PersonalReminderService:
     _lock = threading.Lock()
 
     @classmethod
-    def create_reminder(cls, request: ReminderCreateRequest) -> ScheduledReminderRecord:
-        """Create a persistent reminder record."""
+    def create_reminder(cls, request: ReminderCreateRequest, owner_id: str = "primary_user") -> ScheduledReminderRecord:
+        """Create an owner-scoped persistent reminder record."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
         now = datetime.now(timezone.utc).isoformat()
         reminder_id = str(uuid.uuid4())
 
@@ -39,8 +40,8 @@ class PersonalReminderService:
             conn.execute("""
                 INSERT INTO scheduled_reminders (
                     id, task_id, event_id, title, message, remind_at,
-                    status, recurrence_rule, dispatched_at, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                    status, recurrence_rule, dispatched_at, created_at, updated_at, owner_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
             """, (
                 reminder_id,
                 request.task_id,
@@ -51,6 +52,8 @@ class PersonalReminderService:
                 ReminderStatusEnum.PENDING.value,
                 request.recurrence_rule,
                 now,
+                now,
+                resolved_owner,
             ))
             conn.commit()
             logger.info(f"Created scheduled reminder {reminder_id} for {request.remind_at}")
@@ -70,8 +73,9 @@ class PersonalReminderService:
             conn.close()
 
     @classmethod
-    def get_reminder(cls, reminder_id: str) -> Optional[ScheduledReminderRecord]:
-        """Fetch reminder by ID."""
+    def get_reminder(cls, reminder_id: str, owner_id: str = "primary_user") -> Optional[ScheduledReminderRecord]:
+        """Fetch owned reminder by ID."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
         conn = get_connection()
         try:
             cur = conn.cursor()
@@ -79,8 +83,8 @@ class PersonalReminderService:
                 SELECT id, task_id, event_id, title, message, remind_at,
                        status, recurrence_rule, dispatched_at, created_at
                 FROM scheduled_reminders
-                WHERE id = ?
-            """, (reminder_id,))
+                WHERE id = ? AND owner_id = ?
+            """, (reminder_id, resolved_owner))
             row = cur.fetchone()
             if row:
                 return cls._row_to_record(row)
@@ -89,8 +93,9 @@ class PersonalReminderService:
             conn.close()
 
     @classmethod
-    def list_pending_reminders(cls) -> List[ScheduledReminderRecord]:
-        """List all pending active reminders."""
+    def list_pending_reminders(cls, owner_id: str = "primary_user") -> List[ScheduledReminderRecord]:
+        """List all pending active reminders for owner_id."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
         conn = get_connection()
         try:
             cur = conn.cursor()
@@ -98,70 +103,79 @@ class PersonalReminderService:
                 SELECT id, task_id, event_id, title, message, remind_at,
                        status, recurrence_rule, dispatched_at, created_at
                 FROM scheduled_reminders
-                WHERE status = 'pending'
+                WHERE status = 'pending' AND owner_id = ?
                 ORDER BY remind_at ASC
-            """)
+            """, (resolved_owner,))
             return [cls._row_to_record(r) for r in cur.fetchall()]
         finally:
             conn.close()
 
     @classmethod
-    def snooze_reminder(cls, reminder_id: str, snooze_minutes: int = 10) -> Optional[ScheduledReminderRecord]:
-        """Snooze a reminder by extending its remind_at timestamp."""
-        existing = cls.get_reminder(reminder_id)
+    def snooze_reminder(cls, reminder_id: str, snooze_minutes: int = 10, owner_id: str = "primary_user") -> Optional[ScheduledReminderRecord]:
+        """Snooze an owned reminder by extending its remind_at timestamp."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
+        existing = cls.get_reminder(reminder_id, owner_id=resolved_owner)
         if not existing:
             return None
 
-        # Calculate new remind_at
         now_dt = datetime.now(timezone.utc)
         new_remind_dt = now_dt + timedelta(minutes=snooze_minutes)
         new_remind_at = new_remind_dt.isoformat()
+        now_iso = now_dt.isoformat()
 
         conn = get_connection()
         try:
             conn.execute("""
                 UPDATE scheduled_reminders
-                SET remind_at = ?, status = 'pending'
-                WHERE id = ?
-            """, (new_remind_at, reminder_id))
+                SET remind_at = ?, status = 'pending', updated_at = ?
+                WHERE id = ? AND owner_id = ?
+            """, (new_remind_at, now_iso, reminder_id, resolved_owner))
             conn.commit()
             logger.info(f"Snoozed reminder {reminder_id} by {snooze_minutes} minutes to {new_remind_at}")
-            return cls.get_reminder(reminder_id)
+            return cls.get_reminder(reminder_id, owner_id=resolved_owner)
         finally:
             conn.close()
 
     @classmethod
-    def dismiss_reminder(cls, reminder_id: str) -> bool:
-        """Mark a reminder as dismissed."""
+    def dismiss_reminder(cls, reminder_id: str, owner_id: str = "primary_user") -> bool:
+        """Mark an owned reminder as dismissed."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
+        now_iso = datetime.now(timezone.utc).isoformat()
         conn = get_connection()
         try:
-            conn.execute("""
+            cur = conn.execute("""
                 UPDATE scheduled_reminders
-                SET status = 'dismissed'
-                WHERE id = ?
-            """, (reminder_id,))
+                SET status = 'dismissed', updated_at = ?
+                WHERE id = ? AND owner_id = ?
+            """, (now_iso, reminder_id, resolved_owner))
             conn.commit()
             logger.info(f"Dismissed reminder {reminder_id}")
-            return True
+            return cur.rowcount > 0
         finally:
             conn.close()
 
     @classmethod
-    def delete_reminder_for_task(cls, task_id: str) -> None:
+    def delete_reminder_for_task(cls, task_id: str, owner_id: Optional[str] = None) -> None:
         """Delete pending reminders associated with a deleted task."""
         conn = get_connection()
         try:
-            conn.execute("DELETE FROM scheduled_reminders WHERE task_id = ?", (task_id,))
+            if owner_id:
+                conn.execute("DELETE FROM scheduled_reminders WHERE task_id = ? AND owner_id = ?", (task_id, owner_id))
+            else:
+                conn.execute("DELETE FROM scheduled_reminders WHERE task_id = ?", (task_id,))
             conn.commit()
         finally:
             conn.close()
 
     @classmethod
-    def delete_reminder_for_event(cls, event_id: str) -> None:
+    def delete_reminder_for_event(cls, event_id: str, owner_id: Optional[str] = None) -> None:
         """Delete pending reminders associated with a deleted calendar event."""
         conn = get_connection()
         try:
-            conn.execute("DELETE FROM scheduled_reminders WHERE event_id = ?", (event_id,))
+            if owner_id:
+                conn.execute("DELETE FROM scheduled_reminders WHERE event_id = ? AND owner_id = ?", (event_id, owner_id))
+            else:
+                conn.execute("DELETE FROM scheduled_reminders WHERE event_id = ?", (event_id,))
             conn.commit()
         finally:
             conn.close()
@@ -206,12 +220,14 @@ class PersonalReminderService:
                     """, (now_iso, r_id))
                     conn.commit()
 
-                    # Dispatch native Windows toast
+                    # Dispatch native Windows toast using valid WindowsNotificationService API
                     try:
-                        WindowsNotificationService.send_toast_notification(
+                        from app.models.system_intelligence import NotificationTypeEnum
+
+                        WindowsNotificationService.send_notification(
                             title=f"Reminder: {title}",
                             message=message,
-                            notification_type="reminder",
+                            notification_type=NotificationTypeEnum.REMINDER,
                             metadata={"reminder_id": r_id, "task_id": row["task_id"], "event_id": row["event_id"]},
                         )
                     except Exception as e:

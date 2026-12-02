@@ -88,7 +88,17 @@ export const isTauriDesktop = (): boolean => {
 export const resolveCloudApiBaseUrl = (): string => {
   const envUrl = typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_URL;
   if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
-    return envUrl.trim().replace(/\/+$/, '');
+    const cleaned = envUrl.trim().replace(/\/+$/, '');
+    const lower = cleaned.toLowerCase();
+    // Guard against obsolete or unrelated domains ever overriding the active HEVIKA Cloud backend
+    if (
+      lower.includes('api.hevikafunds.in') ||
+      lower.includes('hevika-backend.onrender.com') ||
+      lower.includes('hevika-bacend.onrender.com')
+    ) {
+      return PRODUCTION_CLOUD_API_URL;
+    }
+    return cleaned;
   }
 
   return PRODUCTION_CLOUD_API_URL;
@@ -110,9 +120,246 @@ export const resolveDefaultApiBaseUrl = (): string => {
 const API_BASE_URL = resolveDefaultApiBaseUrl();
 const CLOUD_API_URL = resolveCloudApiBaseUrl();
 
+function extractApiErrorMessage(errData: unknown, fallback: string): string {
+  if (!errData || typeof errData !== 'object') {
+    return fallback;
+  }
+  const obj = errData as {
+    error?: { message?: unknown };
+    detail?: unknown;
+    message?: unknown;
+  };
+  if (obj.error && typeof obj.error.message === 'string' && obj.error.message.trim()) {
+    return obj.error.message;
+  }
+  if (typeof obj.detail === 'string' && obj.detail.trim()) {
+    return obj.detail;
+  }
+  if (typeof obj.message === 'string' && obj.message.trim()) {
+    return obj.message;
+  }
+  return fallback;
+}
+
+export function resolveAudioUploadFilename(blob: Blob): string {
+  const mime = (blob.type || '').split(';')[0].trim().toLowerCase();
+  if (mime === 'audio/wav' || mime === 'audio/x-wav' || mime === 'audio/wave' || mime === 'audio/vnd.wave') {
+    return 'recording.wav';
+  }
+  if (mime === 'audio/ogg' || mime === 'audio/opus') {
+    return 'recording.ogg';
+  }
+  if (mime === 'audio/mp4' || mime === 'audio/x-m4a' || mime === 'audio/m4a' || mime === 'audio/aac') {
+    return 'recording.m4a';
+  }
+  if (mime === 'audio/mpeg' || mime === 'audio/mp3') {
+    return 'recording.mp3';
+  }
+  if (mime === 'audio/flac') {
+    return 'recording.flac';
+  }
+  if (mime === 'audio/webm' || mime === 'video/webm' || !mime) {
+    return 'recording.webm';
+  }
+  return 'recording.bin';
+}
+
+export type CloudErrorCategory =
+  | 'offline'
+  | 'timeout'
+  | 'cors_or_network'
+  | 'auth'
+  | 'rate_limit'
+  | 'provider'
+  | 'http';
+
+export class CloudRequestError extends Error {
+  public readonly category: CloudErrorCategory;
+  public readonly status?: number;
+  public readonly retryable: boolean;
+
+  constructor(
+    message: string,
+    category: CloudErrorCategory,
+    status?: number,
+    retryable: boolean = false
+  ) {
+    super(message);
+    this.name = 'CloudRequestError';
+    this.category = category;
+    this.status = status;
+    this.retryable = retryable;
+  }
+}
+
+export function classifyCloudFetchError(err: unknown, baseUrl: string, timedOut: boolean = false): CloudRequestError {
+  if (err instanceof CloudRequestError) {
+    return err;
+  }
+  if (timedOut) {
+    return new CloudRequestError(
+      `HEVIKA Cloud (${baseUrl}) timed out while waking up or responding. Please retry in a few seconds.`,
+      'timeout',
+      504,
+      true
+    );
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return new CloudRequestError(
+      'No internet connection detected. Check your network connection; local Windows controls remain available.',
+      'offline',
+      undefined,
+      false
+    );
+  }
+  const rawMsg = err instanceof Error ? err.message : String(err);
+  const lower = rawMsg.toLowerCase();
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('load failed') ||
+    lower.includes('connection refused')
+  ) {
+    return new CloudRequestError(
+      `Unable to reach HEVIKA Cloud (${baseUrl}) due to a network, TLS, or CORS/proxy error.`,
+      'cors_or_network',
+      undefined,
+      true
+    );
+  }
+  return new CloudRequestError(rawMsg || 'Unknown cloud request error.', 'http', undefined, false);
+}
+
+export function classifyCloudHttpError(
+  statusCode: number,
+  errBody: unknown,
+  statusText: string,
+  baseUrl: string
+): CloudRequestError {
+  const serverMsg = extractApiErrorMessage(errBody, '');
+  if (statusCode === 401 || statusCode === 403) {
+    return new CloudRequestError(
+      serverMsg || 'Cloud authentication failed or session expired. Please sign in again.',
+      'auth',
+      statusCode,
+      false
+    );
+  }
+  if (statusCode === 429) {
+    return new CloudRequestError(
+      serverMsg || 'HEVIKA Cloud AI rate limit reached (HTTP 429). Please wait briefly and try again.',
+      'rate_limit',
+      429,
+      true
+    );
+  }
+  if (statusCode === 503) {
+    return new CloudRequestError(
+      serverMsg || 'HEVIKA Cloud API is reachable, but the Groq AI provider is temporarily unavailable (HTTP 503).',
+      'provider',
+      503,
+      true
+    );
+  }
+  if (statusCode === 502 || statusCode === 504) {
+    return new CloudRequestError(
+      serverMsg || `HEVIKA Cloud (${baseUrl}) is waking up from cold start or overloaded (HTTP ${statusCode}).`,
+      'timeout',
+      statusCode,
+      true
+    );
+  }
+  return new CloudRequestError(
+    serverMsg || `Cloud request failed (HTTP ${statusCode}): ${statusText}`,
+    'http',
+    statusCode,
+    false
+  );
+}
+
+export async function fetchCloudWithRetry(
+  url: string,
+  init: RequestInit,
+  cloudBaseUrl: string,
+  options: { maxRetries?: number; timeoutMs?: number; baseDelayMs?: number } = {}
+): Promise<Response> {
+  const maxRetries = options.maxRetries ?? 2;
+  const timeoutMs = options.timeoutMs ?? 25000;
+  const baseDelayMs = options.baseDelayMs ?? 900;
+  const externalSignal = init.signal ?? undefined;
+
+  let lastError: CloudRequestError | null = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (externalSignal?.aborted) {
+      throw new DOMException('Generation stopped by user.', 'AbortError');
+    }
+
+    const attemptController = new AbortController();
+    let timedOut = false;
+    const timeoutHandle = setTimeout(() => {
+      timedOut = true;
+      attemptController.abort();
+    }, timeoutMs);
+
+    const onExternalAbort = () => attemptController.abort();
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+
+    try {
+      const res = await fetch(url, {
+        ...init,
+        signal: attemptController.signal,
+      });
+
+      if (res.ok) {
+        return res;
+      }
+
+      const body = await res.clone().json().catch(() => null);
+      const httpErr = classifyCloudHttpError(res.status, body, res.statusText, cloudBaseUrl);
+
+      if (!httpErr.retryable || attempt >= maxRetries) {
+        throw httpErr;
+      }
+
+      lastError = httpErr;
+      const retryAfterHeader = res.headers.get('Retry-After');
+      const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+      const backoffMs =
+        Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(3500, retryAfterSec * 1000)
+          : Math.min(3600, baseDelayMs * Math.pow(2, attempt));
+
+      await new Promise((resolve) => setTimeout(resolve, backoffMs));
+    } catch (err: unknown) {
+      if (externalSignal?.aborted) {
+        throw new DOMException('Generation stopped by user.', 'AbortError');
+      }
+      const classified = classifyCloudFetchError(err, cloudBaseUrl, timedOut);
+      if (!classified.retryable || attempt >= maxRetries) {
+        throw classified;
+      }
+      lastError = classified;
+      const backoffMs = Math.min(3600, baseDelayMs * Math.pow(2, attempt));
+      await new Promise((resolve) => setTimeout(resolve, backoffMs));
+    } finally {
+      clearTimeout(timeoutHandle);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+    }
+  }
+
+  throw lastError || new CloudRequestError('HEVIKA Cloud request failed.', 'http', undefined, false);
+}
+
 function formatNetworkError(err: unknown, baseUrl: string): string {
   if (err instanceof DOMException && err.name === 'AbortError') {
     return 'Generation stopped by user.';
+  }
+  if (err instanceof CloudRequestError) {
+    return err.message;
+  }
+  if (baseUrl.includes('hevikafunds.in') || baseUrl.includes('onrender.com')) {
+    return classifyCloudFetchError(err, baseUrl, false).message;
   }
   const rawMsg = err instanceof Error ? err.message : String(err);
   if (
@@ -120,9 +367,6 @@ function formatNetworkError(err: unknown, baseUrl: string): string {
     rawMsg.toLowerCase().includes('networkerror') ||
     rawMsg.toLowerCase().includes('connection refused')
   ) {
-    if (baseUrl.includes('hevikafunds.in') || baseUrl.includes('onrender.com')) {
-      return `HEVIKA Cloud (${baseUrl}) is currently unreachable. Please check your internet connection. Local Windows controls remain available.`;
-    }
     return `Unable to connect to HEVIKA Local Windows Agent on ${baseUrl}.`;
   }
   return rawMsg;
@@ -201,6 +445,9 @@ class ApiService {
         localStorage.setItem(CLOUD_USER_KEY, JSON.stringify(payload.user));
         localStorage.setItem(CLOUD_DEVICE_KEY, payload.device_id);
       }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hevika-auth-changed'));
+      }
     } catch {
       // ignore storage errors
     }
@@ -211,9 +458,23 @@ class ApiService {
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(CLOUD_TOKEN_KEY);
         localStorage.removeItem(CLOUD_USER_KEY);
+        localStorage.removeItem(CLOUD_DEVICE_KEY);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hevika-auth-changed'));
       }
     } catch {
       // ignore
+    }
+  }
+
+  public isSafeHttpsUrl(url?: string | null): boolean {
+    if (!url || !url.trim()) return false;
+    try {
+      const parsed = new URL(url.trim());
+      return parsed.protocol === 'https:';
+    } catch {
+      return false;
     }
   }
 
@@ -230,20 +491,13 @@ class ApiService {
   }
 
   async getCloudHealth(): Promise<HealthResponse> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
-    try {
-      const res = await fetch(`${this.cloudUrl}/health`, {
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        throw new Error(`Cloud health check failed: ${res.status}`);
-      }
-      return res.json();
-    } finally {
-      clearTimeout(timer);
-    }
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/health`,
+      { headers: { Accept: 'application/json' } },
+      this.cloudUrl,
+      { maxRetries: 1, timeoutMs: 12000, baseDelayMs: 600 }
+    );
+    return res.json();
   }
 
   async evaluateLocalIntent(message: string): Promise<{ matched: boolean; reply?: string | null }> {
@@ -352,32 +606,32 @@ class ApiService {
     const url = model
       ? `${this.cloudUrl}/api/v1/ai/status?model=${encodeURIComponent(model)}`
       : `${this.cloudUrl}/api/v1/ai/status`;
-    const res = await fetch(url, {
-      headers: this.getCloudHeaders(),
-    });
-    if (!res.ok) {
-      throw new Error(`Failed to fetch Cloud AI status: ${res.statusText}`);
-    }
+    const res = await fetchCloudWithRetry(
+      url,
+      { headers: this.getCloudHeaders() },
+      this.cloudUrl,
+      { maxRetries: 2, timeoutMs: 20000, baseDelayMs: 800 }
+    );
     return res.json();
   }
 
   async getAIModels(): Promise<{ models: ModelInfo[]; count: number }> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/ai/models`, {
-      headers: this.getCloudHeaders(),
-    });
-    if (!res.ok) {
-      throw new Error(`Failed to fetch Cloud AI models: ${res.statusText}`);
-    }
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/api/v1/ai/models`,
+      { headers: this.getCloudHeaders() },
+      this.cloudUrl,
+      { maxRetries: 2, timeoutMs: 18000, baseDelayMs: 700 }
+    );
     return res.json();
   }
 
   async getDefaultModelInfo(): Promise<DefaultModelDetails> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/ai/models/info`, {
-      headers: this.getCloudHeaders(),
-    });
-    if (!res.ok) {
-      throw new Error(`Failed to fetch default model info: ${res.statusText}`);
-    }
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/api/v1/ai/models/info`,
+      { headers: this.getCloudHeaders() },
+      this.cloudUrl,
+      { maxRetries: 1, timeoutMs: 15000 }
+    );
     return res.json();
   }
 
@@ -445,45 +699,46 @@ class ApiService {
   }
 
   async listConversations(): Promise<Conversation[]> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/ai/conversations`, {
-      headers: this.getCloudHeaders(),
-    });
-    if (!res.ok) {
-      throw new Error(`Failed to list conversations: ${res.statusText}`);
-    }
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/api/v1/ai/conversations`,
+      { headers: this.getCloudHeaders() },
+      this.cloudUrl
+    );
     return res.json();
   }
 
   async getConversation(id: string): Promise<ConversationWithMessages> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/ai/conversations/${encodeURIComponent(id)}`, {
-      headers: this.getCloudHeaders(),
-    });
-    if (!res.ok) {
-      throw new Error(`Failed to fetch conversation: ${res.statusText}`);
-    }
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/api/v1/ai/conversations/${encodeURIComponent(id)}`,
+      { headers: this.getCloudHeaders() },
+      this.cloudUrl
+    );
     return res.json();
   }
 
   async createConversation(title?: string, model?: string): Promise<Conversation> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/ai/conversations`, {
-      method: 'POST',
-      headers: this.getCloudHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ title, model }),
-    });
-    if (!res.ok) {
-      throw new Error(`Failed to create conversation: ${res.statusText}`);
-    }
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/api/v1/ai/conversations`,
+      {
+        method: 'POST',
+        headers: this.getCloudHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ title, model }),
+      },
+      this.cloudUrl
+    );
     return res.json();
   }
 
   async deleteConversation(id: string): Promise<{ success: boolean; message: string }> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/ai/conversations/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: this.getCloudHeaders(),
-    });
-    if (!res.ok) {
-      throw new Error(`Failed to delete conversation: ${res.statusText}`);
-    }
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/api/v1/ai/conversations/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        headers: this.getCloudHeaders(),
+      },
+      this.cloudUrl,
+      { maxRetries: 1 }
+    );
     return res.json();
   }
 
@@ -505,25 +760,16 @@ class ApiService {
         };
       }
 
-      const res = await fetch(`${this.cloudUrl}/api/v1/ai/chat`, {
-        method: 'POST',
-        headers: this.getCloudHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ message, conversation_id: conversationId, model }),
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        const serverError = errData?.error?.message || errData?.detail;
-        if (serverError) {
-          throw new Error(serverError);
-        }
-        if (res.status === 429) {
-          throw new Error('HEVIKA Cloud rate limit reached. Please wait a moment and try again.');
-        }
-        if (res.status === 503) {
-          throw new Error('HEVIKA Cloud AI provider is temporarily unavailable. Please try again shortly.');
-        }
-        throw new Error(`Cloud chat request failed (${res.status}): ${res.statusText}`);
-      }
+      const res = await fetchCloudWithRetry(
+        `${this.cloudUrl}/api/v1/ai/chat`,
+        {
+          method: 'POST',
+          headers: this.getCloudHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ message, conversation_id: conversationId, model }),
+        },
+        this.cloudUrl,
+        { maxRetries: 2, timeoutMs: 30000 }
+      );
       return res.json();
     } catch (err: unknown) {
       throw new Error(formatNetworkError(err, this.cloudUrl));
@@ -548,40 +794,41 @@ class ApiService {
         return;
       }
 
-      const res = await fetch(`${this.cloudUrl}/api/v1/ai/chat/stream`, {
-        method: 'POST',
-        headers: this.getCloudHeaders({
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-        }),
-        body: JSON.stringify({ message, conversation_id: conversationId, model }),
-        signal,
-      });
+      const clientMessageId = `desk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-      if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        const serverError = errData?.error?.message || errData?.detail;
-        if (serverError) {
-          throw new Error(serverError);
-        }
-        if (res.status === 429) {
-          throw new Error('HEVIKA Cloud rate limit reached. Please try again shortly.');
-        }
-        if (res.status === 503) {
-          throw new Error('HEVIKA Cloud AI service is temporarily unavailable.');
-        }
-        throw new Error(`Stream request failed: ${res.statusText}`);
-      }
+      // Bounded retry only covers connection / cold-start handshake before stream chunks arrive
+      const res = await fetchCloudWithRetry(
+        `${this.cloudUrl}/api/v1/ai/chat/stream`,
+        {
+          method: 'POST',
+          headers: this.getCloudHeaders({
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+          }),
+          body: JSON.stringify({
+            message,
+            conversation_id: conversationId,
+            model,
+            client_message_id: clientMessageId,
+          }),
+          signal,
+        },
+        this.cloudUrl,
+        { maxRetries: 2, timeoutMs: 30000 }
+      );
 
       const reader = res.body?.getReader();
       if (!reader) {
-        throw new Error('Response body is not readable.');
+        const syncFallback = await this.sendChatMessage(message, conversationId, model);
+        onDone(syncFallback.response, syncFallback.conversation_id);
+        return;
       }
 
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
       let accumulated = '';
       let finalConvId = conversationId || '';
+      let streamCompleted = false;
 
       while (true) {
         const { value, done } = await reader.read();
@@ -606,15 +853,33 @@ class ApiService {
               accumulated += data.content;
               onChunk(data.content);
             } else if (data.type === 'done') {
+              streamCompleted = true;
               onDone(data.full_content || accumulated, data.conversation_id || finalConvId);
             } else if (data.type === 'error') {
-              onError(data.message || 'Stream processing error');
+              onError(data.message || 'Cloud AI stream processing failed.');
               return;
             }
           } catch {
             // Ignore malformed SSE lines
           }
         }
+      }
+
+      if (!streamCompleted) {
+        if (!accumulated) {
+          try {
+            const syncFallback = await this.sendChatMessage(message, finalConvId || conversationId, model);
+            onDone(syncFallback.response, syncFallback.conversation_id);
+            return;
+          } catch {
+            // Fall through to structured error notice
+          }
+        }
+        onError(
+          accumulated
+            ? 'Cloud AI stream interrupted before completion. Partial response shown above; please retry if needed.'
+            : 'Cloud AI stream ended without a response. Please try again.'
+        );
       }
     } catch (err: unknown) {
       if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
@@ -645,19 +910,28 @@ class ApiService {
   }
 
   async transcribeAudioBlob(blob: Blob, language: string = 'en'): Promise<STTTranscriptionResponse> {
+    if (!blob || blob.size < 32) {
+      throw new Error('Recorded audio is empty or too short. Please speak clearly and try again.');
+    }
+
+    const filename = resolveAudioUploadFilename(blob);
     const formData = new FormData();
-    formData.append('file', blob, 'audio.wav');
+    formData.append('file', blob, filename);
     formData.append('language', language);
 
-    const res = await fetch(`${this.baseUrl}/api/v1/voice/stt/upload`, {
-      method: 'POST',
-      body: formData,
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => null);
-      throw new Error(err?.detail || `Transcription failed: ${res.statusText}`);
+    try {
+      const res = await fetch(`${this.baseUrl}/api/v1/voice/stt/upload`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(extractApiErrorMessage(err, `Transcription failed (${res.status}): ${res.statusText}`));
+      }
+      return res.json();
+    } catch (err: unknown) {
+      throw new Error(formatNetworkError(err, this.baseUrl));
     }
-    return res.json();
   }
 
   async transcribeAudioBase64(audioBase64: string, language: string = 'en'): Promise<STTTranscriptionResponse> {
@@ -835,7 +1109,7 @@ class ApiService {
     return res.json();
   }
 
-  async launchApp(appName: string, executablePath?: string): Promise<{ success: boolean; message: string }> {
+  async launchApp(appName: string, executablePath?: string): Promise<{ success: boolean; message: string; requires_elevation?: boolean }> {
     const res = await fetch(`${this.baseUrl}/api/v1/system/apps/launch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -843,7 +1117,7 @@ class ApiService {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => null);
-      throw new Error(err?.detail || `Failed to launch application: ${res.statusText}`);
+      throw new Error(extractApiErrorMessage(err, `Failed to launch application (${res.status}): ${res.statusText}`));
     }
     return res.json();
   }
@@ -1890,10 +2164,18 @@ class ApiService {
   // Phase 9: Cross-Device Ecosystem & Device Pairing API
   // ---------------------------------------------------------------------------
 
+  private getPairingHeaders(): Record<string, string> {
+    const base: Record<string, string> = { Accept: 'application/json' };
+    if (this.baseUrl === this.cloudUrl) {
+      return { ...base, ...this.getCloudHeaders() };
+    }
+    return base;
+  }
+
   async startPairingCeremony(): Promise<PairingStartResponse> {
     const res = await fetch(`${this.baseUrl}/api/v1/pairing/start`, {
       method: 'POST',
-      headers: { Accept: 'application/json' },
+      headers: this.getPairingHeaders(),
     });
     if (!res.ok) throw new Error(`Failed to start pairing ceremony: ${res.statusText}`);
     const json = await res.json();
@@ -1902,7 +2184,7 @@ class ApiService {
 
   async listPendingPairingRequests(): Promise<PendingPairingRequest[]> {
     const res = await fetch(`${this.baseUrl}/api/v1/pairing/pending`, {
-      headers: { Accept: 'application/json' },
+      headers: this.getPairingHeaders(),
     });
     if (!res.ok) throw new Error(`Failed to list pending pairing requests: ${res.statusText}`);
     const json = await res.json();
@@ -1916,7 +2198,7 @@ class ApiService {
   ): Promise<{ message: string; approved: boolean }> {
     const res = await fetch(`${this.baseUrl}/api/v1/pairing/approve`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...this.getPairingHeaders() },
       body: JSON.stringify({ session_id: sessionId, approved, permissions }),
     });
     if (!res.ok) throw new Error(`Failed to decide pairing: ${res.statusText}`);
@@ -1924,9 +2206,19 @@ class ApiService {
     return json.data;
   }
 
+  async cancelPairingCeremony(sessionId: string): Promise<{ message: string }> {
+    const res = await fetch(`${this.baseUrl}/api/v1/pairing/cancel/${encodeURIComponent(sessionId)}`, {
+      method: 'POST',
+      headers: this.getPairingHeaders(),
+    });
+    if (!res.ok) throw new Error(`Failed to cancel pairing ceremony: ${res.statusText}`);
+    const json = await res.json();
+    return json.data;
+  }
+
   async listPairedDevices(): Promise<PairedDeviceItem[]> {
     const res = await fetch(`${this.baseUrl}/api/v1/pairing/devices`, {
-      headers: { Accept: 'application/json' },
+      headers: this.getPairingHeaders(),
     });
     if (!res.ok) throw new Error(`Failed to list paired devices: ${res.statusText}`);
     const json = await res.json();
@@ -1936,7 +2228,7 @@ class ApiService {
   async revokePairedDevice(deviceId: string): Promise<{ message: string }> {
     const res = await fetch(`${this.baseUrl}/api/v1/pairing/devices/${deviceId}`, {
       method: 'DELETE',
-      headers: { Accept: 'application/json' },
+      headers: this.getPairingHeaders(),
     });
     if (!res.ok) throw new Error(`Failed to revoke device: ${res.statusText}`);
     const json = await res.json();
@@ -1960,20 +2252,23 @@ class ApiService {
     email: string;
     password: string;
     display_name: string;
+    access_code: string;
     device_name?: string;
     device_type?: string;
     platform?: string;
     app_version?: string;
   }): Promise<AuthSessionPayload> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(params),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(json?.detail || json?.error?.message || `Registration failed (${res.status})`);
-    }
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/api/v1/auth/register`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(params),
+      },
+      this.cloudUrl,
+      { maxRetries: 1, timeoutMs: 25000 }
+    );
+    const json = await res.json();
     this.persistAuthSession(json);
     return json;
   }
@@ -1987,32 +2282,39 @@ class ApiService {
     platform?: string;
     app_version?: string;
   }): Promise<AuthSessionPayload> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        ...params,
-        device_id: params.device_id ?? this.getStoredDeviceId(),
-      }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(json?.detail || json?.error?.message || `Sign in failed (${res.status})`);
-    }
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/api/v1/auth/login`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          ...params,
+          device_id: params.device_id ?? this.getStoredDeviceId(),
+        }),
+      },
+      this.cloudUrl,
+      { maxRetries: 1, timeoutMs: 25000 }
+    );
+    const json = await res.json();
     this.persistAuthSession(json);
     return json;
   }
 
   async authMe(): Promise<{ user: CloudUserProfile; device_id: string; devices_count: number }> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/auth/me`, {
-      headers: this.getCloudHeaders(),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 401) this.clearAuthSession();
-      throw new Error(json?.detail || 'Session verification failed');
+    try {
+      const res = await fetchCloudWithRetry(
+        `${this.cloudUrl}/api/v1/auth/me`,
+        { headers: this.getCloudHeaders() },
+        this.cloudUrl,
+        { maxRetries: 1, timeoutMs: 20000 }
+      );
+      return res.json();
+    } catch (err) {
+      if (err instanceof CloudRequestError && err.status === 401) {
+        this.clearAuthSession();
+      }
+      throw err;
     }
-    return json;
   }
 
   async authLogout(): Promise<void> {
@@ -2031,7 +2333,10 @@ class ApiService {
       headers: this.getCloudHeaders(),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.detail || 'Failed to fetch registered devices');
+    if (!res.ok) {
+      if (res.status === 401) this.clearAuthSession();
+      throw new Error(extractApiErrorMessage(json, 'Failed to fetch registered devices'));
+    }
     return json.devices || [];
   }
 
@@ -2041,25 +2346,61 @@ class ApiService {
       headers: this.getCloudHeaders(),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.detail || 'Failed to remove device');
+    if (!res.ok) {
+      if (res.status === 401) this.clearAuthSession();
+      throw new Error(extractApiErrorMessage(json, 'Failed to remove device'));
+    }
   }
 
   async getReleaseManifest(): Promise<any> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/updates/manifest`, {
-      headers: { Accept: 'application/json' },
-    });
-    if (!res.ok) throw new Error('Failed to load release manifest');
+    const res = await fetchCloudWithRetry(
+      `${this.cloudUrl}/api/v1/updates/manifest`,
+      { headers: { Accept: 'application/json' } },
+      this.cloudUrl,
+      { maxRetries: 1, timeoutMs: 20000 }
+    );
     const json = await res.json();
     return json.manifest;
   }
 
   async checkForUpdates(platform: 'windows' | 'android' = 'windows', currentVersion: string = '0.4.0'): Promise<any> {
-    const res = await fetch(
+    const res = await fetchCloudWithRetry(
       `${this.cloudUrl}/api/v1/updates/check?platform=${platform}&current_version=${encodeURIComponent(currentVersion)}`,
-      { headers: { Accept: 'application/json' } }
+      { headers: { Accept: 'application/json' } },
+      this.cloudUrl,
+      { maxRetries: 1, timeoutMs: 20000 }
     );
-    if (!res.ok) throw new Error('Failed to check updates');
     return res.json();
+  }
+
+  async redeemAccessCode(code: string): Promise<{ message: string; redemption_id: string; entitlement: any }> {
+    const res = await fetch(`${this.cloudUrl}/api/v1/access-codes/redeem`, {
+      method: 'POST',
+      headers: {
+        ...this.getCloudHeaders(),
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ code }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 401) this.clearAuthSession();
+      throw new Error(extractApiErrorMessage(json, 'Failed to redeem access code'));
+    }
+    return json;
+  }
+
+  async getMyEntitlements(): Promise<{ active_tiers: string[]; entitlements: any[] }> {
+    const res = await fetch(`${this.cloudUrl}/api/v1/entitlements/me`, {
+      headers: this.getCloudHeaders(),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 401) this.clearAuthSession();
+      throw new Error(extractApiErrorMessage(json, 'Failed to load entitlements'));
+    }
+    return json;
   }
 }
 

@@ -108,12 +108,41 @@ fn emit_progress(app: &AppHandle, event: UpdateProgressEvent) {
     let _ = app.emit("update://progress", event);
 }
 
-fn updates_staging_dir() -> Result<PathBuf, String> {
-    let dir = std::env::temp_dir().join("hevika_updates");
-    if !dir.exists() {
-        fs::create_dir_all(&dir).map_err(|e| format!("Failed to create staging dir: {}", e))?;
+fn is_trusted_update_download_url(url_str: &str) -> bool {
+    let trimmed = url_str.trim();
+    if let Ok(parsed) = reqwest::Url::parse(trimmed) {
+        if parsed.scheme() != "https" {
+            return false;
+        }
+        if let Some(host) = parsed.host_str() {
+            let h = host.to_ascii_lowercase();
+            return matches!(
+                h.as_str(),
+                "github.com"
+                    | "objects.githubusercontent.com"
+                    | "release-assets.githubusercontent.com"
+                    | "ai.hevikafunds.in"
+                    | "hevika-ai.onrender.com"
+                    | "hevika-frontend.onrender.com"
+            );
+        }
     }
-    Ok(dir)
+    false
+}
+
+fn updates_staging_dir_path() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .map(|p| p.join("HEVIKA").join("updates"))
+        .unwrap_or_else(|| std::env::temp_dir().join("hevika_updates"))
+}
+
+fn updates_staging_dir() -> Result<PathBuf, String> {
+    let base = updates_staging_dir_path();
+    if !base.exists() {
+        fs::create_dir_all(&base).map_err(|e| format!("Failed to create staging dir: {}", e))?;
+    }
+    Ok(base)
 }
 
 fn sanitize_installer_filename(version: &str, url: &str) -> String {
@@ -192,9 +221,8 @@ pub async fn download_and_verify_installer(
         ));
     }
 
-    let lower_url = download_url.trim().to_lowercase();
-    if !lower_url.starts_with("https://") {
-        return Err("Security block: Installer download URL must use HTTPS.".into());
+    if !is_trusted_update_download_url(&download_url) {
+        return Err("Security block: Installer download URL must use HTTPS on an approved HEVIKA release domain.".into());
     }
 
     let expected_hash = expected_sha256.trim().to_uppercase();
@@ -433,5 +461,16 @@ mod tests {
         assert!(ok);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_download_url_domain_allowlist_and_staging_dir() {
+        assert!(is_trusted_update_download_url("https://github.com/hemanthragipindi/New-folder/releases/download/v1.0.0/setup.exe"));
+        assert!(is_trusted_update_download_url("https://objects.githubusercontent.com/abc/setup.exe"));
+        assert!(is_trusted_update_download_url("https://ai.hevikafunds.in/setup.exe"));
+        assert!(!is_trusted_update_download_url("http://github.com/setup.exe"));
+        assert!(!is_trusted_update_download_url("https://evil.example.com/setup.exe"));
+        let staging = updates_staging_dir_path();
+        assert!(staging.to_string_lossy().to_lowercase().contains("hevika"));
     }
 }

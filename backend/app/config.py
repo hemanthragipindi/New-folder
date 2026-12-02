@@ -1,9 +1,14 @@
 """Application configuration using Pydantic Settings."""
 
 from functools import lru_cache
-from typing import Any, List, Optional
+import os
+from pathlib import Path
+from typing import Any, List, Optional, Tuple
+from urllib.parse import urlparse
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_ENV_PATH = str(Path(__file__).resolve().parent.parent.parent / ".env")
 
 
 class Settings(BaseSettings):
@@ -46,7 +51,7 @@ class Settings(BaseSettings):
     GLOBAL_SHORTCUT: str = "Alt+Space"
     AUTOSTART_ENABLED: bool = False
 
-    # CORS Policy (supporting local development, Tauri native desktop, and production domains)
+    # CORS Policy: Local defaults are strictly loopback/Tauri only; cloud origins load only in Cloud Mode.
     ALLOWED_ORIGINS: List[str] = Field(
         default=[
             "http://localhost:5173",
@@ -60,11 +65,51 @@ class Settings(BaseSettings):
             "http://127.0.0.1",
             "http://localhost:8000",
             "http://127.0.0.1:8000",
+        ]
+    )
+    CLOUD_ALLOWED_ORIGINS: List[str] = Field(
+        default=[
             "https://ai.hevikafunds.in",
             "https://hevika-frontend.onrender.com",
             "https://hevika-ai.onrender.com",
         ]
     )
+
+    @property
+    def is_cloud_deployment(self) -> bool:
+        """Return True when running as Cloud/Render/production backend rather than local desktop sidecar."""
+        return bool(
+            self.CLOUD_MODE
+            or self.ENVIRONMENT.strip().lower() == "production"
+            or os.environ.get("RENDER")
+        )
+
+    @staticmethod
+    def is_local_origin(origin: str) -> bool:
+        """Check whether an origin URL strictly targets local loopback or Tauri desktop."""
+        try:
+            parsed = urlparse(origin.strip())
+            scheme = parsed.scheme.lower()
+            host = (parsed.hostname or "").lower()
+            if scheme == "tauri" and host == "localhost":
+                return True
+            if scheme in ("http", "https") and host in ("localhost", "127.0.0.1", "::1", "tauri.localhost"):
+                return True
+            return False
+        except Exception:
+            return False
+
+    def effective_cors_origins(self) -> List[str]:
+        """Return environment-appropriate CORS allowlist separating local sidecar and cloud portal."""
+        if not self.is_cloud_deployment:
+            return [o for o in self.ALLOWED_ORIGINS if self.is_local_origin(o)]
+
+        combined: List[str] = []
+        for origin in [*self.CLOUD_ALLOWED_ORIGINS, *self.ALLOWED_ORIGINS]:
+            cleaned = origin.strip().rstrip("/")
+            if cleaned and cleaned != "*" and cleaned not in combined:
+                combined.append(cleaned)
+        return combined
 
     # Logging
     LOG_LEVEL: str = "INFO"
@@ -75,9 +120,16 @@ class Settings(BaseSettings):
     SQLITE_DB_PATH: str = "data/hevika.db"
     CLOUD_MODE: bool = False
 
-    # Update Administration Controls (Set strictly in server environment variables)
+    # Update & Admin Portal Controls (Set strictly in server environment variables)
     UPDATE_ADMIN_SECRET: Optional[str] = None
     UPDATE_ADMIN_EMAILS: List[str] = Field(default=[])
+    ADMIN_EMAIL: Optional[str] = None
+    ADMIN_PASSWORD: Optional[str] = None
+    ADMIN_DISPLAY_NAME: str = "HEVIKA Super Admin"
+    ADMIN_BOOTSTRAP_EMAIL: Optional[str] = None
+    ADMIN_BOOTSTRAP_TOKEN: Optional[str] = None
+    ADMIN_SESSION_TTL_HOURS: int = 8
+    ACCESS_CODE_PEPPER: Optional[str] = None
 
     # AI Provider & Routing (Groq Cloud & Local Ollama)
     AI_PROVIDER: str = "groq"
@@ -134,7 +186,7 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(
-        env_file=[".env", "backend/.env"],
+        env_file=[".env", "backend/.env", _BACKEND_ENV_PATH],
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",

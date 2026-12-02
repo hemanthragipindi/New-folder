@@ -176,6 +176,21 @@ async def test_admin_endpoints_reject_ordinary_users_and_preserve_user_data(monk
     ordinary_email = f"user_{uid}@hevikafunds.in"
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        from app.services.access_code_service import AccessCodeService
+        ok_code, _, code_msg, code_payload = AccessCodeService.create_access_codes(
+            count=1,
+            max_uses=1,
+            purpose="registration",
+            tier="standard",
+            entitlements=[],
+            expires_in_hours=24,
+            expires_at=None,
+            description="Mandatory update test registration",
+            admin_ctx={"admin_id": "adm_test", "user_id": "usr_test", "email": "admin@hevikafunds.in", "role": "super_admin"},
+        )
+        assert ok_code and code_payload, code_msg
+        reg_code = code_payload["codes"][0]["plaintext_code"]
+
         # Register ordinary user and create a conversation
         reg = await client.post(
             "/api/v1/auth/register",
@@ -183,6 +198,7 @@ async def test_admin_endpoints_reject_ordinary_users_and_preserve_user_data(monk
                 "email": ordinary_email,
                 "password": "StrongPassword!99",
                 "display_name": "Regular User",
+                "access_code": reg_code,
             },
         )
         assert reg.status_code == 201

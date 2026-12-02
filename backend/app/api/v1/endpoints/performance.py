@@ -1,7 +1,8 @@
 """Performance, Hardware Intelligence, and Adaptability API Endpoints."""
 
 from typing import Any, Dict
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from app.core.security import enforce_loopback_only
 
 from app.models.performance import (
     AIPerformanceMetrics,
@@ -21,7 +22,11 @@ from app.services.hardware_intelligence_service import HardwareIntelligenceServi
 from app.services.performance_mode_service import PerformanceModeService
 from app.services.voice_performance_service import VoicePerformanceService
 
-router = APIRouter(prefix="/performance", tags=["Performance & Hardware"])
+router = APIRouter(
+    prefix="/performance",
+    tags=["Performance & Hardware"],
+    dependencies=[Depends(enforce_loopback_only)],
+)
 
 
 @router.get(

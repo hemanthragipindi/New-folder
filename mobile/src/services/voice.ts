@@ -10,6 +10,7 @@ type StateListener = (state: AIOrbState) => void;
 class VoiceService {
   private currentState: AIOrbState = 'idle';
   private listeners: StateListener[] = [];
+  private speakTimer: ReturnType<typeof setTimeout> | null = null;
 
   subscribe(listener: StateListener): () => void {
     this.listeners.push(listener);
@@ -48,8 +49,13 @@ class VoiceService {
    * Play assistant response audio.
    */
   speakResponse(): void {
+    if (this.speakTimer) {
+      clearTimeout(this.speakTimer);
+      this.speakTimer = null;
+    }
     this.setState('speaking');
-    setTimeout(() => {
+    this.speakTimer = setTimeout(() => {
+      this.speakTimer = null;
       this.setState('idle');
     }, 3000);
   }
@@ -58,6 +64,10 @@ class VoiceService {
    * Cancel or interrupt voice playback.
    */
   cancel(): void {
+    if (this.speakTimer) {
+      clearTimeout(this.speakTimer);
+      this.speakTimer = null;
+    }
     this.setState('idle');
   }
 }

@@ -6,9 +6,24 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.logging import get_logger
+from app.core.logging import get_logger, redact_sensitive_text
 
 logger = get_logger(__name__)
+
+
+def _sanitize_validation_errors(errors: Any) -> list[Dict[str, Any]]:
+    """Strip raw input values from Pydantic validation errors so secrets are never logged or reflected."""
+    sanitized: list[Dict[str, Any]] = []
+    for err in errors or []:
+        if isinstance(err, dict):
+            sanitized.append(
+                {
+                    "loc": err.get("loc"),
+                    "msg": err.get("msg"),
+                    "type": err.get("type"),
+                }
+            )
+    return sanitized
 
 
 class HevikaBaseException(Exception):
@@ -60,7 +75,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(HevikaBaseException)
     async def hevika_exception_handler(request: Request, exc: HevikaBaseException) -> JSONResponse:
-        logger.warning(f"Domain exception on {request.url.path}: {exc.message}")
+        logger.warning(f"Domain exception on {request.url.path}: {redact_sensitive_text(exc.message)}")
         return JSONResponse(
             status_code=exc.status_code,
             content={
@@ -74,7 +89,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        logger.warning(f"HTTP exception on {request.url.path}: {exc.detail}")
+        logger.warning(f"HTTP exception on {request.url.path}: {redact_sensitive_text(str(exc.detail))}")
         return JSONResponse(
             status_code=exc.status_code,
             content={
@@ -90,7 +105,8 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def validation_exception_handler(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
-        logger.warning(f"Validation error on {request.url.path}: {exc.errors()}")
+        safe_details = _sanitize_validation_errors(exc.errors())
+        logger.warning(f"Validation error on {request.url.path}: {safe_details}")
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content={
@@ -98,14 +114,14 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "error": {
                     "code": "ValidationError",
                     "message": "Input validation failed",
-                    "details": exc.errors(),
+                    "details": safe_details,
                 },
             },
         )
 
     @app.exception_handler(Exception)
     async def general_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception(f"Unhandled exception on {request.url.path}: {exc}")
+        logger.exception(f"Unhandled exception on {request.url.path}: {redact_sensitive_text(str(exc))}")
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={

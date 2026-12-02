@@ -10,6 +10,8 @@ export const EmailPage: React.FC = () => {
         icon={Mail}
         title="Email & Calendar"
         subtitle="Secure local mail triage, draft assistance, and schedule coordination"
+        badge="Incomplete • Planned"
+        phase="Roadmap Preview"
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

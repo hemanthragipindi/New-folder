@@ -13,6 +13,7 @@ Security Invariants:
 
 import ctypes
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -37,10 +38,15 @@ class DATA_BLOB(ctypes.Structure):
     _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_byte))]
 
 
+_SERVICE_ID_RE = re.compile(r"^[a-z0-9_-]{2,32}$")
+_CRYPTPROTECT_UI_FORBIDDEN = 0x1
+
+
 def _encrypt_with_dpapi(plaintext: str) -> Optional[bytes]:
-    """Encrypt sensitive string using Windows DPAPI (CryptProtectData)."""
+    """Encrypt sensitive string strictly using Windows DPAPI (no plaintext fallback on non-Windows)."""
     if not IS_WINDOWS:
-        return plaintext.encode("utf-8")
+        logger.error("Refusing to store external integration credential without Windows DPAPI encryption.")
+        return None
     try:
         data_bytes = plaintext.encode("utf-8")
         blob_in = DATA_BLOB()
@@ -56,12 +62,13 @@ def _encrypt_with_dpapi(plaintext: str) -> Optional[bytes]:
             None,
             None,
             None,
-            0,
+            _CRYPTPROTECT_UI_FORBIDDEN,
             ctypes.byref(blob_out),
         )
         if success:
             encrypted = ctypes.string_at(blob_out.pbData, blob_out.cbData)
             kernel32 = ctypes.windll.kernel32
+            kernel32.LocalFree.argtypes = [ctypes.c_void_p]
             kernel32.LocalFree(blob_out.pbData)
             return encrypted
         return None
@@ -71,12 +78,9 @@ def _encrypt_with_dpapi(plaintext: str) -> Optional[bytes]:
 
 
 def _decrypt_with_dpapi(ciphertext: bytes) -> Optional[str]:
-    """Decrypt ciphertext using Windows DPAPI (CryptUnprotectData)."""
+    """Decrypt ciphertext strictly using Windows DPAPI."""
     if not IS_WINDOWS:
-        try:
-            return ciphertext.decode("utf-8")
-        except Exception:
-            return None
+        return None
     try:
         blob_in = DATA_BLOB()
         blob_in.cbData = len(ciphertext)
@@ -91,12 +95,13 @@ def _decrypt_with_dpapi(ciphertext: bytes) -> Optional[str]:
             None,
             None,
             None,
-            0,
+            _CRYPTPROTECT_UI_FORBIDDEN,
             ctypes.byref(blob_out),
         )
         if success:
             decrypted = ctypes.string_at(blob_out.pbData, blob_out.cbData).decode("utf-8")
             kernel32 = ctypes.windll.kernel32
+            kernel32.LocalFree.argtypes = [ctypes.c_void_p]
             kernel32.LocalFree(blob_out.pbData)
             return decrypted
         return None
@@ -150,6 +155,8 @@ class ProductivityIntegrationsService:
         Secures credentials via Windows DPAPI into a local protected credential vault,
         updating SQLite only with connection state and email metadata.
         """
+        if not _SERVICE_ID_RE.match((service_id or "").strip()):
+            return None, "Invalid service identifier."
         existing = cls.get_service(service_id)
         if not existing:
             return None, f"Service '{service_id}' is not recognized."
@@ -191,10 +198,13 @@ class ProductivityIntegrationsService:
     @classmethod
     def disconnect_service(cls, service_id: str) -> bool:
         """Revoke connection and purge stored DPAPI credentials."""
+        if not _SERVICE_ID_RE.match((service_id or "").strip()):
+            return False
         # 1. Clean token vault file
         from app.db.database import get_db_path
-        token_file = get_db_path().parent / "vault" / f"{service_id}.vault"
-        if token_file.exists():
+        vault_dir = (get_db_path().parent / "vault").resolve()
+        token_file = (vault_dir / f"{service_id}.vault").resolve()
+        if token_file.is_relative_to(vault_dir) and token_file.exists():
             try:
                 token_file.unlink()
                 logger.info(f"Purged token vault file for {service_id}")

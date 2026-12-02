@@ -94,7 +94,7 @@ const PRESET_WORKFLOWS: PresetWorkflow[] = [
         step_id: 's2',
         name: 'Search Documents in Workspace',
         action_type: 'search_files',
-        parameters: { extension: '.md', directory_id: 'workspace', max_results: 10 },
+        parameters: { extension: '.md', directory_id: 'workspace_project', max_results: 10 },
       },
     ],
   },

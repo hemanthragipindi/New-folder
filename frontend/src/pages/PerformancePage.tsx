@@ -51,11 +51,16 @@ export const PerformancePage: React.FC = () => {
   const [aiMetrics, setAiMetrics] = useState<AIPerformanceMetrics | null>(null);
   const [voiceMetrics, setVoiceMetrics] = useState<VoicePerformanceMetrics | null>(null);
   const [dbStats, setDbStats] = useState<{
-    database_size_mb: number;
+    database_size_mb?: number;
+    total_size_kb?: number;
+    file_size_kb?: number;
+    wal_size_kb?: number;
     journal_mode: string;
-    synchronous: string;
-    cache_size_kb: number;
-    in_memory_cache_entries: number;
+    synchronous_level?: string | number;
+    synchronous?: string;
+    cache_size_kb?: number;
+    cached_items_count?: number;
+    in_memory_cache_entries?: number;
   } | null>(null);
   const [benchmarks, setBenchmarks] = useState<BenchmarkSuiteResponse | null>(null);
 
@@ -121,12 +126,13 @@ export const PerformancePage: React.FC = () => {
     };
   }, [fetchAllData]);
 
-  // Polling loop for live telemetry
+  // Polling loop for live telemetry (paused automatically while hidden)
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       fetchLiveTelemetryOnly();
-    }, 4000);
+    }, 6000);
     return () => clearInterval(interval);
   }, [autoRefresh, fetchLiveTelemetryOnly]);
 
@@ -830,7 +836,11 @@ export const PerformancePage: React.FC = () => {
                     <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/60">
                       <div className="text-[10px] font-mono text-slate-400 uppercase">Database Size</div>
                       <div className="text-xl font-bold font-mono text-white mt-1">
-                        {dbStats?.database_size_mb ? `${dbStats.database_size_mb.toFixed(2)} MB` : '0.12 MB'}
+                        {dbStats?.database_size_mb
+                          ? `${dbStats.database_size_mb.toFixed(2)} MB`
+                          : dbStats?.total_size_kb !== undefined
+                          ? `${(dbStats.total_size_kb / 1024).toFixed(2)} MB`
+                          : '—'}
                       </div>
                       <div className="text-[10px] text-slate-500 mt-1">Compact local storage</div>
                     </div>
@@ -851,7 +861,7 @@ export const PerformancePage: React.FC = () => {
                     <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/60">
                       <div className="text-[10px] font-mono text-slate-400 uppercase">LRU Read Cache</div>
                       <div className="text-xl font-bold font-mono text-cyan-300 mt-1">
-                        {dbStats?.in_memory_cache_entries ?? 0}
+                        {dbStats?.cached_items_count ?? dbStats?.in_memory_cache_entries ?? 0}
                       </div>
                       <div className="text-[10px] text-emerald-400 mt-1">Cached query entries</div>
                     </div>

@@ -31,21 +31,21 @@ class TextToSpeechService:
     _pyttsx3_lock = threading.Lock()
     _piper_available: Optional[bool] = None
 
+    @staticmethod
+    def _co_init():
+        """Initialize Windows COM apartment on worker threads for SAPI5 safety."""
+        try:
+            import pythoncom  # type: ignore
+            pythoncom.CoInitialize()
+            return pythoncom
+        except Exception:
+            return None
+
     @classmethod
     def is_piper_available(cls) -> bool:
-        """Check if Piper binary or ONNX model files are present."""
-        if cls._piper_available is not None:
-            return cls._piper_available
-
-        settings = get_settings()
-        models_dir = settings.PIPER_MODELS_DIR
-        has_models = os.path.isdir(models_dir) and any(
-            f.endswith(".onnx") for f in os.listdir(models_dir)
-        )
-        # Also check for piper binary in PATH or local directory
-        piper_bin = shutil_which("piper") or os.path.exists("piper.exe")
-        cls._piper_available = bool(has_models and piper_bin)
-        return cls._piper_available
+        """Report whether Piper neural synthesis backend is implemented and configured."""
+        cls._piper_available = False
+        return False
 
     @classmethod
     def list_voices(cls) -> TTSVoicesResponse:
@@ -56,8 +56,10 @@ class TextToSpeechService:
 
         # Enumerate Windows SAPI5 voices if pyttsx3 is available
         if PYTTSX3_AVAILABLE and pyttsx3 is not None:
+            com_mod = None
             try:
                 with cls._pyttsx3_lock:
+                    com_mod = cls._co_init()
                     engine = pyttsx3.init()
                     sapi_voices = engine.getProperty("voices")
                     for v in sapi_voices:
@@ -81,26 +83,19 @@ class TextToSpeechService:
                         selected_voice_id = settings.TTS_VOICE_ID
             except Exception as err:
                 logger.warning(f"Could not enumerate SAPI5 voices: {err}")
+            finally:
+                if com_mod is not None:
+                    try:
+                        com_mod.CoUninitialize()
+                    except Exception:
+                        pass
 
-        # Check Piper models
-        piper_ok = cls.is_piper_available()
-        if piper_ok:
-            voices.append(
-                TTSVoice(
-                    id="piper:en_US-lessac-medium",
-                    name="Piper Lessac (Neural)",
-                    engine="piper",
-                    language="en-US",
-                    gender="female",
-                )
-            )
-
-        # Fallback voice if none detected
+        # Fallback virtual tone voice only if no SAPI5 voices exist
         if not voices:
             voices.append(
                 TTSVoice(
                     id="virtual:hevi-voice-1",
-                    name="HEVIKA Neural Synthesizer (Virtual)",
+                    name="HEVIKA Chime Fallback (Virtual)",
                     engine="virtual-synth",
                     language="en-US",
                     gender="neutral",
@@ -111,8 +106,8 @@ class TextToSpeechService:
         return TTSVoicesResponse(
             voices=voices,
             selected_voice_id=selected_voice_id,
-            active_engine="piper" if piper_ok else ("pyttsx3" if PYTTSX3_AVAILABLE else "virtual"),
-            piper_available=piper_ok,
+            active_engine="pyttsx3" if (PYTTSX3_AVAILABLE and voices and voices[0].engine != "virtual-synth") else "virtual",
+            piper_available=False,
             pyttsx3_available=PYTTSX3_AVAILABLE,
         )
 
@@ -123,25 +118,22 @@ class TextToSpeechService:
         voice_id: Optional[str] = None,
         rate: float = 1.0,
         volume: float = 1.0,
-    ) -> Tuple[bytes, float]:
-        """Synthesize text to WAV bytes using pyttsx3 in a thread-safe manner."""
+    ) -> Tuple[bytes, float, int]:
+        """Synthesize text to WAV bytes using pyttsx3 in a COM-safe, thread-safe manner."""
         with cls._pyttsx3_lock:
             temp_path = None
+            com_mod = None
             try:
+                com_mod = cls._co_init()
                 engine = pyttsx3.init()
-                
-                # Configure rate (pyttsx3 default is typically 200 wpm)
+
                 base_rate = engine.getProperty("rate") or 200
                 engine.setProperty("rate", int(base_rate * rate))
-                
-                # Configure volume (0.0 to 1.0)
                 engine.setProperty("volume", max(0.0, min(1.0, volume)))
 
-                # Configure voice
                 if voice_id and voice_id != "default":
                     engine.setProperty("voice", voice_id)
 
-                # Save to temporary WAV file
                 with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
                     temp_path = tmp.name
 
@@ -152,19 +144,22 @@ class TextToSpeechService:
                     with open(temp_path, "rb") as f:
                         wav_bytes = f.read()
 
-                    # Calculate duration from WAV header
                     with wave.open(io.BytesIO(wav_bytes), "rb") as wav_file:
                         frames = wav_file.getnframes()
-                        framerate = wav_file.getframerate()
+                        framerate = wav_file.getframerate() or 22050
                         duration = frames / float(framerate) if framerate > 0 else 1.0
 
-                    return wav_bytes, float(duration)
-                else:
-                    raise RuntimeError("pyttsx3 produced an empty audio file.")
+                    return wav_bytes, float(duration), int(framerate)
+                raise RuntimeError("pyttsx3 produced an empty audio file.")
             finally:
                 if temp_path and os.path.exists(temp_path):
                     try:
                         os.unlink(temp_path)
+                    except Exception:
+                        pass
+                if com_mod is not None:
+                    try:
+                        com_mod.CoUninitialize()
                     except Exception:
                         pass
 
@@ -202,6 +197,8 @@ class TextToSpeechService:
         cleaned_text = text.strip()
         if not cleaned_text:
             raise ValueError("Text to synthesize must not be empty.")
+        if voice_id and voice_id.startswith("piper:"):
+            raise ValueError("Piper neural TTS is not installed on this runtime.")
 
         rate_val = rate if rate is not None else 1.0
         volume_val = volume if volume is not None else 1.0
@@ -209,7 +206,7 @@ class TextToSpeechService:
         # Try pyttsx3 first on Windows
         if PYTTSX3_AVAILABLE and pyttsx3 is not None:
             try:
-                wav_bytes, duration = cls._synthesize_pyttsx3(
+                wav_bytes, duration, actual_rate = cls._synthesize_pyttsx3(
                     cleaned_text, voice_id=voice_id, rate=rate_val, volume=volume_val
                 )
                 return TTSResponse(
@@ -218,7 +215,7 @@ class TextToSpeechService:
                     duration_seconds=round(duration, 2),
                     engine_used="pyttsx3 (SAPI5)",
                     voice_used=voice_id or "default",
-                    sample_rate=22050,
+                    sample_rate=actual_rate,
                 )
             except Exception as err:
                 logger.warning(f"pyttsx3 synthesis failed: {err}. Falling back to virtual synth.")

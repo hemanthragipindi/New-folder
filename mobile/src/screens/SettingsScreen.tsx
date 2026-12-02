@@ -1,137 +1,147 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
+  ActivityIndicator,
+  Alert,
+  ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
-  Alert,
-  Linking,
+  View,
 } from 'react-native';
 import { Header } from '../components/Header';
-import { storage, PRODUCTION_SERVER_URL } from '../services/storage';
 import { mobileApi } from '../services/api_client';
+import { storage } from '../services/storage';
 import { syncEngine } from '../services/sync_engine';
-import { colors, radii, typography, spacing } from '../theme/tokens';
+import { evaluateAndroidUpdateGate, INSTALLED_ANDROID_VERSION } from '../services/update_policy';
+import { colors, radii, spacing, typography } from '../theme/tokens';
+import { validatePairingServerUrl } from '../utils/pairing';
 
 interface SettingsScreenProps {
   onOpenPairing: () => void;
+  onUnpaired?: () => void;
 }
 
-export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenPairing }) => {
+export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+  onOpenPairing,
+  onUnpaired,
+}) => {
   const [serverUrl, setServerUrl] = useState<string>('');
   const [isOnline, setIsOnline] = useState<boolean>(false);
   const [pairingState, setPairingState] = useState(storage.getPairingState());
-  const [cloudAccount, setCloudAccount] = useState(storage.getCloudAccountState());
   const [queueCount, setQueueCount] = useState<number>(0);
+  const [linkedOwner, setLinkedOwner] = useState<string | null>(null);
+  const [isCheckingDevice, setIsCheckingDevice] = useState<boolean>(false);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
-  // Cloud Auth Form State
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState<string>('');
-  const [password, setPassword] = useState<string>('');
-  const [displayName, setDisplayName] = useState<string>('');
-  const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
+  const adapterInfo = storage.getAdapterInfo();
 
   const refreshState = async () => {
     const state = storage.getPairingState();
     setPairingState(state);
-    setCloudAccount(storage.getCloudAccountState());
     setServerUrl(state.serverUrl);
-    setQueueCount(storage.getOfflineQueue().length);
-    try {
-      const online = await mobileApi.checkConnection();
-      setIsOnline(online);
-    } catch {
-      setIsOnline(false);
+    setQueueCount(storage.getPendingUnsyncedCount());
+
+    const probe = await mobileApi.probeConnection();
+    setIsOnline(probe.connected);
+
+    if (probe.connected && state.isPaired && state.authToken) {
+      setIsCheckingDevice(true);
+      try {
+        const info = await mobileApi.getDeviceInfo();
+        setLinkedOwner(info.owner_id || null);
+      } catch (err: any) {
+        if (err?.name === 'AuthenticationExpiredOrRevokedError') {
+          await storage.clearCredentials({ preservePendingData: false, reason: 'token_revoked' });
+          setPairingState(storage.getPairingState());
+          setLinkedOwner(null);
+          onUnpaired?.();
+        }
+      } finally {
+        setIsCheckingDevice(false);
+      }
     }
   };
 
   useEffect(() => {
-    refreshState();
+    void refreshState();
   }, []);
-
-  const handleAuthSubmit = async () => {
-    if (!email.trim() || !password) {
-      Alert.alert('Missing Credentials', 'Please enter your email and password.');
-      return;
-    }
-    setIsAuthenticating(true);
-    try {
-      const res =
-        authMode === 'register'
-          ? await mobileApi.authRegister(email.trim(), password, displayName.trim() || email.split('@')[0])
-          : await mobileApi.authLogin(email.trim(), password);
-      if (res.success) {
-        setPassword('');
-        await refreshState();
-        Alert.alert('HEVIKA Cloud', res.message);
-      } else {
-        Alert.alert('Authentication Failed', res.message);
-      }
-    } catch (err) {
-      Alert.alert('Authentication Error', mobileApi.sanitizeErrorMessage(String(err)));
-    } finally {
-      setIsAuthenticating(false);
-    }
-  };
-
-  const handleCloudSignOut = async () => {
-    await mobileApi.authLogout();
-    await refreshState();
-    Alert.alert('Signed Out', 'Cloud credentials removed from Android Keystore.');
-  };
 
   const handleCheckUpdates = async () => {
     try {
-      const res = await mobileApi.checkForUpdates('0.5.0');
-      const msg = res.update_available
-        ? `Update v${res.latest_version} is available! Visit ai.hevikafunds.in to download the verified APK.`
-        : `You are running the latest version (v${res.latest_version}).`;
+      const policy = await mobileApi.checkForUpdates(INSTALLED_ANDROID_VERSION);
+      const decision = evaluateAndroidUpdateGate(policy, INSTALLED_ANDROID_VERSION);
+      if (decision.status === 'up_to_date') {
+        Alert.alert(
+          'HEVIKA Mobile Up to Date',
+          `You are running the latest version (${INSTALLED_ANDROID_VERSION}).`
+        );
+      } else {
+        Alert.alert(
+          decision.headline,
+          decision.detail ||
+            `HEVIKA Android v${policy?.latest_version || INSTALLED_ANDROID_VERSION} status: ${decision.status}.`
+        );
+      }
+    } catch (err: any) {
       Alert.alert(
-        'HEVIKA Updates',
-        msg,
-        res.update_available && res.download_url
-          ? [
-              { text: 'Later', style: 'cancel' },
-              { text: 'Open Portal', onPress: () => Linking.openURL(res.portal_url || 'https://ai.hevikafunds.in') },
-            ]
-          : [{ text: 'OK' }]
+        'Update Check Failed',
+        mobileApi.sanitizeErrorMessage(err?.message || 'Unknown error.')
       );
-    } catch (err) {
-      Alert.alert('Update Check Failed', mobileApi.sanitizeErrorMessage(String(err)));
     }
   };
 
   const handleSaveServerUrl = async () => {
-    await storage.setPairingState({ serverUrl: serverUrl.trim() });
-    const online = await mobileApi.checkConnection();
-    setIsOnline(online);
-    Alert.alert('Configuration Saved', online ? 'Connected to desktop successfully!' : 'Desktop unreachable at this URL.');
+    const validation = validatePairingServerUrl(serverUrl);
+    if (!validation.ok) {
+      Alert.alert('Invalid Server URL', validation.reason);
+      return;
+    }
+
+    await storage.setPairingState({ serverUrl: validation.normalizedUrl });
+    setServerUrl(validation.normalizedUrl);
+
+    const probe = await mobileApi.probeConnection();
+    setIsOnline(probe.connected);
+    Alert.alert(
+      'Endpoint Saved',
+      probe.connected
+        ? `Connected to ${validation.normalizedUrl}`
+        : `Saved ${validation.normalizedUrl}, but the server health probe failed (${probe.detail || 'unreachable'}).`
+    );
   };
 
   const handleForceSync = async () => {
-    const res = await syncEngine.syncNow();
-    await refreshState();
-    if (res.success) {
-      Alert.alert('Sync Complete', `Synchronized ${res.syncedItems} item(s) with Windows desktop.`);
-    } else {
-      Alert.alert('Sync Failed', res.error || 'Unable to sync.');
+    setIsSyncing(true);
+    try {
+      const res = await syncEngine.syncNow();
+      setQueueCount(storage.getPendingUnsyncedCount());
+      setPairingState(storage.getPairingState());
+      Alert.alert(
+        res.success ? 'Sync Complete' : 'Sync Pending',
+        res.success
+          ? `Synced ${res.syncedItems} update(s).`
+          : res.error || 'Desktop / Cloud unreachable. Changes remain queued locally.'
+      );
+    } finally {
+      setIsSyncing(false);
     }
   };
 
   const handleUnpair = () => {
     Alert.alert(
-      'Unpair Device',
-      'Unpair this phone from HEVIKA desktop? Authentication credentials will be removed. Your uncommitted offline tasks will be preserved.',
+      'Unlink This Device',
+      'Disconnect this phone from HEVIKA Desktop and wipe local companion credentials?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Unpair (Preserve Data)',
+          text: 'Unlink',
           style: 'destructive',
           onPress: async () => {
-            await storage.clearCredentials({ preservePendingData: true, reason: 'unpair' });
-            await refreshState();
+            await storage.clearCredentials({ preservePendingData: false, reason: 'logout' });
+            setPairingState(storage.getPairingState());
+            setLinkedOwner(null);
+            onUnpaired?.();
           },
         },
       ]
@@ -141,7 +151,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenPairing })
   const handleResetAllData = () => {
     Alert.alert(
       'Erase All Local Data',
-      'Are you sure you want to permanently erase all companion credentials, cached tasks, and offline queues? This cannot be undone.',
+      'This deletes cached conversations, offline tasks, sync queue items, and device linking keys on this phone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -149,8 +159,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenPairing })
           style: 'destructive',
           onPress: async () => {
             await storage.resetAllLocalData();
-            await refreshState();
-            Alert.alert('Reset Complete', 'All local data has been securely erased.');
+            setPairingState(storage.getPairingState());
+            setQueueCount(0);
+            setLinkedOwner(null);
+            onUnpaired?.();
           },
         },
       ]
@@ -159,172 +171,117 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenPairing })
 
   return (
     <View style={styles.container}>
-      <Header title="Settings & Ecosystem" isOnline={isOnline} onOpenPairing={onOpenPairing} />
+      <Header title="Companion Settings" isOnline={isOnline} onOpenPairing={onOpenPairing} />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Device State Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Companion Identity</Text>
-          <View style={styles.row}>
-            <Text style={styles.label}>Device Name</Text>
-            <Text style={styles.value}>{pairingState.deviceName}</Text>
+          <View style={styles.rowHeader}>
+            <Text style={styles.cardTitle}>Linked HEVIKA Desktop</Text>
+            {isCheckingDevice && <ActivityIndicator size="small" color={colors.cyan} />}
           </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Pairing Status</Text>
-            <Text style={[styles.value, { color: pairingState.isPaired ? colors.emerald : colors.amber }]}>
-              {pairingState.isPaired ? 'AUTHORIZED' : 'NOT PAIRED'}
-            </Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Device ID</Text>
-            <Text style={styles.monoValue}>{pairingState.deviceId || 'Unassigned'}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Last Synced</Text>
-            <Text style={styles.value}>
-              {pairingState.lastSyncAt ? new Date(pairingState.lastSyncAt).toLocaleTimeString() : 'Never'}
-            </Text>
-          </View>
-        </View>
 
-        {/* Cloud Account Card (Android Keystore Backed) */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>HEVIKA Cloud Account</Text>
-          {cloudAccount.token ? (
-            <View style={{ gap: 6 }}>
-              <View style={styles.row}>
-                <Text style={styles.label}>Account</Text>
-                <Text style={styles.value}>{cloudAccount.displayName || cloudAccount.email}</Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.label}>Keystore Protection</Text>
-                <Text style={[styles.value, { color: colors.emerald }]}>Hardware Backed</Text>
-              </View>
-              <TouchableOpacity style={styles.btnUnpair} onPress={handleCloudSignOut}>
-                <Text style={styles.btnUnpairText}>Sign Out of Cloud Account</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={{ gap: 6 }}>
-              <Text style={styles.desc}>
-                Sign in or create an account to access HEVIKA Cloud AI (https://hevika-ai.onrender.com).
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Link Status</Text>
+            <Text
+              style={[
+                styles.infoValue,
+                { color: pairingState.isPaired ? colors.emerald : colors.rose },
+              ]}
+            >
+              {pairingState.isPaired ? 'Linked Companion' : 'Not Linked'}
+            </Text>
+          </View>
+
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Device Name</Text>
+            <Text style={styles.infoValue}>{pairingState.deviceName || 'Android Phone'}</Text>
+          </View>
+
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Device ID</Text>
+            <Text style={styles.monoValue}>{pairingState.deviceId || 'None'}</Text>
+          </View>
+
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Desktop Account</Text>
+            <Text style={styles.monoValue}>{linkedOwner || (pairingState.isPaired ? 'Verified offline' : 'None')}</Text>
+          </View>
+
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Secure Storage</Text>
+            <Text style={styles.infoValue}>
+              {adapterInfo.isHardwareBacked ? 'Android Keystore' : adapterInfo.adapterName}
+            </Text>
+          </View>
+
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Connection</Text>
+            <Text style={[styles.infoValue, { color: isOnline ? colors.emerald : colors.amber }]}>
+              {isOnline ? 'Connected' : 'Offline / Unreachable'}
+            </Text>
+          </View>
+
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Offline Queue</Text>
+            <Text style={styles.infoValue}>{queueCount} pending</Text>
+          </View>
+
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.secondaryBtn} onPress={onOpenPairing}>
+              <Text style={styles.secondaryBtnText}>Switch Desktop</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              onPress={() => void handleForceSync()}
+              disabled={isSyncing}
+            >
+              <Text style={styles.secondaryBtnText}>
+                {isSyncing ? 'Syncing...' : 'Sync Now'}
               </Text>
-              {authMode === 'register' && (
-                <TextInput
-                  style={styles.input}
-                  value={displayName}
-                  onChangeText={setDisplayName}
-                  placeholder="Display Name"
-                  placeholderTextColor={colors.textMuted}
-                />
-              )}
-              <TextInput
-                style={styles.input}
-                value={email}
-                onChangeText={setEmail}
-                placeholder="Email"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="none"
-                keyboardType="email-address"
-              />
-              <TextInput
-                style={styles.input}
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Password (min 8 chars)"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
-              />
-              <TouchableOpacity
-                style={styles.btnPrimary}
-                onPress={handleAuthSubmit}
-                disabled={isAuthenticating}
-              >
-                <Text style={styles.btnPrimaryText}>
-                  {isAuthenticating ? 'Connecting...' : authMode === 'register' ? 'Create Account' : 'Sign In'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.btnSecondary}
-                onPress={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
-              >
-                <Text style={styles.btnSecondaryText}>
-                  {authMode === 'login' ? 'Need an account? Register' : 'Already have an account? Sign In'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Server Endpoint Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>HEVIKA API Endpoint (HTTPS)</Text>
-          <Text style={styles.desc}>
-            Production Cloud API: {PRODUCTION_SERVER_URL}
+          <Text style={styles.cardTitle}>Backend Server Endpoint</Text>
+          <Text style={styles.helperText}>
+            Production requires HTTPS. Local loopback (10.0.2.2 / localhost) is permitted only for
+            local development.
           </Text>
-
           <TextInput
             style={styles.input}
             value={serverUrl}
             onChangeText={setServerUrl}
-            placeholder={PRODUCTION_SERVER_URL}
-            placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
+            keyboardType="url"
+            placeholder="https://hevika-ai.onrender.com"
+            placeholderTextColor={colors.textMuted}
           />
-
-          <TouchableOpacity style={styles.btnPrimary} onPress={handleSaveServerUrl}>
-            <Text style={styles.btnPrimaryText}>Save &amp; Test Connection</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.btnSecondary}
-            onPress={() => {
-              setServerUrl(PRODUCTION_SERVER_URL);
-              storage.setPairingState({ serverUrl: PRODUCTION_SERVER_URL }).then(refreshState);
-            }}
-          >
-            <Text style={styles.btnSecondaryText}>Use Production Cloud HTTPS</Text>
+          <TouchableOpacity style={styles.primaryBtn} onPress={() => void handleSaveServerUrl()}>
+            <Text style={styles.primaryBtnText}>Save &amp; Test Connection</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Updates Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>App Updates &amp; Security</Text>
-          <Text style={styles.desc}>
-            Current Version: v0.5.0 • Updates open in the official portal (never silently installed).
-          </Text>
-          <TouchableOpacity style={styles.btnSecondary} onPress={handleCheckUpdates}>
-            <Text style={styles.btnSecondaryText}>Check for Updates</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Sync Operations */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Data Synchronization</Text>
-          <View style={styles.row}>
-            <Text style={styles.label}>Offline Changes Queued</Text>
-            <Text style={[styles.monoValue, { color: queueCount > 0 ? colors.amber : colors.cyan }]}>
-              {queueCount}
-            </Text>
+          <Text style={styles.cardTitle}>Application &amp; Security</Text>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Installed Version</Text>
+            <Text style={styles.monoValue}>v{INSTALLED_ANDROID_VERSION}</Text>
           </View>
 
-          <TouchableOpacity style={styles.btnSecondary} onPress={handleForceSync}>
-            <Text style={styles.btnSecondaryText}>Force Two-Way Sync Now</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Pairing Actions */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Security & Pairing</Text>
-          <TouchableOpacity style={styles.btnSecondary} onPress={onOpenPairing}>
-            <Text style={styles.btnSecondaryText}>Pair with QR Code / PIN</Text>
+          <TouchableOpacity style={styles.secondaryBtnFull} onPress={() => void handleCheckUpdates()}>
+            <Text style={styles.secondaryBtnText}>Check for Updates</Text>
           </TouchableOpacity>
 
-          {pairingState.isPaired && (
-            <TouchableOpacity style={styles.btnUnpair} onPress={handleUnpair}>
-              <Text style={styles.btnUnpairText}>Unpair from Desktop</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity style={styles.dangerBtn} onPress={handleUnpair}>
+            <Text style={styles.dangerBtnText}>Unlink Device</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.dangerBtnOutline} onPress={handleResetAllData}>
+            <Text style={styles.dangerBtnText}>Erase All Local Data</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </View>
@@ -337,98 +294,118 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    padding: spacing.md,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
     gap: spacing.md,
-    paddingBottom: 40,
   },
   card: {
-    backgroundColor: colors.backgroundElevated,
-    borderRadius: radii.xl,
-    padding: spacing.lg,
+    backgroundColor: colors.backgroundCard,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
+    padding: spacing.lg,
     gap: spacing.sm,
+  },
+  rowHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   cardTitle: {
     ...typography.h3,
-    fontSize: 14,
-    color: colors.textPrimary,
     marginBottom: 4,
   },
-  desc: {
+  helperText: {
     ...typography.caption,
-    color: colors.textMuted,
-    lineHeight: 16,
+    lineHeight: 18,
   },
-  row: {
+  infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
   },
-  label: {
+  infoLabel: {
     ...typography.caption,
     color: colors.textSecondary,
   },
-  value: {
+  infoValue: {
     ...typography.bodyBold,
-    fontSize: 12,
+    fontSize: 13,
   },
   monoValue: {
     ...typography.mono,
-    fontSize: 11,
+    maxWidth: '60%',
   },
-  input: {
-    height: 44,
-    backgroundColor: colors.backgroundCard,
-    borderRadius: radii.md,
+  buttonRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  secondaryBtn: {
+    flex: 1,
+    backgroundColor: colors.backgroundElevated,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    paddingHorizontal: spacing.md,
-    color: colors.textPrimary,
-    fontFamily: 'monospace',
-    fontSize: 13,
-    marginVertical: 4,
-  },
-  btnPrimary: {
-    height: 44,
-    backgroundColor: colors.cyan,
+    borderColor: colors.cyanBorder,
     borderRadius: radii.md,
+    paddingVertical: 11,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
   },
-  btnPrimaryText: {
-    color: '#000000',
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  btnSecondary: {
-    height: 44,
-    backgroundColor: colors.backgroundCard,
+  secondaryBtnFull: {
+    backgroundColor: colors.backgroundElevated,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.borderStrong,
     borderRadius: radii.md,
+    paddingVertical: 12,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
-  btnSecondaryText: {
-    color: colors.textPrimary,
+  secondaryBtnText: {
+    color: colors.cyan,
     fontWeight: '600',
     fontSize: 13,
   },
-  btnUnpair: {
-    height: 44,
-    backgroundColor: 'rgba(244, 63, 94, 0.1)',
+  input: {
+    backgroundColor: colors.backgroundElevated,
     borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.3)',
+    borderColor: colors.borderStrong,
     borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 11,
+    color: colors.textPrimary,
+    fontFamily: 'monospace',
+    fontSize: 12,
   },
-  btnUnpairText: {
+  primaryBtn: {
+    backgroundColor: colors.cyan,
+    borderRadius: radii.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  primaryBtnText: {
+    color: '#041218',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  dangerBtn: {
+    backgroundColor: colors.roseMuted,
+    borderWidth: 1,
+    borderColor: colors.rose,
+    borderRadius: radii.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: spacing.xs,
+  },
+  dangerBtnOutline: {
+    borderWidth: 1,
+    borderColor: colors.rose,
+    borderRadius: radii.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  dangerBtnText: {
     color: colors.rose,
     fontWeight: '700',
     fontSize: 13,

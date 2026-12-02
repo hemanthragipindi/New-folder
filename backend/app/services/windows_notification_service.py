@@ -7,6 +7,7 @@ history in SQLite, read/unread status tracking, and privacy-first listener capab
 import datetime
 import html
 import json
+import os
 import subprocess
 import time
 from typing import List, Optional, Tuple
@@ -112,25 +113,29 @@ class WindowsNotificationService:
 
     @classmethod
     def _dispatch_native_windows_toast(cls, title: str, message: str) -> Tuple[bool, str]:
-        """Display Windows toast notification using Windows Runtime via PowerShell safely."""
+        """Display Windows toast notification using static PowerShell and env-var text (zero string interpolation)."""
         try:
-            safe_title = html.escape(title).replace('"', '`"')
-            safe_msg = html.escape(message).replace('"', '`"')
+            safe_title = html.escape(title)
+            safe_msg = html.escape(message)
 
-            # Pre-composed PowerShell script targeting Windows.UI.Notifications
+            # Completely static PowerShell script reads title/body via environment variables, preventing any $() injection
             ps_script = (
                 "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null;"
                 "$template = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);"
                 "$nodes = $template.GetElementsByTagName('text');"
-                f"$nodes.Item(0).AppendChild($template.CreateTextNode(\"{safe_title}\")) | Out-Null;"
-                f"$nodes.Item(1).AppendChild($template.CreateTextNode(\"{safe_msg}\")) | Out-Null;"
+                "$nodes.Item(0).AppendChild($template.CreateTextNode($env:HEVIKA_TOAST_TITLE)) | Out-Null;"
+                "$nodes.Item(1).AppendChild($template.CreateTextNode($env:HEVIKA_TOAST_BODY)) | Out-Null;"
                 "$toast = [Windows.UI.Notifications.ToastNotification]::new($template);"
                 "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('HEVIKA AI').Show($toast);"
             )
 
-            # Execute with strict non-interactive parameters and a 2.5s timeout
+            proc_env = os.environ.copy()
+            proc_env["HEVIKA_TOAST_TITLE"] = safe_title
+            proc_env["HEVIKA_TOAST_BODY"] = safe_msg
+
             proc = subprocess.run(
                 ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
+                env=proc_env,
                 capture_output=True,
                 text=True,
                 timeout=2.5,

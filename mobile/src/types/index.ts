@@ -8,9 +8,12 @@ export type MobileTab = 'home' | 'chat' | 'tasks' | 'workflows' | 'settings';
 
 export interface MobileChatMessage {
   id: string;
+  conversation_id?: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
   created_at: string;
+  synced?: boolean;
+  pendingRetry?: boolean;
 }
 
 export interface MobileTask {
@@ -21,6 +24,7 @@ export interface MobileTask {
   status: 'todo' | 'in_progress' | 'done';
   due_date?: string | null;
   created_at: string;
+  updated_at?: string;
   synced?: boolean;
 }
 

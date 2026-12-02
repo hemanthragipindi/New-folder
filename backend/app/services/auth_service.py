@@ -8,12 +8,14 @@ import secrets
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.logging import get_logger
-from app.db.database import get_connection
+from app.db.database import begin_immediate_transaction, get_connection
 
 logger = get_logger("hevika.services.auth")
 
 SESSION_TTL_DAYS = 30
 EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")
+# Constant dummy scrypt digest matching format "<salt>$<hex>" to equalize timing on unknown-email login attempts
+_DUMMY_PASSWORD_HASH = "0123456789abcdef0123456789abcdef$" + ("0" * 128)
 
 
 def hash_password(password: str) -> str:
@@ -69,16 +71,50 @@ class AuthService:
         platform: Optional[str] = None,
         app_version: Optional[str] = None,
         user_agent: Optional[str] = None,
+        access_code: Optional[str] = None,
+        ip_address: Optional[str] = None,
     ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
-        """Register a new user account, register initial device, and issue Bearer session token."""
+        ok, _, msg, payload = cls.register_user_with_status(
+            email=email,
+            password=password,
+            display_name=display_name,
+            device_name=device_name,
+            device_type=device_type,
+            platform=platform,
+            app_version=app_version,
+            user_agent=user_agent,
+            access_code=access_code,
+            ip_address=ip_address,
+        )
+        return ok, msg, payload
+
+    @classmethod
+    def register_user_with_status(
+        cls,
+        email: str,
+        password: str,
+        display_name: str,
+        device_name: str = "HEVIKA Client",
+        device_type: str = "windows",
+        platform: Optional[str] = None,
+        app_version: Optional[str] = None,
+        user_agent: Optional[str] = None,
+        access_code: Optional[str] = None,
+        ip_address: Optional[str] = None,
+    ) -> Tuple[bool, int, str, Optional[Dict[str, Any]]]:
+        """Register a new user account only after atomically claiming a valid registration access code."""
         norm_email = email.strip().lower()
         if not EMAIL_REGEX.match(norm_email):
-            return False, "Please provide a valid email address.", None
-        if len(password) < 8:
-            return False, "Password must be at least 8 characters long.", None
+            return False, 400, "Please provide a valid email address.", None
+        if len(password.strip()) < 8:
+            return False, 400, "Password must be at least 8 non-whitespace characters long.", None
         clean_name = display_name.strip()
         if not clean_name:
-            return False, "Display name is required.", None
+            return False, 400, "Display name is required.", None
+        if not (access_code or "").strip():
+            return False, 400, "Registration requires a valid admin-generated access code.", None
+
+        from app.services.access_code_service import AccessCodeService
 
         now = datetime.now(timezone.utc)
         now_iso = now.isoformat()
@@ -86,21 +122,41 @@ class AuthService:
 
         conn = get_connection()
         try:
+            begin_immediate_transaction(conn)
+
             existing = conn.execute(
                 "SELECT id FROM users WHERE email = ?", (norm_email,)
             ).fetchone()
             if existing:
-                return False, "An account with this email already exists.", None
+                conn.rollback()
+                return False, 409, "An account with this email already exists.", None
+
+            code_ok, code_status, code_msg, claim_meta = AccessCodeService.validate_and_claim_registration_code_tx(
+                conn,
+                raw_code=access_code,
+                new_user_email=norm_email,
+                ip_address=ip_address,
+                now=now,
+            )
+            if not code_ok or not claim_meta:
+                conn.rollback()
+                return False, code_status, code_msg, None
 
             user_id = f"usr_{secrets.token_hex(8)}"
             pw_hash = hash_password(password)
-            conn.execute(
-                """
-                INSERT INTO users (id, email, display_name, password_hash, status, created_at, updated_at)
-                VALUES (?, ?, ?, ?, 'active', ?, ?)
-                """,
-                (user_id, norm_email, clean_name[:80], pw_hash, now_iso, now_iso),
-            )
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO users (id, email, display_name, password_hash, status, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, 'active', ?, ?)
+                    """,
+                    (user_id, norm_email, clean_name[:80], pw_hash, now_iso, now_iso),
+                )
+            except Exception as exc:
+                conn.rollback()
+                if "unique" in str(exc).lower() or "constraint" in str(exc).lower():
+                    return False, 409, "An account with this email already exists.", None
+                raise
 
             device_id = f"dev_{secrets.token_hex(8)}"
             conn.execute(
@@ -130,10 +186,20 @@ class AuthService:
                 """,
                 (session_id, user_id, device_id, token_hash, now_iso, expires_iso, now_iso, (user_agent or "")[:180]),
             )
+
+            AccessCodeService.finalize_registration_redemption_tx(
+                conn,
+                claim_meta=claim_meta,
+                new_user_id=user_id,
+                new_user_email=norm_email,
+                ip_address=ip_address,
+                now_iso=now_iso,
+            )
+
             conn.commit()
 
-            logger.info(f"Registered new user {user_id} with initial device {device_id}")
-            return True, "Account created successfully.", {
+            logger.info(f"Registered new user {user_id} with initial device {device_id} via registration code {claim_meta['code_prefix']}")
+            return True, 201, "Account created successfully.", {
                 "access_token": raw_token,
                 "token_type": "bearer",
                 "expires_at": expires_iso,
@@ -146,6 +212,12 @@ class AuthService:
                     "created_at": now_iso,
                 },
             }
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            raise
         finally:
             conn.close()
 
@@ -174,10 +246,14 @@ class AuthService:
                 (norm_email,),
             ).fetchone()
 
-            if not user_row or not verify_password(password, user_row["password_hash"]):
+            if not user_row:
+                # Equalize scrypt verification CPU work to mitigate account enumeration timing side-channels
+                verify_password(password, _DUMMY_PASSWORD_HASH)
+                return False, "Invalid email or password.", None
+            if not verify_password(password, user_row["password_hash"]):
                 return False, "Invalid email or password.", None
             if user_row["status"] != "active":
-                return False, "Account is disabled.", None
+                return False, "Invalid email or password.", None
 
             user_id = user_row["id"]
             assigned_device_id = None
@@ -255,16 +331,18 @@ class AuthService:
             row = conn.execute(
                 """
                 SELECT s.id AS session_id, s.user_id, s.device_id, s.expires_at, s.revoked_at,
-                       u.email, u.display_name, u.status AS user_status, u.created_at AS user_created_at
+                       u.email, u.display_name, u.status AS user_status, u.created_at AS user_created_at,
+                       d.revoked_at AS device_revoked_at
                 FROM user_sessions s
                 JOIN users u ON u.id = s.user_id
+                LEFT JOIN registered_devices d ON d.id = s.device_id
                 WHERE s.token_hash = ?
                 """,
                 (token_hash,),
             ).fetchone()
             if not row:
                 return None
-            if row["revoked_at"] is not None or row["user_status"] != "active":
+            if row["revoked_at"] is not None or row["device_revoked_at"] is not None or row["user_status"] != "active":
                 return None
             try:
                 exp = datetime.fromisoformat(row["expires_at"])

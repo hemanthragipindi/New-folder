@@ -295,3 +295,136 @@ async def test_api_force_close_endpoint_validation(async_client: httpx.AsyncClie
     data = res.json()
     err_msg = data.get("error", {}).get("message") or data.get("detail", "")
     assert "Invalid or expired" in err_msg
+
+
+@pytest.mark.asyncio
+async def test_h021_launch_status_codes_and_scenarios(async_client: httpx.AsyncClient, tmp_path):
+    """H-021: Verify 400, 403, 404, 409, built-in, .lnk, Registry, UWP, and UAC elevation handling."""
+    from unittest.mock import patch, MagicMock
+    from app.api.v1.endpoints.system_intelligence import router  # noqa: F401
+
+    assert WindowsAppService._clean_registry_path('"C:\\Program Files\\App\\app.exe",0') == "C:\\Program Files\\App\\app.exe"
+
+    # 1. Malformed requests -> 400
+    r_empty = await async_client.post("/api/v1/system/apps/launch", json={"app_name": "   "})
+    assert r_empty.status_code == 400
+
+    r_inj = await async_client.post("/api/v1/system/apps/launch", json={"app_name": "notepad & calc"})
+    assert r_inj.status_code == 400
+
+    r_bad_ext = await async_client.post(
+        "/api/v1/system/apps/launch",
+        json={"app_name": "script", "executable_path": "C:\\temp\\run.bat"},
+    )
+    assert r_bad_ext.status_code == 400
+
+    # 2. Not found -> 404
+    r_missing = await async_client.post(
+        "/api/v1/system/apps/launch",
+        json={"app_name": "nonexistent_app_xyz_999"},
+    )
+    assert r_missing.status_code == 404
+
+    # 3. Built-in Notepad & Calculator launch cleanly (mock subprocess.Popen so GUI windows don't pop)
+    with patch("subprocess.Popen", return_value=MagicMock()) as mock_popen:
+        r_note = await async_client.post("/api/v1/system/apps/launch", json={"app_name": "notepad"})
+        assert r_note.status_code == 200
+        assert "Notepad" in r_note.json()["message"]
+
+        r_calc = await async_client.post("/api/v1/system/apps/launch", json={"app_name": "calculator"})
+        assert r_calc.status_code == 200
+        assert "Calculator" in r_calc.json()["message"]
+        assert mock_popen.call_count >= 2
+
+    # 4. Discovered Start Menu .lnk, Registry app, Missing executable (404), and UWP identifier
+    fake_lnk = tmp_path / "Sample Tool.lnk"
+    fake_lnk.write_bytes(b"lnk")
+    fake_reg_exe = tmp_path / "RegTool.exe"
+    fake_reg_exe.write_bytes(b"MZ")
+    missing_reg_exe = tmp_path / "Uninstalled.exe"
+
+    mock_apps = [
+        AppItem(name="sampletool", display_name="Sample Tool", executable_path=str(fake_lnk), source="start_menu"),
+        AppItem(name="regtool", display_name="Reg Tool", executable_path=str(fake_reg_exe), source="registry"),
+        AppItem(name="brokenreg", display_name="Broken Reg App", executable_path=str(missing_reg_exe), source="registry"),
+        AppItem(
+            name="windowsterminal",
+            display_name="Terminal",
+            executable_path="shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",
+            source="uwp",
+        ),
+    ]
+
+    with patch.object(WindowsAppService, "discover_installed_applications", return_value=mock_apps):
+        with patch("os.startfile") as mock_startfile:
+            r_lnk = await async_client.post("/api/v1/system/apps/launch", json={"app_name": "Sample Tool"})
+            assert r_lnk.status_code == 200
+            mock_startfile.assert_called_once_with(str(fake_lnk))
+
+        with patch("subprocess.Popen", return_value=MagicMock()) as mock_popen:
+            r_reg = await async_client.post("/api/v1/system/apps/launch", json={"app_name": "Reg Tool"})
+            assert r_reg.status_code == 200
+            mock_popen.assert_called_once_with([str(fake_reg_exe)], close_fds=True)
+
+        # Uninstalled discovered app missing on disk -> 404
+        r_broken = await async_client.post(
+            "/api/v1/system/apps/launch",
+            json={"app_name": "Broken Reg App", "executable_path": str(missing_reg_exe)},
+        )
+        assert r_broken.status_code == 404
+
+        # UWP app launches via explorer.exe shell:AppsFolder\<AUMID>
+        with patch("subprocess.Popen", return_value=MagicMock()) as mock_popen:
+            r_uwp = await async_client.post(
+                "/api/v1/system/apps/launch",
+                json={"app_name": "Terminal", "executable_path": "shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"},
+            )
+            assert r_uwp.status_code == 200
+            mock_popen.assert_called_once_with(
+                ["explorer.exe", "shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"],
+                close_fds=True,
+            )
+
+        # Un-allowlisted arbitrary path -> 403 Forbidden (must not bypass allowlist!)
+        arbitrary_exe = tmp_path / "untrusted.exe"
+        arbitrary_exe.write_bytes(b"MZ")
+        r_unlisted = await async_client.post(
+            "/api/v1/system/apps/launch",
+            json={"app_name": "untrusted", "executable_path": str(arbitrary_exe)},
+        )
+        assert r_unlisted.status_code == 403
+
+        # Un-allowlisted UWP AUMID -> 403 Forbidden
+        r_bad_uwp = await async_client.post(
+            "/api/v1/system/apps/launch",
+            json={"app_name": "fake", "executable_path": "shell:AppsFolder\\Evil.App_123!App"},
+        )
+        assert r_bad_uwp.status_code == 403
+
+        # 5. UAC elevation handling: WinError 740 -> os.startfile prompt or 409 when elevation fails
+        err_740 = OSError(193, "Requires elevation")
+        err_740.winerror = 740
+        with patch("subprocess.Popen", side_effect=err_740), patch("os.startfile") as mock_uac_start:
+            r_uac_ok = await async_client.post("/api/v1/system/apps/launch", json={"app_name": "Reg Tool"})
+            assert r_uac_ok.status_code == 200
+            assert r_uac_ok.json()["requires_elevation"] is True
+            mock_uac_start.assert_called_once_with(str(fake_reg_exe))
+
+        with patch("subprocess.Popen", side_effect=err_740), patch("os.startfile", side_effect=err_740):
+            r_uac_409 = await async_client.post("/api/v1/system/apps/launch", json={"app_name": "Reg Tool"})
+            assert r_uac_409.status_code == 409
+            assert "UAC" in r_uac_409.json()["error"]["message"]
+
+    # 6. Permission restricted -> 403 Forbidden
+    await async_client.put(
+        "/api/v1/system/permissions/app_control",
+        json={"permission_key": "app_control", "is_enabled": False},
+    )
+    try:
+        r_perm = await async_client.post("/api/v1/system/apps/launch", json={"app_name": "notepad"})
+        assert r_perm.status_code == 403
+    finally:
+        await async_client.put(
+            "/api/v1/system/permissions/app_control",
+            json={"permission_key": "app_control", "is_enabled": True},
+        )

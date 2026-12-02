@@ -3,9 +3,9 @@
 import secrets
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from app.api.v1.endpoints.auth import get_optional_authenticated_user
+from app.api.v1.endpoints.auth import get_optional_valid_or_401_user
 from app.config import get_settings
 from app.core.security import RateLimiter, enforce_rate_limit
 from app.services.update_policy_service import UpdatePolicyService
@@ -34,6 +34,16 @@ class AdminPublishReleaseRequest(BaseModel):
     release_notes: Optional[List[str]] = None
     allow_replace_withdrawn: bool = True
 
+    @field_validator("download_url", "play_store_url")
+    @classmethod
+    def validate_https_release_urls(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        cleaned = v.strip()
+        if cleaned and not cleaned.lower().startswith("https://"):
+            raise ValueError("Release distribution URLs must use https://.")
+        return cleaned
+
 
 class AdminUpdatePolicyRequest(BaseModel):
     platform: str = Field(..., pattern="^(windows|android)$")
@@ -50,7 +60,7 @@ class AdminWithdrawReleaseRequest(BaseModel):
 
 async def require_update_admin(
     x_admin_secret: Optional[str] = Header(None, alias="X-Admin-Secret"),
-    user: Optional[Dict[str, Any]] = Depends(get_optional_authenticated_user),
+    user: Optional[Dict[str, Any]] = Depends(get_optional_valid_or_401_user),
 ) -> str:
     """Strictly verify update administrator authorization; reject ordinary users."""
     settings = get_settings()
@@ -96,6 +106,7 @@ async def check_for_updates(
 
 @router.get(
     "/admin/policies",
+    dependencies=[Depends(enforce_rate_limit(admin_limiter, "updates_admin_policies", max_requests=20, window_seconds=60))],
     summary="List Active Platform Release Policies (Admin Only)",
 )
 async def admin_list_policies(admin_actor: str = Depends(require_update_admin)) -> Dict[str, Any]:

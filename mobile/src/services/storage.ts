@@ -279,6 +279,9 @@ export class StorageService {
   private offlineQueue: OfflineSyncQueueItem[] = [];
   private cachedMessages: MobileChatMessage[] = [];
   private cachedTasks: MobileTask[] = [];
+  private activeConversationId: string | null = null;
+  private syncCursor: string | null = null;
+  private authListeners = new Set<() => void>();
 
   constructor(customAdapter?: ISecureStoreAdapter) {
     if (customAdapter) {
@@ -314,6 +317,33 @@ export class StorageService {
     return { ...this.cloudAccount };
   }
 
+  subscribeAuthChange(listener: () => void): () => void {
+    this.authListeners.add(listener);
+    return () => {
+      this.authListeners.delete(listener);
+    };
+  }
+
+  private notifyAuthListeners(): void {
+    for (const listener of this.authListeners) {
+      try {
+        listener();
+      } catch {
+        // ignore listener errors
+      }
+    }
+  }
+
+  private persistOptionalJson(key: string, value: unknown): void {
+    Promise.resolve(
+      value === null || value === undefined
+        ? this.secureAdapter.deleteItemAsync(key)
+        : this.secureAdapter.setItemAsync(key, JSON.stringify(value))
+    ).catch(() => {
+      // Non-fatal persistence skip for volatile UI caches
+    });
+  }
+
   async setCloudAccountState(account: {
     token: string | null;
     email: string | null;
@@ -335,6 +365,7 @@ export class StorageService {
       await this.secureAdapter.deleteItemAsync('hevika_cloud_user_profile');
     }
     this.cloudAccount = { ...account };
+    this.notifyAuthListeners();
   }
 
   getSanitizedState(): Record<string, any> {
@@ -369,6 +400,14 @@ export class StorageService {
     }
 
     this.pairingState = { ...this.pairingState, ...state };
+    this.persistOptionalJson('hevika_pairing_meta', {
+      deviceName: this.pairingState.deviceName,
+      serverUrl: this.pairingState.serverUrl,
+      lastSyncAt: this.pairingState.lastSyncAt,
+      serverFingerprint: this.pairingState.serverFingerprint || null,
+      isTransportSecure: this.pairingState.isTransportSecure !== false,
+    });
+    this.notifyAuthListeners();
   }
 
   async loadStoredCredentials(): Promise<void> {
@@ -386,17 +425,32 @@ export class StorageService {
         this.pairingState.isPaired = false;
       }
 
-      const cloudToken = await this.secureAdapter.getItemAsync('hevika_cloud_user_token');
-      const cloudProfileRaw = await this.secureAdapter.getItemAsync('hevika_cloud_user_profile');
-      if (cloudToken && cloudProfileRaw) {
-        const parsed = JSON.parse(cloudProfileRaw);
-        this.cloudAccount = {
-          token: cloudToken,
-          email: parsed.email || null,
-          displayName: parsed.displayName || null,
-          userId: parsed.userId || null,
-        };
+      const pairingMetaRaw = await this.secureAdapter.getItemAsync('hevika_pairing_meta');
+      if (pairingMetaRaw) {
+        const meta = JSON.parse(pairingMetaRaw);
+        if (meta.deviceName) this.pairingState.deviceName = meta.deviceName;
+        if (meta.serverUrl) this.pairingState.serverUrl = meta.serverUrl;
+        if (meta.lastSyncAt !== undefined) this.pairingState.lastSyncAt = meta.lastSyncAt;
+        if (meta.serverFingerprint !== undefined) this.pairingState.serverFingerprint = meta.serverFingerprint;
+        if (typeof meta.isTransportSecure === 'boolean') this.pairingState.isTransportSecure = meta.isTransportSecure;
       }
+
+      // Purge any legacy V1 cloud account keys cleanly — Android authenticates solely via linked Desktop device credentials
+      await this.secureAdapter.deleteItemAsync('hevika_cloud_user_token').catch(() => {});
+      await this.secureAdapter.deleteItemAsync('hevika_cloud_user_profile').catch(() => {});
+      this.cloudAccount = { token: null, email: null, displayName: null, userId: null };
+
+      const queueRaw = await this.secureAdapter.getItemAsync('hevika_offline_queue');
+      if (queueRaw) this.offlineQueue = JSON.parse(queueRaw);
+
+      const msgsRaw = await this.secureAdapter.getItemAsync('hevika_cached_messages');
+      if (msgsRaw) this.cachedMessages = JSON.parse(msgsRaw);
+
+      const tasksRaw = await this.secureAdapter.getItemAsync('hevika_cached_tasks');
+      if (tasksRaw) this.cachedTasks = JSON.parse(tasksRaw);
+
+      this.activeConversationId = await this.secureAdapter.getItemAsync('hevika_active_conversation_id');
+      this.syncCursor = await this.secureAdapter.getItemAsync('hevika_sync_cursor');
     } catch (err) {
       // Secure storage corruption or decryption error - DO NOT FALL BACK TO PLAINTEXT!
       await this.clearCredentials({ preservePendingData: true, reason: 'token_revoked' });
@@ -420,7 +474,7 @@ export class StorageService {
     try {
       await this.secureAdapter.deleteItemAsync('hevika_auth_token');
       await this.secureAdapter.deleteItemAsync('hevika_device_id');
-      if (reason === 'logout' || reason === 'user_reset') {
+      if (reason === 'logout' || reason === 'user_reset' || reason === 'token_revoked') {
         await this.secureAdapter.deleteItemAsync('hevika_cloud_user_token');
         await this.secureAdapter.deleteItemAsync('hevika_cloud_user_profile');
         this.cloudAccount = { token: null, email: null, displayName: null, userId: null };
@@ -443,10 +497,26 @@ export class StorageService {
         status: 'quarantined',
         quarantineReason: `Unpaired / disconnected: ${reason}`,
       }));
+      this.persistOptionalJson('hevika_offline_queue', this.offlineQueue);
     } else {
       // Explicit user-directed wipe
       this.offlineQueue = [];
+      this.persistOptionalJson('hevika_offline_queue', null);
     }
+    this.notifyAuthListeners();
+  }
+
+  async clearAccountSessionData(): Promise<void> {
+    await this.clearCredentials({ preservePendingData: false, reason: 'logout' });
+    this.cachedMessages = [];
+    this.cachedTasks = [];
+    this.activeConversationId = null;
+    this.syncCursor = null;
+    this.persistOptionalJson('hevika_cached_messages', null);
+    this.persistOptionalJson('hevika_cached_tasks', null);
+    this.persistOptionalJson('hevika_active_conversation_id', null);
+    this.persistOptionalJson('hevika_sync_cursor', null);
+    this.notifyAuthListeners();
   }
 
   /**
@@ -457,6 +527,14 @@ export class StorageService {
     await this.clearCredentials({ preservePendingData: false, reason: 'user_reset' });
     this.cachedMessages = [];
     this.cachedTasks = [];
+    this.activeConversationId = null;
+    this.syncCursor = null;
+    this.persistOptionalJson('hevika_pairing_meta', null);
+    this.persistOptionalJson('hevika_cached_messages', null);
+    this.persistOptionalJson('hevika_cached_tasks', null);
+    this.persistOptionalJson('hevika_active_conversation_id', null);
+    this.persistOptionalJson('hevika_sync_cursor', null);
+    this.notifyAuthListeners();
   }
 
   /**
@@ -521,14 +599,49 @@ export class StorageService {
       serverFingerprint: (item as any).serverFingerprint || currentFingerprint,
       status: item.status || 'pending',
     });
+    this.persistOptionalJson('hevika_offline_queue', this.offlineQueue);
   }
 
   clearOfflineQueue(): void {
     this.offlineQueue = [];
+    this.persistOptionalJson('hevika_offline_queue', null);
   }
 
   removeOfflineQueueItem(id: string): void {
     this.offlineQueue = this.offlineQueue.filter((item) => item.id !== id);
+    this.persistOptionalJson('hevika_offline_queue', this.offlineQueue);
+  }
+
+  removeOfflineQueueItems(ids: string[]): void {
+    const idSet = new Set(ids);
+    this.offlineQueue = this.offlineQueue.filter((item) => !idSet.has(item.id));
+    this.persistOptionalJson('hevika_offline_queue', this.offlineQueue);
+  }
+
+  getActiveConversationId(): string | null {
+    return this.activeConversationId;
+  }
+
+  setActiveConversationId(conversationId: string | null): void {
+    this.activeConversationId = conversationId;
+    Promise.resolve(
+      conversationId
+        ? this.secureAdapter.setItemAsync('hevika_active_conversation_id', conversationId)
+        : this.secureAdapter.deleteItemAsync('hevika_active_conversation_id')
+    ).catch(() => {});
+  }
+
+  getSyncCursor(): string | null {
+    return this.syncCursor;
+  }
+
+  setSyncCursor(cursor: string | null): void {
+    this.syncCursor = cursor;
+    Promise.resolve(
+      cursor
+        ? this.secureAdapter.setItemAsync('hevika_sync_cursor', cursor)
+        : this.secureAdapter.deleteItemAsync('hevika_sync_cursor')
+    ).catch(() => {});
   }
 
   getCachedMessages(): MobileChatMessage[] {
@@ -537,10 +650,22 @@ export class StorageService {
 
   setCachedMessages(messages: MobileChatMessage[]): void {
     this.cachedMessages = messages;
+    this.persistOptionalJson('hevika_cached_messages', this.cachedMessages);
   }
 
   addCachedMessage(msg: MobileChatMessage): void {
-    this.cachedMessages.push(msg);
+    const idx = this.cachedMessages.findIndex((m) => m.id === msg.id);
+    if (idx >= 0) {
+      this.cachedMessages[idx] = msg;
+    } else {
+      this.cachedMessages.push(msg);
+    }
+    this.persistOptionalJson('hevika_cached_messages', this.cachedMessages);
+  }
+
+  deleteCachedMessage(id: string): void {
+    this.cachedMessages = this.cachedMessages.filter((m) => m.id !== id);
+    this.persistOptionalJson('hevika_cached_messages', this.cachedMessages);
   }
 
   getCachedTasks(): MobileTask[] {
@@ -549,6 +674,7 @@ export class StorageService {
 
   setCachedTasks(tasks: MobileTask[]): void {
     this.cachedTasks = tasks;
+    this.persistOptionalJson('hevika_cached_tasks', this.cachedTasks);
   }
 
   upsertCachedTask(task: MobileTask): void {
@@ -558,10 +684,12 @@ export class StorageService {
     } else {
       this.cachedTasks.unshift(task);
     }
+    this.persistOptionalJson('hevika_cached_tasks', this.cachedTasks);
   }
 
   deleteCachedTask(id: string): void {
     this.cachedTasks = this.cachedTasks.filter((t) => t.id !== id);
+    this.persistOptionalJson('hevika_cached_tasks', this.cachedTasks);
   }
 }
 

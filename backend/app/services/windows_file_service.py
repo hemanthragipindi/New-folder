@@ -32,8 +32,9 @@ TEXT_PREVIEW_EXTENSIONS: Set[str] = {
 
 # Dangerous executable / script extensions prohibited from file opening
 DANGEROUS_EXTENSIONS: Set[str] = {
-    ".exe", ".bat", ".cmd", ".ps1", ".vbs", ".msi", ".scr", ".com", ".pif",
-    ".jar", ".wsf", ".cpl", ".reg"
+    ".exe", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsh",
+    ".msi", ".scr", ".com", ".pif", ".jar", ".wsf", ".cpl", ".reg",
+    ".lnk", ".url", ".hta", ".py", ".pyw", ".msc", ".chm", ".docm", ".xlsm", ".iso",
 }
 
 # Directory path fragments that MUST NEVER be accessed
@@ -43,15 +44,26 @@ DENIED_PATH_FRAGMENTS: List[str] = [
     r"windows\winsxs",
     r"program files",
     r"program files (x86)",
+    r"appdata\local\google",
+    r"appdata\local\microsoft",
+    r"appdata\local\packages",
+    r"appdata\roaming\microsoft",
+    r"appdata\roaming\mozilla",
     r"google\chrome\user data",
     r"mozilla\firefox",
     r"microsoft\edge\user data",
-    r"\credentials",
-    r"\protect",
-    r"\vault",
-    r"login data",
-    r"cookies",
-    r"web data",
+    r"microsoft\credentials",
+    r"microsoft\protect",
+    r"microsoft\vault",
+    r"\.git",
+    r"\.env",
+    r"\backend\logs",
+    r"\backend\data\certs",
+    r"\backend\data\backups",
+    r"\voice_profiles",
+    r"\default\login data",
+    r"\default\cookies",
+    r"\default\web data",
 ]
 
 # Folders to skip during recursive searches to prevent unbounded scans
@@ -162,11 +174,13 @@ class WindowsFileService:
             logger.warning(f"Security violation: path {canonical_path} is outside approved directories: {approved_paths}")
             return False, None, "Access denied: Target path is outside your approved HEVIKA directories."
 
-        # 3. Symlink / Junction Traversal Protection
-        # Verify that all intermediate symlinks and target real path stay inside approved boundary
+        # 3. Symlink / Junction Traversal Protection (checks target or nearest existing parent when creating folders)
         try:
-            if canonical_path.exists():
-                real_path = Path(os.path.realpath(str(canonical_path)))
+            probe_path = canonical_path
+            while not probe_path.exists() and probe_path.parent != probe_path:
+                probe_path = probe_path.parent
+            if probe_path.exists():
+                real_path = Path(os.path.realpath(str(probe_path)))
                 if not any(real_path == app_dir or real_path.is_relative_to(app_dir) for app_dir in approved_paths):
                     logger.warning(f"Security violation: symlink or junction points outside approved sandbox: {real_path}")
                     return False, None, "Security violation: Target is a symbolic link or junction pointing outside approved directories."

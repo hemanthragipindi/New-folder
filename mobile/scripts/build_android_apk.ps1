@@ -59,6 +59,7 @@ $bundleOut = Join-Path $BuildDir "assets\index.android.bundle"
     --outfile=$bundleOut `
     --platform=neutral `
     --target=es2020 `
+    --define:process.env.NODE_ENV='"production"' `
     --loader:.tsx=tsx `
     --loader:.ts=ts `
     --external:react `

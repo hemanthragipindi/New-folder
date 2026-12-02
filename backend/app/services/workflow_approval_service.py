@@ -196,7 +196,7 @@ class WorkflowApprovalService:
                 return False, f"Invalid decision '{decision}'. Expected 'approve', 'reject', or 'cancel'.", item
 
             # Update approval record atomically (single-use)
-            conn.execute("""
+            cur = conn.execute("""
                 UPDATE workflow_approvals
                 SET status = ?, decision_by = ?, decision_reason = ?, decided_at = ?
                 WHERE id = ? AND status = 'pending'
@@ -208,6 +208,8 @@ class WorkflowApprovalService:
                 item.id,
             ))
             conn.commit()
+            if cur.rowcount == 0:
+                return False, "Security rejection: Confirmation token has already been used.", item
 
             item.status = new_status
             item.decision_by = decided_by

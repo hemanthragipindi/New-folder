@@ -13,6 +13,7 @@ import {
   Lock,
   Sparkles,
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { apiService } from '../services/api';
 import { CloudAccountPanel } from '../components/CloudAccountPanel';
 import { PairedDeviceItem, PendingPairingRequest, PairingStartResponse, SyncStatusResponse } from '../types';
@@ -47,8 +48,18 @@ export const DevicesPage: React.FC = () => {
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 4000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadData();
+    }, 10000);
+    const onVis = () => {
+      if (typeof document !== 'undefined' && !document.hidden) loadData();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+    };
   }, [loadData]);
 
   // Pairing session timer
@@ -116,36 +127,62 @@ export const DevicesPage: React.FC = () => {
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
-  // Helper to generate a visual matrix for the QR token
-  const renderQrPlaceholder = (_payload: string) => {
-    // Render an authentic QR representation SVG
-    return (
-      <div className="relative p-3 bg-white rounded-xl shadow-xl border border-slate-700 flex flex-col items-center justify-center">
-        <svg viewBox="0 0 140 140" className="w-48 h-48">
-          {/* Outer frame & position detection patterns */}
-          <rect x="10" y="10" width="36" height="36" fill="black" />
-          <rect x="14" y="14" width="28" height="28" fill="white" />
-          <rect x="20" y="20" width="16" height="16" fill="black" />
+  // Render a genuine, scannable ISO/IEC 18004 QR SVG directly from the cryptographic payload
+  const renderAuthenticQrCode = (payload: string) => {
+    try {
+      const qr = QRCode.create(payload, { errorCorrectionLevel: 'M' });
+      const size = qr.modules.size;
+      const data = qr.modules.data;
+      const quietZone = 2;
+      const totalSize = size + quietZone * 2;
+      const rects: React.ReactNode[] = [];
+      for (let r = 0; r < size; r += 1) {
+        for (let c = 0; c < size; c += 1) {
+          if (data[r * size + c]) {
+            rects.push(
+              <rect
+                key={`${r}-${c}`}
+                x={c + quietZone}
+                y={r + quietZone}
+                width={1}
+                height={1}
+                fill="#0f172a"
+              />
+            );
+          }
+        }
+      }
+      return (
+        <div className="relative p-3 bg-white rounded-xl shadow-xl border border-slate-700 flex flex-col items-center justify-center">
+          <svg viewBox={`0 0 ${totalSize} ${totalSize}`} className="w-48 h-48" shapeRendering="crispEdges">
+            <rect x={0} y={0} width={totalSize} height={totalSize} fill="#ffffff" />
+            {rects}
+          </svg>
+          <span className="text-[10px] text-slate-600 font-mono mt-1 font-semibold">
+            HEVIKA CRYPTOGRAPHIC QR
+          </span>
+        </div>
+      );
+    } catch {
+      return (
+        <div className="p-4 rounded-xl bg-rose-950/40 border border-rose-700 text-xs text-rose-300 font-mono">
+          Unable to encode QR payload. Use the 6-digit linking code below.
+        </div>
+      );
+    }
+  };
 
-          <rect x="94" y="10" width="36" height="36" fill="black" />
-          <rect x="98" y="14" width="28" height="28" fill="white" />
-          <rect x="104" y="20" width="16" height="16" fill="black" />
-
-          <rect x="10" y="94" width="36" height="36" fill="black" />
-          <rect x="14" y="98" width="28" height="28" fill="white" />
-          <rect x="20" y="104" width="16" height="16" fill="black" />
-
-          {/* Synthetic data dots derived from payload hash */}
-          {Array.from({ length: 48 }).map((_, i) => {
-            const x = 20 + ((i * 17) % 100);
-            const y = 20 + ((i * 23) % 100);
-            if ((x < 50 && y < 50) || (x > 85 && y < 50) || (x < 50 && y > 85)) return null;
-            return <rect key={i} x={x} y={y} width="5" height="5" fill="#0f172a" rx="1" />;
-          })}
-        </svg>
-        <span className="text-[10px] text-slate-600 font-mono mt-1 font-semibold">HEVIKA CRYPTOGRAPHIC QR</span>
-      </div>
-    );
+  const handleCancelPairingModal = async () => {
+    if (pairingSession) {
+      try {
+        await apiService.cancelPairingCeremony(pairingSession.session_id);
+      } catch {
+        // Session may already be approved or expired
+      }
+    }
+    setIsPairingModalOpen(false);
+    setPairingSession(null);
+    await loadData();
   };
 
   return (
@@ -457,7 +494,7 @@ export const DevicesPage: React.FC = () => {
                 </div>
               </div>
               <button
-                onClick={() => setIsPairingModalOpen(false)}
+                onClick={handleCancelPairingModal}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
               >
                 <XCircle className="w-5 h-5" />
@@ -466,7 +503,7 @@ export const DevicesPage: React.FC = () => {
 
             {/* QR Section */}
             <div className="flex flex-col items-center justify-center space-y-4">
-              {renderQrPlaceholder(pairingSession.qr_payload)}
+              {renderAuthenticQrCode(pairingSession.qr_payload)}
 
               <div className="text-center space-y-1">
                 <span className="text-xs text-slate-400 font-medium">Or enter manual 6-Digit PIN:</span>
@@ -505,10 +542,10 @@ export const DevicesPage: React.FC = () => {
                 Zero-Trust Cryptographic Pairing Ceremony
               </span>
               <button
-                onClick={() => setIsPairingModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition"
+                onClick={handleCancelPairingModal}
+                className="px-4 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-800/50 text-rose-200 text-xs font-semibold transition"
               >
-                Close
+                Cancel Request
               </button>
             </div>
           </div>

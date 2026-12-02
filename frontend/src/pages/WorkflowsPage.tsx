@@ -719,7 +719,7 @@ export const WorkflowsPage: React.FC = () => {
                 Explicit confirmation is mandatory for destructive or sensitive operations before tools can execute.
               </p>
             </div>
-            <span className="text-xs text-slate-500">Tokens valid for 10 minutes</span>
+            <span className="text-xs text-slate-500">Tokens valid for 60 seconds</span>
           </div>
 
           {approvals.length === 0 ? (

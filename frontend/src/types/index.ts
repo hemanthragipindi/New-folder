@@ -16,7 +16,7 @@ export type NavSectionId =
   | 'devices'
   | 'settings';
 
-export type AppViewMode = 'portal' | 'overlay' | 'dashboard';
+export type AppViewMode = 'portal' | 'overlay' | 'dashboard' | 'admin';
 
 export type AssistantState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
@@ -47,6 +47,12 @@ export interface AIStatusResponse {
   installed_models: string[];
   ollama_version?: string | null;
   guidance?: string | null;
+  provider?: string;
+  provider_ready?: boolean;
+  database_ready?: boolean;
+  auth_valid?: boolean;
+  auth_status?: 'authenticated' | 'anonymous' | 'invalid' | string;
+  error_code?: string | null;
 }
 
 export interface ChatMessage {
@@ -99,6 +105,9 @@ export interface HealthResponse {
   version: string;
   environment: string;
   platform: string;
+  database_ready?: boolean;
+  ai_provider?: string;
+  ai_configured?: boolean;
 }
 
 export interface SystemInfoResponse {
@@ -147,6 +156,12 @@ export interface UnifiedRuntimeStatus {
   status_message: string;
   error_details?: string | null;
   can_retry: boolean;
+  ai_provider?: string;
+  database_ready?: boolean;
+  groq_ready?: boolean;
+  model_available?: boolean;
+  auth_valid?: boolean;
+  auth_status?: 'authenticated' | 'anonymous' | 'invalid' | string;
 }
 
 export interface BackendStatusState {

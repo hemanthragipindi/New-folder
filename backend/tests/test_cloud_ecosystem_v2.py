@@ -7,7 +7,24 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
+from app.services.access_code_service import AccessCodeService
 from app.services.wakeword_service import WakeWordService, OPENWAKEWORD_AVAILABLE
+
+
+def _test_reg_code() -> str:
+    ok, _, msg, payload = AccessCodeService.create_access_codes(
+        count=1,
+        max_uses=1,
+        purpose="registration",
+        tier="standard",
+        entitlements=[],
+        expires_in_hours=24,
+        expires_at=None,
+        description="Cloud ecosystem v2 test registration",
+        admin_ctx={"admin_id": "adm_test", "user_id": "usr_test", "email": "admin@hevikafunds.in", "role": "super_admin"},
+    )
+    assert ok and payload, msg
+    return payload["codes"][0]["plaintext_code"]
 
 
 @pytest.mark.asyncio
@@ -29,6 +46,7 @@ async def test_auth_registration_login_devices_sessions_and_isolation():
                 "device_name": "Alice Windows PC",
                 "device_type": "windows",
                 "app_version": "0.4.0",
+                "access_code": _test_reg_code(),
             },
         )
         assert reg_a.status_code == 201, reg_a.text
@@ -48,6 +66,7 @@ async def test_auth_registration_login_devices_sessions_and_isolation():
                 "device_name": "Bob Android",
                 "device_type": "android",
                 "app_version": "0.5.0",
+                "access_code": _test_reg_code(),
             },
         )
         assert reg_b.status_code == 201, reg_b.text

@@ -4150,3 +4150,141 @@ TypeError: WindowsFileService.search_files() got an unexpected keyword argument 
 [2026-12-02 00:51:28] [INFO] [hevika.voice.wakeword] Background wake-word microphone stream started (16kHz mono, 80ms frames).
 [2026-12-02 00:51:28] [INFO] [hevika.voice.wakeword] Background wake-word microphone stream released.
 [2026-12-02 00:51:28] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-02 01:13:53] [INFO] [hevika.services.update_policy] Admin 'test_admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-02 01:13:54] [INFO] [hevika.services.update_policy] Admin 'test_admin' published android release v0.6.0 (min=0.5.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-02 01:13:54] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-02 01:13:54] [WARNING] [hevika.services.update_policy] Admin 'admin' withdrew windows release v0.5.0: Installer regression in 0.5.0
+[2026-12-02 01:13:54] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.1 (min=0.4.0, critical=False, mandatory_after=2026-12-06T01:00:00+00:00)
+[2026-12-02 01:13:55] [INFO] [hevika.services.auth] Registered new user usr_075edc8fb6d5c979 with initial device dev_e547ffb6d65d64e7
+[2026-12-02 01:13:55] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-02 01:13:55] [INFO] [httpx] HTTP Request: POST http://test/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-02 01:13:55] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/withdraw: Administrator authentication required.
+[2026-12-02 01:13:55] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/withdraw "HTTP/1.1 401 Unauthorized"
+[2026-12-02 01:13:55] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/publish: Administrator privileges required to modify release policies.
+[2026-12-02 01:13:55] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 403 Forbidden"
+[2026-12-02 01:13:55] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/policy: Invalid administrator secret.
+[2026-12-02 01:13:55] [INFO] [httpx] HTTP Request: PUT http://test/api/v1/updates/admin/policy "HTTP/1.1 403 Forbidden"
+[2026-12-02 01:13:56] [INFO] [hevika.services.update_policy] Admin 'admin_secret' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-01T17:43:55.970341+00:00)
+[2026-12-02 01:13:56] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 200 OK"
+[2026-12-02 01:13:56] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/check?platform=windows&current_version=0.4.0 "HTTP/1.1 200 OK"
+[2026-12-02 01:13:56] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations/conv_ea179a710779 "HTTP/1.1 200 OK"
+[2026-12-02 01:13:56] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_ea179a710779 "HTTP/1.1 200 OK"
+[2026-12-02 01:13:56] [INFO] [hevika.services.update_policy] Admin 'release_pipeline' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T00:00:00+00:00)
+[2026-12-02 01:13:56] [WARNING] [hevika.services.update_policy] Mandatory update threshold reached for unsigned Windows v0.5.0; keeping automatic updater enforcement inactive until installer is Authenticode-signed.
+[2026-12-02 01:25:04] [INFO] [hevika.services.update_policy] Admin 'test_admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-02 01:25:04] [INFO] [hevika.services.update_policy] Admin 'test_admin' published android release v0.6.0 (min=0.5.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-02 01:25:04] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-02 01:25:04] [WARNING] [hevika.services.update_policy] Admin 'admin' withdrew windows release v0.5.0: Installer regression in 0.5.0
+[2026-12-02 01:25:04] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.1 (min=0.4.0, critical=False, mandatory_after=2026-12-06T01:00:00+00:00)
+[2026-12-02 01:25:05] [INFO] [hevika.services.auth] Registered new user usr_0f65f429cd307984 with initial device dev_3d29572ba4a208fd
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: POST http://test/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-02 01:25:05] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/withdraw: Administrator authentication required.
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/withdraw "HTTP/1.1 401 Unauthorized"
+[2026-12-02 01:25:05] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/publish: Administrator privileges required to modify release policies.
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 403 Forbidden"
+[2026-12-02 01:25:05] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/policy: Invalid administrator secret.
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: PUT http://test/api/v1/updates/admin/policy "HTTP/1.1 403 Forbidden"
+[2026-12-02 01:25:05] [INFO] [hevika.services.update_policy] Admin 'admin_secret' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-01T17:55:05.223427+00:00)
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 200 OK"
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/check?platform=windows&current_version=0.4.0 "HTTP/1.1 200 OK"
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations/conv_4db6a430641e "HTTP/1.1 200 OK"
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_4db6a430641e "HTTP/1.1 200 OK"
+[2026-12-02 01:25:05] [INFO] [hevika.services.update_policy] Admin 'release_pipeline' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T00:00:00+00:00)
+[2026-12-02 01:25:05] [WARNING] [hevika.services.update_policy] Mandatory update threshold reached for unsigned Windows v0.5.0; keeping automatic updater enforcement inactive until installer is Authenticode-signed.
+[2026-12-02 01:25:05] [INFO] [hevika.services.auth] Registered new user usr_c25b1983c96ae587 with initial device dev_bc5c11cde8f93a88
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-02 01:25:05] [INFO] [hevika.services.auth] Registered new user usr_6ae66c14e5193c28 with initial device dev_139e95fb6cdd217f
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/me "HTTP/1.1 200 OK"
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: POST http://test/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-12-02 01:25:05] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_02ddfc839df1: Conversation 'conv_02ddfc839df1' was not found.
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations/conv_02ddfc839df1 "HTTP/1.1 404 Not Found"
+[2026-12-02 01:25:05] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_02ddfc839df1: Conversation 'conv_02ddfc839df1' was not found.
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_02ddfc839df1 "HTTP/1.1 404 Not Found"
+[2026-12-02 01:25:05] [WARNING] [app.core.errors] HTTP exception on /api/v1/auth/devices/dev_bc5c11cde8f93a88: Device not found or not owned by your account.
+[2026-12-02 01:25:05] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/auth/devices/dev_bc5c11cde8f93a88 "HTTP/1.1 404 Not Found"
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/login "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/sessions "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/logout "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [WARNING] [app.core.errors] HTTP exception on /api/v1/auth/me: Session expired, revoked, or invalid.
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/me "HTTP/1.1 401 Unauthorized"
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_02ddfc839df1 "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: GET http://test/health "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: GET http://test/api/v1/health "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/manifest "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [WARNING] [hevika.services.update_policy] Mandatory update threshold reached for unsigned Windows v0.4.0; keeping automatic updater enforcement inactive until installer is Authenticode-signed.
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/check?platform=windows&current_version=0.1.0 "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: POST http://test/api/v1/system/actions/evaluate "HTTP/1.1 200 OK"
+[2026-12-02 01:25:06] [WARNING] [hevika.core.security] Security block: forwarded client 203.0.113.55 attempted administrative desktop endpoint /api/v1/system/actions/evaluate
+[2026-12-02 01:25:06] [WARNING] [app.core.errors] HTTP exception on /api/v1/system/actions/evaluate: Administrative desktop endpoints are restricted to localhost.
+[2026-12-02 01:25:06] [INFO] [httpx] HTTP Request: POST http://test/api/v1/system/actions/evaluate "HTTP/1.1 403 Forbidden"
+[2026-12-02 01:25:18] [ERROR] [hevika.voice.wakeword] Wake-word configuration failed (Unsupported wake-word model 'nonexistent_model_xyz'. Supported models: ['alexa', 'hey_jarvis', 'hey_mycroft', 'hey_rhasspy', 'timer', 'weather'] or an imported custom .onnx/.tflite model.). Rolling back to 'hey_jarvis'.
+[2026-12-02 01:25:18] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-02 01:25:18] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-02 01:25:18] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-12-02 01:25:19] [INFO] [hevika.voice.wakeword] openWakeWord model 'hey_jarvis' loaded and verified.
+[2026-12-02 03:11:29] [INFO] [hevika.services.update_policy] Admin 'test_admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-02 03:11:29] [INFO] [hevika.services.update_policy] Admin 'test_admin' published android release v0.6.0 (min=0.5.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-02 03:11:29] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T12:00:00+00:00)
+[2026-12-02 03:11:29] [WARNING] [hevika.services.update_policy] Admin 'admin' withdrew windows release v0.5.0: Installer regression in 0.5.0
+[2026-12-02 03:11:29] [INFO] [hevika.services.update_policy] Admin 'admin' published windows release v0.5.1 (min=0.4.0, critical=False, mandatory_after=2026-12-06T01:00:00+00:00)
+[2026-12-02 03:11:29] [INFO] [hevika.services.auth] Registered new user usr_7e08cb20b2a94000 with initial device dev_80a471b62e8ceadc
+[2026-12-02 03:11:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-02 03:11:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-02 03:11:29] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/withdraw: Administrator authentication required.
+[2026-12-02 03:11:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/withdraw "HTTP/1.1 401 Unauthorized"
+[2026-12-02 03:11:29] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/publish: Administrator privileges required to modify release policies.
+[2026-12-02 03:11:29] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 403 Forbidden"
+[2026-12-02 03:11:29] [WARNING] [app.core.errors] HTTP exception on /api/v1/updates/admin/policy: Invalid administrator secret.
+[2026-12-02 03:11:29] [INFO] [httpx] HTTP Request: PUT http://test/api/v1/updates/admin/policy "HTTP/1.1 403 Forbidden"
+[2026-12-02 03:11:30] [INFO] [hevika.services.update_policy] Admin 'admin_secret' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-01T19:41:29.977586+00:00)
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: POST http://test/api/v1/updates/admin/publish "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/check?platform=windows&current_version=0.4.0 "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations/conv_d17f92d7d087 "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_d17f92d7d087 "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [INFO] [hevika.services.update_policy] Admin 'release_pipeline' published windows release v0.5.0 (min=0.4.0, critical=False, mandatory_after=2026-12-03T00:00:00+00:00)
+[2026-12-02 03:11:30] [WARNING] [hevika.services.update_policy] Mandatory update threshold reached for unsigned Windows v0.5.0; keeping automatic updater enforcement inactive until installer is Authenticode-signed.
+[2026-12-02 03:11:30] [INFO] [hevika.services.auth] Registered new user usr_9258043925266411 with initial device dev_ae9cba0f65fdd2cb
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-02 03:11:30] [INFO] [hevika.services.auth] Registered new user usr_472f3ebd67d4af88 with initial device dev_5201a80c703dc9c6
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/register "HTTP/1.1 201 Created"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/me "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: POST http://test/api/v1/ai/conversations "HTTP/1.1 201 Created"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_aa7fdd1acb65: Conversation 'conv_aa7fdd1acb65' was not found.
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/conversations/conv_aa7fdd1acb65 "HTTP/1.1 404 Not Found"
+[2026-12-02 03:11:30] [WARNING] [app.core.errors] Domain exception on /api/v1/ai/conversations/conv_aa7fdd1acb65: Conversation 'conv_aa7fdd1acb65' was not found.
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_aa7fdd1acb65 "HTTP/1.1 404 Not Found"
+[2026-12-02 03:11:30] [WARNING] [app.core.errors] HTTP exception on /api/v1/auth/devices/dev_ae9cba0f65fdd2cb: Device not found or not owned by your account.
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/auth/devices/dev_ae9cba0f65fdd2cb "HTTP/1.1 404 Not Found"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/login "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/sessions "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: POST http://test/api/v1/auth/logout "HTTP/1.1 200 OK"
+[2026-12-02 03:11:30] [WARNING] [app.core.errors] HTTP exception on /api/v1/auth/me: Session expired, revoked, or invalid.
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: GET http://test/api/v1/auth/me "HTTP/1.1 401 Unauthorized"
+[2026-12-02 03:11:30] [INFO] [httpx] HTTP Request: DELETE http://test/api/v1/ai/conversations/conv_aa7fdd1acb65 "HTTP/1.1 200 OK"
+[2026-12-02 03:11:31] [INFO] [httpx] HTTP Request: GET http://test/health "HTTP/1.1 200 OK"
+[2026-12-02 03:11:31] [INFO] [httpx] HTTP Request: GET http://test/api/v1/health "HTTP/1.1 200 OK"
+[2026-12-02 03:11:31] [INFO] [httpx] HTTP Request: GET http://test/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-12-02 03:11:31] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/manifest "HTTP/1.1 200 OK"
+[2026-12-02 03:11:31] [WARNING] [hevika.services.update_policy] Mandatory update threshold reached for unsigned Windows v0.4.0; keeping automatic updater enforcement inactive until installer is Authenticode-signed.
+[2026-12-02 03:11:31] [INFO] [httpx] HTTP Request: GET http://test/api/v1/updates/check?platform=windows&current_version=0.1.0 "HTTP/1.1 200 OK"
+[2026-12-02 03:11:31] [INFO] [httpx] HTTP Request: POST http://test/api/v1/system/actions/evaluate "HTTP/1.1 200 OK"
+[2026-12-02 03:11:31] [WARNING] [hevika.core.security] Security block: forwarded client 203.0.113.55 attempted administrative desktop endpoint /api/v1/system/actions/evaluate
+[2026-12-02 03:11:31] [WARNING] [app.core.errors] HTTP exception on /api/v1/system/actions/evaluate: Administrative desktop endpoints are restricted to localhost.
+[2026-12-02 03:11:31] [INFO] [httpx] HTTP Request: POST http://test/api/v1/system/actions/evaluate "HTTP/1.1 403 Forbidden"
+[2026-12-02 03:11:36] [ERROR] [hevika.voice.wakeword] Wake-word configuration failed (Unsupported wake-word model 'nonexistent_model_xyz'. Supported models: ['alexa', 'hey_jarvis', 'hey_mycroft', 'hey_rhasspy', 'timer', 'weather'] or an imported custom .onnx/.tflite model.). Rolling back to 'hey_jarvis'.
+[2026-12-02 03:11:36] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-02 03:11:44] [INFO] [hevika.voice.wakeword] Wake-word background listening deactivated.
+[2026-12-02 03:11:44] [INFO] [hevika.voice.wakeword] Loading openWakeWord model 'hey_jarvis'...
+[2026-12-02 03:11:45] [INFO] [hevika.voice.wakeword] openWakeWord model 'hey_jarvis' loaded and verified.
+[2026-12-02 03:11:45] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/health "HTTP/1.1 200 OK"
+[2026-12-02 03:11:45] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/ "HTTP/1.1 200 OK"
+[2026-12-02 03:11:45] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/status "HTTP/1.1 200 OK"
+[2026-12-02 03:11:45] [INFO] [httpx] HTTP Request: GET http://127.0.0.1:8000/api/v1/ai/models "HTTP/1.1 200 OK"
+[2026-12-02 03:11:46] [INFO] [httpx] HTTP Request: POST http://127.0.0.1:8000/api/v1/ai/chat "HTTP/1.1 200 OK"

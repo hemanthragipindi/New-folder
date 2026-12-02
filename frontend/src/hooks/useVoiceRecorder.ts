@@ -27,6 +27,8 @@ export const useVoiceRecorder = (): UseVoiceRecorderReturn => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const selectedMimeRef = useRef<string>('audio/webm');
+  const isRecordingRef = useRef<boolean>(false);
   const audioChunksRef = useRef<Blob[]>([]);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -77,7 +79,7 @@ export const useVoiceRecorder = (): UseVoiceRecorderReturn => {
   }, []);
 
   const updateAudioLevels = useCallback(() => {
-    if (!analyserRef.current || !isRecording) return;
+    if (!analyserRef.current || !isRecordingRef.current) return;
 
     const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
     analyserRef.current.getByteFrequencyData(dataArray);
@@ -100,7 +102,7 @@ export const useVoiceRecorder = (): UseVoiceRecorderReturn => {
     setWaveformBars(bars);
 
     animFrameRef.current = requestAnimationFrame(updateAudioLevels);
-  }, [isRecording]);
+  }, []);
 
   const startRecording = async (): Promise<boolean> => {
     setErrorMessage(null);
@@ -132,17 +134,24 @@ export const useVoiceRecorder = (): UseVoiceRecorderReturn => {
       source.connect(analyser);
       analyserRef.current = analyser;
 
-      // Select supported audio mime type
-      const mimeTypes = ['audio/webm', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/wav'];
+      // Select supported audio mime type preserving explicit container format
+      const mimeTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4',
+        'audio/wav',
+      ];
       let selectedMime = '';
       for (const m of mimeTypes) {
-        if (MediaRecorder.isTypeSupported(m)) {
+        if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) {
           selectedMime = m;
           break;
         }
       }
 
       const recorder = new MediaRecorder(stream, selectedMime ? { mimeType: selectedMime } : undefined);
+      selectedMimeRef.current = recorder.mimeType || selectedMime || 'audio/webm';
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (e) => {
@@ -152,6 +161,7 @@ export const useVoiceRecorder = (): UseVoiceRecorderReturn => {
       };
 
       recorder.start(100);
+      isRecordingRef.current = true;
       setIsRecording(true);
       setRecordingDuration(0);
 
@@ -184,9 +194,10 @@ export const useVoiceRecorder = (): UseVoiceRecorderReturn => {
       const recorder = mediaRecorderRef.current;
 
       recorder.onstop = () => {
-        const mime = recorder.mimeType || 'audio/webm';
+        const mime = recorder.mimeType || selectedMimeRef.current || 'audio/webm';
         const blob = new Blob(audioChunksRef.current, { type: mime });
         audioChunksRef.current = [];
+        isRecordingRef.current = false;
 
         // Cleanup stream & timers
         if (streamRef.current) {
@@ -213,8 +224,16 @@ export const useVoiceRecorder = (): UseVoiceRecorderReturn => {
       };
 
       try {
+        if (typeof recorder.requestData === 'function' && recorder.state === 'recording') {
+          try {
+            recorder.requestData();
+          } catch {
+            // Some browsers ignore requestData immediately prior to stop
+          }
+        }
         recorder.stop();
       } catch {
+        isRecordingRef.current = false;
         resolve(null);
       }
     });
@@ -230,18 +249,31 @@ export const useVoiceRecorder = (): UseVoiceRecorderReturn => {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
+    if (audioContextRef.current) {
+      audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
     if (animFrameRef.current) {
       cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
     }
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
     }
     audioChunksRef.current = [];
+    isRecordingRef.current = false;
     setIsRecording(false);
     setWaveformBars(Array(24).fill(10));
     setAudioLevel(0);
   };
+
+  useEffect(() => {
+    return () => {
+      cancelRecording();
+      stopAudioPlayback();
+    };
+  }, []);
 
   const playAudioBase64 = (base64Audio: string, format: string = 'audio/wav', onEnded?: () => void) => {
     stopAudioPlayback();

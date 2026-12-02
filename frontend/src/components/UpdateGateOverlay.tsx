@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { EvaluatedClientUpdateGate } from '../services/updatePolicy';
+import { apiService } from '../services/api';
 import { tauriService } from '../services/tauri';
 
 interface UpdateGateOverlayProps {
@@ -307,9 +308,9 @@ export const UpdateGateOverlay: React.FC<UpdateGateOverlayProps> = ({
             </button>
 
             <a
-              href={policy.portal_url || 'https://ai.hevikafunds.in'}
+              href={apiService.isSafeHttpsUrl(policy.portal_url) ? policy.portal_url : 'https://ai.hevikafunds.in'}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-cyan-300 hover:border-cyan-500/40 text-xs font-medium inline-flex items-center gap-1.5"
             >
               <span>Portal</span>

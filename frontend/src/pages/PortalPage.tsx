@@ -19,6 +19,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { apiService } from '../services/api';
+import { CloudAccountPanel } from '../components/CloudAccountPanel';
 
 interface ReleaseAssetInfo {
   version: string;
@@ -43,6 +44,7 @@ interface ReleaseManifest {
 
 interface PortalPageProps {
   onOpenWebDashboard?: () => void;
+  onOpenAdminPortal?: () => void;
 }
 
 const FALLBACK_MANIFEST: ReleaseManifest = {
@@ -89,7 +91,7 @@ function formatBytes(bytes: number): string {
   return `${mb.toFixed(1)} MB (${bytes.toLocaleString()} bytes)`;
 }
 
-export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard }) => {
+export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard, onOpenAdminPortal }) => {
   const [manifest, setManifest] = useState<ReleaseManifest>(FALLBACK_MANIFEST);
   const [cloudOnline, setCloudOnline] = useState<boolean | null>(null);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
@@ -141,12 +143,13 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard }) =>
   };
 
   const renderDownloadButton = (asset: ReleaseAssetInfo, platformLabel: string) => {
-    const canDownload = asset.verified === true && Boolean(asset.download_url);
+    const canDownload = asset.verified === true && Boolean(asset.download_url) && /^https:\/\//i.test(asset.download_url || '');
     if (canDownload && asset.download_url) {
       return (
         <a
           href={asset.download_url}
           download={asset.filename}
+          rel="noopener noreferrer"
           className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600 text-slate-950 font-semibold text-sm shadow-[0_0_25px_rgba(34,211,238,0.35)] hover:shadow-[0_0_32px_rgba(34,211,238,0.55)] transition-all"
         >
           <Download className="w-4 h-4" />
@@ -566,6 +569,11 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard }) =>
           </div>
         </section>
 
+        {/* Cloud Account & Access Code Redemption */}
+        <section id="account" className="space-y-4">
+          <CloudAccountPanel />
+        </section>
+
         {/* Support Footer */}
         <footer id="support" className="border-t border-slate-800/80 pt-8 pb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
           <div className="space-y-1">
@@ -579,6 +587,19 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard }) =>
             </p>
           </div>
           <div className="flex items-center gap-4">
+            {onOpenAdminPortal && (
+              <a
+                href="/admin"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenAdminPortal();
+                }}
+                className="inline-flex items-center gap-1 text-slate-300 hover:text-cyan-300 font-mono"
+              >
+                <Shield className="w-3 h-3" />
+                <span>Admin Portal</span>
+              </a>
+            )}
             <a
               href="https://hevika-ai.onrender.com/health"
               target="_blank"

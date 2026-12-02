@@ -14,3 +14,11 @@ local.properties
 
 # Bundle artifacts
 *.jsbundle
+
+# Signing credentials & secrets
+*.keystore
+*.jks
+*.pem
+*.p12
+.env
+.env.*

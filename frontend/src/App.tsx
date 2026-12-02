@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { FloatingAssistantOverlay } from './components/FloatingAssistantOverlay';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { DesktopTitleBar } from './components/DesktopTitleBar';
@@ -16,23 +16,24 @@ import {
   ServerUpdateCheckResponse,
 } from './services/updatePolicy';
 
-// 13 Module Pages (Dashboard Experience)
-import { HomePage } from './pages/HomePage';
-import { ChatPage } from './pages/ChatPage';
-import { VoicePage } from './pages/VoicePage';
-import { SystemPage } from './pages/SystemPage';
-import { AutomationPage } from './pages/AutomationPage';
-import { ApplicationsPage } from './pages/ApplicationsPage';
-import { FilesPage } from './pages/FilesPage';
-import { EmailPage } from './pages/EmailPage';
-import { BrowserPage } from './pages/BrowserPage';
-import { MemoryPage } from './pages/MemoryPage';
-import { WorkflowsPage } from './pages/WorkflowsPage';
-import { PerformancePage } from './pages/PerformancePage';
-import { PermissionsPage } from './pages/PermissionsPage';
-import { ActivityPage } from './pages/ActivityPage';
-import { DevicesPage } from './pages/DevicesPage';
-import { SettingsPage } from './pages/SettingsPage';
+// Lazy-loaded Dashboard Module Pages so hidden Assistant Orb WebView2 never hydrates dashboard bundles
+const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
+const ChatPage = lazy(() => import('./pages/ChatPage').then((m) => ({ default: m.ChatPage })));
+const VoicePage = lazy(() => import('./pages/VoicePage').then((m) => ({ default: m.VoicePage })));
+const SystemPage = lazy(() => import('./pages/SystemPage').then((m) => ({ default: m.SystemPage })));
+const AutomationPage = lazy(() => import('./pages/AutomationPage').then((m) => ({ default: m.AutomationPage })));
+const ApplicationsPage = lazy(() => import('./pages/ApplicationsPage').then((m) => ({ default: m.ApplicationsPage })));
+const FilesPage = lazy(() => import('./pages/FilesPage').then((m) => ({ default: m.FilesPage })));
+const EmailPage = lazy(() => import('./pages/EmailPage').then((m) => ({ default: m.EmailPage })));
+const BrowserPage = lazy(() => import('./pages/BrowserPage').then((m) => ({ default: m.BrowserPage })));
+const MemoryPage = lazy(() => import('./pages/MemoryPage').then((m) => ({ default: m.MemoryPage })));
+const WorkflowsPage = lazy(() => import('./pages/WorkflowsPage').then((m) => ({ default: m.WorkflowsPage })));
+const PerformancePage = lazy(() => import('./pages/PerformancePage').then((m) => ({ default: m.PerformancePage })));
+const PermissionsPage = lazy(() => import('./pages/PermissionsPage').then((m) => ({ default: m.PermissionsPage })));
+const ActivityPage = lazy(() => import('./pages/ActivityPage').then((m) => ({ default: m.ActivityPage })));
+const DevicesPage = lazy(() => import('./pages/DevicesPage').then((m) => ({ default: m.DevicesPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const AdminPortalPage = lazy(() => import('./pages/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage })));
 
 export const App: React.FC = () => {
   const initialMode = tauriService.getInitialWindowMode();
@@ -46,7 +47,7 @@ export const App: React.FC = () => {
   const [rawUpdatePolicy, setRawUpdatePolicy] = useState<ServerUpdateCheckResponse | null>(null);
   const [updateCheckError, setUpdateCheckError] = useState<string | null>(null);
 
-  const backendStatus = useBackendStatus(8000);
+  const backendStatus = useBackendStatus(20000);
   const {
     status: runtimeStatus,
     isRetrying,
@@ -105,10 +106,15 @@ export const App: React.FC = () => {
     }
   }, [viewMode]);
 
-  // Synchronize hash changes (e.g. from native tray menu shortcuts like #/settings or #/voice)
+  // Synchronize hash & browser pathname changes (e.g. /admin route on ai.hevikafunds.in or tray #/settings)
   useEffect(() => {
-    const handleHashChange = () => {
+    const handleRouteSync = () => {
+      const path = window.location.pathname.toLowerCase();
       const hash = window.location.hash.replace('#/', '').toLowerCase();
+      if (!tauriService.isTauri() && (path === '/admin' || path.startsWith('/admin/') || hash === 'admin' || hash.startsWith('admin/'))) {
+        setViewMode('admin');
+        return;
+      }
       const validSections: NavSectionId[] = [
         'home',
         'chat',
@@ -132,9 +138,13 @@ export const App: React.FC = () => {
       }
     };
 
-    window.addEventListener('hashchange', handleHashChange);
-    handleHashChange();
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('hashchange', handleRouteSync);
+    window.addEventListener('popstate', handleRouteSync);
+    handleRouteSync();
+    return () => {
+      window.removeEventListener('hashchange', handleRouteSync);
+      window.removeEventListener('popstate', handleRouteSync);
+    };
   }, []);
 
   const handleOpenDashboard = () => {
@@ -153,9 +163,41 @@ export const App: React.FC = () => {
     }
   };
 
+  // If in Admin Portal route (https://ai.hevikafunds.in/admin):
+  if (viewMode === 'admin') {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen w-screen bg-[#040814] flex items-center justify-center text-xs font-mono text-slate-400">
+            Loading Admin Console...
+          </div>
+        }
+      >
+        <AdminPortalPage
+          onExitToPortal={() => {
+            if (window.location.pathname.toLowerCase().startsWith('/admin')) {
+              window.history.pushState({}, '', '/');
+            } else if (window.location.hash.toLowerCase().startsWith('#/admin')) {
+              window.location.hash = '';
+            }
+            setViewMode('portal');
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   // If in web portal mode (ai.hevikafunds.in):
   if (viewMode === 'portal') {
-    return <PortalPage onOpenWebDashboard={() => setViewMode('dashboard')} />;
+    return (
+      <PortalPage
+        onOpenWebDashboard={() => setViewMode('dashboard')}
+        onOpenAdminPortal={() => {
+          window.history.pushState({}, '', '/admin');
+          setViewMode('admin');
+        }}
+      />
+    );
   }
 
   // If in primary floating overlay mode (transparent Siri-style orb):
@@ -270,7 +312,15 @@ export const App: React.FC = () => {
           onRefreshStatus={backendStatus.refetch}
           onReturnToAssistant={handleReturnToAssistant}
         >
-          {renderSection()}
+          <Suspense
+            fallback={
+              <div className="h-full w-full flex items-center justify-center text-xs font-mono text-slate-400">
+                Loading module...
+              </div>
+            }
+          >
+            {renderSection()}
+          </Suspense>
         </DashboardLayout>
       </div>
       <RuntimeStatusModal

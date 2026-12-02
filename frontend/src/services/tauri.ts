@@ -18,14 +18,19 @@ class TauriService {
     return this._isTauri;
   }
 
-  public getInitialWindowMode(): 'portal' | 'assistant' | 'dashboard' {
+  public getInitialWindowMode(): 'portal' | 'assistant' | 'dashboard' | 'admin' {
     if (typeof window === 'undefined') return 'portal';
     const params = new URLSearchParams(window.location.search);
     const windowParam = params.get('window');
+    const path = window.location.pathname.toLowerCase();
+    const hash = window.location.hash.toLowerCase();
+    if (!this.isTauri() && (path === '/admin' || path.startsWith('/admin/') || hash === '#/admin' || hash.startsWith('#/admin/'))) {
+      return 'admin';
+    }
     if (
       windowParam === 'dashboard' ||
-      window.location.hash.startsWith('#/dashboard') ||
-      window.location.hash.startsWith('#/')
+      hash.startsWith('#/dashboard') ||
+      hash.startsWith('#/')
     ) {
       return 'dashboard';
     }

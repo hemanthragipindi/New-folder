@@ -11,11 +11,12 @@
     "build:apk": "powershell -ExecutionPolicy Bypass -File ./scripts/build_android_apk.ps1",
     "build:aab": "powershell -ExecutionPolicy Bypass -File ./scripts/build_android_aab.ps1",
     "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/test_android_security.test.ts tests/test_android_update_policy.test.ts tests/test_android_startup_resilience.test.ts"
+    "test": "node --experimental-strip-types --test tests/test_android_security.test.ts tests/test_android_update_policy.test.ts tests/test_android_startup_resilience.test.ts tests/test_stage5_integration.test.ts tests/test_stage7_android_linking.test.ts"
   },
   "dependencies": {
     "expo": "~52.0.0",
     "expo-asset": "~11.0.0",
+    "expo-camera": "~16.0.18",
     "expo-secure-store": "~14.0.0",
     "expo-status-bar": "~2.0.0",
     "react": "18.3.1",

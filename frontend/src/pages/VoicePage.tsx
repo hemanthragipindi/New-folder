@@ -36,6 +36,7 @@ export const VoicePage: React.FC = () => {
   // STT Testing State
   const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
   const [transcriptionResult, setTranscriptionResult] = useState<STTTranscriptionResponse | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
 
   // Wake Word State
   const [wakeWordActive, setWakeWordActive] = useState<boolean>(false);
@@ -48,6 +49,7 @@ export const VoicePage: React.FC = () => {
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
 
   const voiceRecorder = useVoiceRecorder();
+  const enrollRecorder = useVoiceRecorder();
 
   const fetchVoiceData = async () => {
     try {
@@ -82,29 +84,36 @@ export const VoicePage: React.FC = () => {
 
   // Handle STT Recording test
   const handleToggleSTTRecord = async () => {
+    setVoiceError(null);
     if (voiceRecorder.isRecording) {
       const blob = await voiceRecorder.stopRecording();
-      if (blob && blob.size > 200) {
-        setIsTranscribing(true);
-        try {
-          const res = await apiService.transcribeAudioBlob(blob);
-          setTranscriptionResult(res);
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : 'Transcription failed';
-          alert(msg);
-        } finally {
-          setIsTranscribing(false);
-        }
+      if (!blob || blob.size <= 32) {
+        setVoiceError('No audio captured from microphone. Hold or speak slightly longer and try again.');
+        return;
+      }
+      setIsTranscribing(true);
+      try {
+        const res = await apiService.transcribeAudioBlob(blob);
+        setTranscriptionResult(res);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Transcription failed';
+        setVoiceError(msg);
+      } finally {
+        setIsTranscribing(false);
       }
     } else {
       setTranscriptionResult(null);
-      await voiceRecorder.startRecording();
+      const started = await voiceRecorder.startRecording();
+      if (!started) {
+        setVoiceError(voiceRecorder.errorMessage || 'Microphone access denied or unavailable.');
+      }
     }
   };
 
   // Handle TTS Synthesis test
   const handleSynthesize = async () => {
     if (!ttsText.trim() || isSynthesizing) return;
+    setVoiceError(null);
     setIsSynthesizing(true);
     voiceRecorder.stopAudioPlayback();
 
@@ -120,7 +129,7 @@ export const VoicePage: React.FC = () => {
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Synthesis failed';
-      alert(msg);
+      setVoiceError(msg);
     } finally {
       setIsSynthesizing(false);
     }
@@ -128,47 +137,58 @@ export const VoicePage: React.FC = () => {
 
   // Handle Wake Word Control
   const handleToggleWakeWord = async () => {
+    setVoiceError(null);
     const next = !wakeWordActive;
     try {
       const res = await apiService.controlWakeWord(next, 'Hey HEVIKA', wakeThreshold);
       setWakeWordActive(res.is_active);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Wake word control failed';
-      alert(msg);
+      setVoiceError(msg);
     }
   };
 
   // Handle Biometric Speaker Enrollment
   const handleEnrollSpeaker = async () => {
+    setVoiceError(null);
     if (!speakerName.trim()) {
-      alert('Please enter a speaker name first.');
+      setVoiceError('Please enter a speaker name before recording an enrollment sample.');
       return;
     }
 
-    if (voiceRecorder.isRecording) {
-      const blob = await voiceRecorder.stopRecording();
-      if (blob && blob.size > 500) {
-        setIsEnrolling(true);
-        const reader = new FileReader();
-        reader.onloadend = async () => {
-          const b64 = (reader.result as string).split(',')[1] || '';
-          try {
-            const profile = await apiService.enrollSpeaker(speakerName.trim(), b64);
-            setEnrolledProfiles((prev) => [...prev, profile]);
-            setSpeakerName('');
-            setVerifyNotice(`Successfully enrolled voice fingerprint for '${profile.speaker_name}'`);
-          } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Enrollment failed';
-            alert(msg);
-          } finally {
-            setIsEnrolling(false);
-          }
-        };
-        reader.readAsDataURL(blob);
+    if (enrollRecorder.isRecording) {
+      const blob = await enrollRecorder.stopRecording();
+      if (!blob || blob.size <= 500) {
+        setVoiceError('Voice enrollment sample was too short. Please speak for at least 2 seconds.');
+        return;
       }
+      setIsEnrolling(true);
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        try {
+          const b64 = String(reader.result || '');
+          const profile = await apiService.enrollSpeaker(speakerName.trim(), b64);
+          setEnrolledProfiles((prev) => [...prev, profile]);
+          setSpeakerName('');
+          setVerifyNotice(`Successfully enrolled voice fingerprint for '${profile.speaker_name}'`);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Enrollment failed';
+          setVoiceError(msg);
+        } finally {
+          setIsEnrolling(false);
+        }
+      };
+      reader.readAsDataURL(blob);
     } else {
+      if (voiceRecorder.isRecording) {
+        voiceRecorder.cancelRecording();
+      }
       setVerifyNotice('Recording voice sample (speak for 2-3 seconds, then click Finish)...');
-      await voiceRecorder.startRecording();
+      const started = await enrollRecorder.startRecording();
+      if (!started) {
+        setVerifyNotice(null);
+        setVoiceError(enrollRecorder.errorMessage || 'Microphone access denied or unavailable.');
+      }
     }
   };
 
@@ -188,6 +208,21 @@ export const VoicePage: React.FC = () => {
           <span>Refresh Hardware Status</span>
         </button>
       </div>
+
+      {voiceError && (
+        <div className="p-3.5 rounded-xl bg-rose-950/50 border border-rose-700/60 text-xs text-rose-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{voiceError}</span>
+          </div>
+          <button
+            onClick={() => setVoiceError(null)}
+            className="text-xs font-mono text-rose-300 hover:text-white"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* TOP ROW: Subsystems Status Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -472,9 +507,12 @@ export const VoicePage: React.FC = () => {
           <div className="space-y-3 text-xs font-mono">
             <div className="flex items-center justify-between p-4 rounded-xl bg-slate-900/60 border border-slate-800">
               <div>
-                <p className="font-semibold text-white">&quot;Hey HEVIKA&quot; Wake Phrase Detection</p>
+                <p className="font-semibold text-white">
+                  &quot;{voiceStatus?.wake_word_status.wake_phrase || 'Hey HEVIKA'}&quot; Wake Detection
+                </p>
                 <p className="text-[11px] text-slate-400 font-sans">
-                  Background acoustic listening activates floating assistant
+                  Detector model: <span className="font-mono text-cyan-300">{voiceStatus?.wake_word_status.active_model || 'hey_jarvis'}</span>
+                  {voiceStatus?.wake_word_status.microphone_error ? ` — ${voiceStatus.wake_word_status.microphone_error}` : ''}
                 </p>
               </div>
               <button
@@ -549,12 +587,12 @@ export const VoicePage: React.FC = () => {
                 onClick={handleEnrollSpeaker}
                 disabled={isEnrolling}
                 className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                  voiceRecorder.isRecording
+                  enrollRecorder.isRecording
                     ? 'bg-rose-600 text-white animate-pulse'
                     : 'bg-amber-600 hover:bg-amber-500 text-slate-950'
                 }`}
               >
-                {voiceRecorder.isRecording ? (
+                {enrollRecorder.isRecording ? (
                   <>
                     <Square className="w-3.5 h-3.5 fill-current" />
                     <span>Finish Sample</span>

@@ -10,10 +10,68 @@ from app.config import get_settings
 logger = logging.getLogger("hevika.ai.groq")
 
 
+class GroqProviderError(RuntimeError):
+    """Structured error raised on Groq API failures so callers return accurate HTTP/SSE codes."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int = 503,
+        error_code: str = "provider_unavailable",
+        retry_after_seconds: Optional[float] = None,
+    ):
+        super().__init__(message)
+        self.status_code = status_code
+        self.error_code = error_code
+        self.retry_after_seconds = retry_after_seconds
+
+
 class GroqService:
     """Manages asynchronous LLM chat and streaming via Groq Cloud API with automatic model failover."""
 
     BASE_URL: str = "https://api.groq.com/openai/v1"
+
+    @staticmethod
+    def _classify_http_failure(
+        status_code: int,
+        body_text: str,
+        model_name: str,
+        retry_after_header: Optional[str] = None,
+    ) -> GroqProviderError:
+        """Classify upstream Groq HTTP status into deterministic status & error codes."""
+        retry_after: Optional[float] = None
+        if retry_after_header:
+            try:
+                retry_after = float(retry_after_header)
+            except ValueError:
+                retry_after = None
+
+        snippet = (body_text or "").strip()[:300]
+        if status_code == 401:
+            return GroqProviderError(
+                "Groq authentication failed (invalid or revoked GROQ_API_KEY).",
+                status_code=401,
+                error_code="auth_failed",
+            )
+        if status_code == 429:
+            return GroqProviderError(
+                f"Groq AI rate limit reached on model '{model_name}'. Please wait briefly and try again.",
+                status_code=429,
+                error_code="rate_limited",
+                retry_after_seconds=retry_after,
+            )
+        if status_code in (500, 502, 503, 504):
+            return GroqProviderError(
+                f"Groq Cloud AI provider is temporarily unavailable (HTTP {status_code}).",
+                status_code=503 if status_code != 504 else 504,
+                error_code="provider_unavailable",
+                retry_after_seconds=retry_after,
+            )
+        return GroqProviderError(
+            f"Groq API error ({status_code}) for '{model_name}': {snippet}",
+            status_code=502,
+            error_code="provider_error",
+        )
 
     @classmethod
     def get_api_key(cls) -> Optional[str]:
@@ -34,6 +92,8 @@ class GroqService:
                 "provider": "groq",
                 "status": "GROQ_API_KEY not configured",
                 "model": target_model,
+                "model_ready": False,
+                "error_code": "not_configured",
             }
 
         headers = {
@@ -55,21 +115,32 @@ class GroqService:
                         "model": target_model,
                         "model_ready": is_ready,
                         "available_models_count": len(available_models),
+                        "error_code": None if is_ready else "model_unavailable",
                     }
-                elif resp.status_code == 401:
-                    return {
-                        "available": False,
-                        "provider": "groq",
-                        "status": "Authentication failed (Invalid GROQ_API_KEY)",
-                        "model": target_model,
-                    }
-                else:
-                    return {
-                        "available": False,
-                        "provider": "groq",
-                        "status": f"HTTP {resp.status_code}: {resp.text}",
-                        "model": target_model,
-                    }
+                classified = cls._classify_http_failure(
+                    resp.status_code,
+                    resp.text,
+                    target_model,
+                    resp.headers.get("Retry-After"),
+                )
+                return {
+                    "available": False,
+                    "provider": "groq",
+                    "status": str(classified),
+                    "model": target_model,
+                    "model_ready": False,
+                    "error_code": classified.error_code,
+                }
+        except httpx.TimeoutException as te:
+            logger.warning(f"Groq API health check timed out: {te}")
+            return {
+                "available": False,
+                "provider": "groq",
+                "status": "Groq API status check timed out",
+                "model": target_model,
+                "model_ready": False,
+                "error_code": "timeout",
+            }
         except Exception as e:
             logger.warning(f"Groq API health check failed: {e}")
             return {
@@ -77,6 +148,8 @@ class GroqService:
                 "provider": "groq",
                 "status": f"Connection error: {str(e)}",
                 "model": target_model,
+                "model_ready": False,
+                "error_code": "network_error",
             }
 
     @classmethod
@@ -92,7 +165,11 @@ class GroqService:
         key = cls.get_api_key()
 
         if not key:
-            raise ValueError("GROQ_API_KEY is not configured on the server.")
+            raise GroqProviderError(
+                "GROQ_API_KEY is not configured on the server.",
+                status_code=503,
+                error_code="not_configured",
+            )
 
         primary_model = model or settings.GROQ_MODEL
         backup_model = settings.GROQ_BACKUP_MODEL
@@ -106,7 +183,7 @@ class GroqService:
             "Content-Type": "application/json",
         }
 
-        last_error = None
+        last_error: Optional[GroqProviderError] = None
         for current_model in models_to_try:
             payload = {
                 "model": current_model,
@@ -131,28 +208,42 @@ class GroqService:
                         return choices[0].get("message", {}).get("content", "").strip()
                     return ""
 
-                # Handle Rate Limits (HTTP 429) or Server Overload (HTTP 500, 503)
+                classified = cls._classify_http_failure(
+                    resp.status_code,
+                    resp.text,
+                    current_model,
+                    resp.headers.get("Retry-After"),
+                )
                 if resp.status_code in (429, 500, 502, 503, 504):
-                    logger.warning(
-                        f"Groq model '{current_model}' returned HTTP {resp.status_code}: {resp.text}. Attempting fallback..."
-                    )
-                    last_error = f"HTTP {resp.status_code}: {resp.text}"
+                    logger.warning(f"{classified} Attempting failover model...")
+                    last_error = classified
                     continue
 
-                # Client error (e.g., 400 bad request)
-                logger.error(f"Groq API error on model '{current_model}': HTTP {resp.status_code} - {resp.text}")
-                raise RuntimeError(f"Groq API error ({resp.status_code}): {resp.text}")
+                logger.error(f"Groq API non-retryable error: {classified}")
+                raise classified
 
+            except GroqProviderError:
+                raise
             except httpx.TimeoutException as te:
-                logger.warning(f"Groq model '{current_model}' timed out after {settings.GROQ_TIMEOUT_SECONDS}s. Attempting fallback...")
-                last_error = f"Timeout ({te})"
+                logger.warning(f"Groq model '{current_model}' timed out after {settings.GROQ_TIMEOUT_SECONDS}s.")
+                last_error = GroqProviderError(
+                    f"Groq request timed out after {settings.GROQ_TIMEOUT_SECONDS}s ({te}).",
+                    status_code=504,
+                    error_code="timeout",
+                )
                 continue
             except httpx.RequestError as re:
-                logger.warning(f"Groq connection error for '{current_model}': {re}. Attempting fallback...")
-                last_error = f"Connection error ({re})"
+                logger.warning(f"Groq connection error for '{current_model}': {re}.")
+                last_error = GroqProviderError(
+                    f"Unable to connect to Groq AI service ({re}).",
+                    status_code=503,
+                    error_code="network_error",
+                )
                 continue
 
-        raise RuntimeError(f"All Groq AI models failed. Last error: {last_error}")
+        if last_error is not None:
+            raise last_error
+        raise GroqProviderError("All Groq AI models failed.", status_code=503, error_code="provider_unavailable")
 
     @classmethod
     async def chat_stream(
@@ -162,13 +253,16 @@ class GroqService:
         temperature: float = 0.7,
         max_tokens: int = 2048,
     ) -> AsyncGenerator[str, None]:
-        """Stream chat tokens in real time from Groq API with failover support."""
+        """Stream chat tokens in real time from Groq API with failover and structured errors."""
         settings = get_settings()
         key = cls.get_api_key()
 
         if not key:
-            yield "Error: GROQ_API_KEY is not configured on the server."
-            return
+            raise GroqProviderError(
+                "GROQ_API_KEY is not configured on the server.",
+                status_code=503,
+                error_code="not_configured",
+            )
 
         primary_model = model or settings.GROQ_MODEL
         backup_model = settings.GROQ_BACKUP_MODEL
@@ -182,7 +276,7 @@ class GroqService:
             "Content-Type": "application/json",
         }
 
-        succeeded = False
+        last_error: Optional[GroqProviderError] = None
         for current_model in models_to_try:
             payload = {
                 "model": current_model,
@@ -202,10 +296,18 @@ class GroqService:
                     ) as resp:
                         if resp.status_code != 200:
                             body = await resp.aread()
-                            logger.warning(f"Groq stream error ({resp.status_code}) on {current_model}: {body.decode()}")
-                            continue
+                            classified = cls._classify_http_failure(
+                                resp.status_code,
+                                body.decode(errors="replace"),
+                                current_model,
+                                resp.headers.get("Retry-After"),
+                            )
+                            if resp.status_code in (429, 500, 502, 503, 504):
+                                logger.warning(f"{classified} Attempting failover model...")
+                                last_error = classified
+                                continue
+                            raise classified
 
-                        succeeded = True
                         async for line in resp.aiter_lines():
                             line = line.strip()
                             if not line or line == "data: [DONE]":
@@ -221,11 +323,30 @@ class GroqService:
                                             yield content
                                 except Exception:
                                     continue
-                if succeeded:
-                    return
-            except Exception as e:
-                logger.warning(f"Groq streaming exception on {current_model}: {e}")
+                        return
+            except GroqProviderError:
+                raise
+            except httpx.TimeoutException as te:
+                logger.warning(f"Groq stream timed out on {current_model}: {te}")
+                last_error = GroqProviderError(
+                    f"Groq streaming timed out after {settings.GROQ_TIMEOUT_SECONDS}s.",
+                    status_code=504,
+                    error_code="timeout",
+                )
+                continue
+            except httpx.RequestError as re:
+                logger.warning(f"Groq stream network error on {current_model}: {re}")
+                last_error = GroqProviderError(
+                    f"Unable to reach Groq AI streaming endpoint ({re}).",
+                    status_code=503,
+                    error_code="network_error",
+                )
                 continue
 
-        if not succeeded:
-            yield "Error: AI provider is currently unreachable. Please check your connection or try again shortly."
+        if last_error is not None:
+            raise last_error
+        raise GroqProviderError(
+            "Groq AI streaming provider is currently unavailable.",
+            status_code=503,
+            error_code="provider_unavailable",
+        )

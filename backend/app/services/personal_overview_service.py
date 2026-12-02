@@ -23,9 +23,10 @@ class PersonalOverviewService:
     """Service providing consolidated personal intelligence summaries."""
 
     @classmethod
-    def get_overview(cls) -> PersonalOverviewSummary:
-        """Fetch unified personal intelligence dashboard overview."""
-        profile = PersonalProfileService.get_profile()
+    def get_overview(cls, owner_id: str = "primary_user") -> PersonalOverviewSummary:
+        """Fetch unified personal intelligence dashboard overview scoped to owner_id."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
+        profile = PersonalProfileService.get_profile(owner_id=resolved_owner)
 
         # Compute dynamic greeting based on local time
         now = datetime.now()
@@ -42,13 +43,13 @@ class PersonalOverviewService:
         name = profile.preferred_name or "there"
         greeting = f"{time_greeting}, {name}."
 
-        today_agenda = CalendarService.get_today_agenda()
-        upcoming_events = CalendarService.get_upcoming_events(days=7)
-        pending_tasks = PersonalTaskService.get_pending_tasks(limit=20)
-        overdue_tasks = PersonalTaskService.get_overdue_tasks()
-        completed_tasks = PersonalTaskService.get_recently_completed_tasks(limit=5)
-        memory_counts = PersonalMemoryService.get_memory_counts_by_category()
-        pending_approvals = PersonalMemoryService.get_pending_approvals(limit=5)
+        today_agenda = CalendarService.get_today_agenda(owner_id=resolved_owner)
+        upcoming_events = CalendarService.get_upcoming_events(days=7, owner_id=resolved_owner)
+        pending_tasks = PersonalTaskService.get_pending_tasks(limit=20, owner_id=resolved_owner)
+        overdue_tasks = PersonalTaskService.get_overdue_tasks(owner_id=resolved_owner)
+        completed_tasks = PersonalTaskService.get_recently_completed_tasks(limit=5, owner_id=resolved_owner)
+        memory_counts = PersonalMemoryService.get_memory_counts_by_category(owner_id=resolved_owner)
+        pending_approvals = PersonalMemoryService.get_pending_approvals(limit=5, owner_id=resolved_owner)
         services = ProductivityIntegrationsService.list_services()
 
         return PersonalOverviewSummary(

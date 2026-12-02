@@ -5,11 +5,13 @@ validates launch targets, and provides confirmation-gated graceful termination.
 """
 
 import ctypes
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import subprocess
 import time
 from typing import Dict, List, Optional, Set, Tuple
@@ -26,6 +28,22 @@ from app.models.system_intelligence import (
 )
 
 logger = get_logger("hevika.services.windows_app")
+
+UWP_APPSFOLDER_RE = re.compile(r"^shell:AppsFolder\\([A-Za-z0-9._-]+![A-Za-z0-9._-]+)$", re.IGNORECASE)
+UWP_RAW_AUMID_RE = re.compile(r"^[A-Za-z0-9._-]+![A-Za-z0-9._-]+$")
+DANGEROUS_LAUNCH_CHARS = {'&', '|', ';', '>', '<', '$', '`', '%', '\n', '\r', '\0'}
+
+
+@dataclass
+class AppLaunchOutcome:
+    """Detailed result of a safe Windows application launch attempt."""
+
+    success: bool
+    message: str
+    status_code: int = 200
+    error_code: Optional[str] = None
+    target: Optional[str] = None
+    requires_elevation: bool = False
 
 # Protected processes that MUST NEVER be terminated
 PROTECTED_PROCESSES: Set[str] = {
@@ -52,8 +70,27 @@ PROTECTED_PROCESSES: Set[str] = {
     "msmpeng.exe",
     "hevika-desktop.exe",
     "hevika-backend.exe",
+    "hevika-backend-x86_64-pc-windows-msvc.exe",
     "hevika.exe",
     "ollama.exe",
+    "msedgewebview2.exe",
+    "audiodg.exe",
+    "consent.exe",
+}
+
+# Dangerous scripting/living-off-the-land executables prohibited from generic System32 allowlisting
+DENIED_SYSTEM_BINARIES: Set[str] = {
+    "cmd.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "rundll32.exe",
+    "mshta.exe",
+    "regsvr32.exe",
+    "certutil.exe",
+    "cscript.exe",
+    "wscript.exe",
+    "msiexec.exe",
+    "bitsadmin.exe",
 }
 
 # Standard built-in Windows applications and their canonical commands
@@ -62,8 +99,6 @@ BUILTIN_APPS: List[Dict[str, str]] = [
     {"name": "calculator", "display_name": "Calculator", "executable_path": "calc.exe", "publisher": "Microsoft Corporation"},
     {"name": "paint", "display_name": "Paint", "executable_path": "mspaint.exe", "publisher": "Microsoft Corporation"},
     {"name": "taskmgr", "display_name": "Task Manager", "executable_path": "taskmgr.exe", "publisher": "Microsoft Corporation"},
-    {"name": "cmd", "display_name": "Command Prompt", "executable_path": "cmd.exe", "publisher": "Microsoft Corporation"},
-    {"name": "powershell", "display_name": "Windows PowerShell", "executable_path": "powershell.exe", "publisher": "Microsoft Corporation"},
     {"name": "explorer", "display_name": "File Explorer", "executable_path": "explorer.exe", "publisher": "Microsoft Corporation"},
     {"name": "edge", "display_name": "Microsoft Edge", "executable_path": "msedge.exe", "publisher": "Microsoft Corporation"},
     {"name": "control", "display_name": "Control Panel", "executable_path": "control.exe", "publisher": "Microsoft Corporation"},
@@ -191,10 +226,16 @@ class WindowsAppService:
             except Exception as e:
                 logger.debug(f"Unable to read registry path {subkey}: {e}")
 
-        # 3. Scan Start Menu Shortcuts (.lnk files)
+        # 3. Scan App Paths Registry aliases (chrome.exe, winword.exe, etc.)
+        cls._scan_app_paths(apps_map)
+
+        # 4. Scan Start Menu Shortcuts (.lnk files) — upgrades entries without executables
         cls._scan_start_menu_shortcuts(apps_map)
 
-        # 4. Update running status against active processes
+        # 5. Scan UWP / Microsoft Store Apps safely
+        cls._scan_uwp_apps(apps_map)
+
+        # 6. Update running status against active processes
         running_names = {p.name.lower() for p in cls.list_running_processes()}
         for app in apps_map.values():
             if app.executable_path:
@@ -239,15 +280,14 @@ class WindowsAppService:
             except Exception:
                 pass
 
-            # Resolve executable target
+            # Resolve executable target cleanly from DisplayIcon, InstallLocation, or UninstallString folder
             target_exe = None
             if icon_path:
-                cleaned_icon = icon_path.split(",")[0].strip('"').strip()
-                if cleaned_icon.lower().endswith(".exe") and Path(cleaned_icon).exists():
+                cleaned_icon = cls._clean_registry_path(icon_path)
+                if cleaned_icon and cleaned_icon.lower().endswith(".exe") and Path(cleaned_icon).exists():
                     target_exe = cleaned_icon
 
             if not target_exe and install_loc and Path(install_loc).exists():
-                # Look for an executable inside install location
                 for p in Path(install_loc).glob("*.exe"):
                     if not p.name.lower().startswith(("unins", "setup", "helper", "update")):
                         target_exe = str(p)
@@ -270,6 +310,61 @@ class WindowsAppService:
         except Exception:
             pass
 
+    @staticmethod
+    def _clean_registry_path(raw_value: str) -> Optional[str]:
+        """Strip quotes, icon indices (',0'), and trailing arguments from a Windows Registry path."""
+        if not raw_value:
+            return None
+        val = raw_value.strip()
+        if val.startswith('"'):
+            end_quote = val.find('"', 1)
+            if end_quote != -1:
+                val = val[1:end_quote]
+        else:
+            val = val.split(",")[0].strip()
+        val = os.path.expandvars(val.strip('"').strip())
+        return val or None
+
+    @classmethod
+    def _scan_app_paths(cls, apps_map: Dict[str, AppItem]) -> None:
+        """Scan Windows 'App Paths' registry keys to resolve executable paths for registered apps."""
+        app_path_roots = [
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"),
+            (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"),
+        ]
+        for root, subkey in app_path_roots:
+            try:
+                with winreg.OpenKey(root, subkey) as key_handle:
+                    count = winreg.QueryInfoKey(key_handle)[0]
+                    for i in range(count):
+                        try:
+                            exe_name = winreg.EnumKey(key_handle, i)
+                            with winreg.OpenKey(key_handle, exe_name) as app_key:
+                                raw_target, _ = winreg.QueryValueEx(app_key, "")
+                                cleaned = cls._clean_registry_path(str(raw_target))
+                                if not cleaned or not Path(cleaned).exists():
+                                    continue
+                                stem = Path(exe_name).stem
+                                clean_key = re.sub(r"[^a-zA-Z0-9]", "", stem).lower()
+                                if not clean_key:
+                                    continue
+                                if clean_key in apps_map:
+                                    if not apps_map[clean_key].executable_path:
+                                        apps_map[clean_key].executable_path = cleaned
+                                else:
+                                    apps_map[clean_key] = AppItem(
+                                        name=clean_key,
+                                        display_name=stem,
+                                        executable_path=cleaned,
+                                        publisher=None,
+                                        is_running=False,
+                                        source="registry",
+                                    )
+                        except Exception:
+                            continue
+            except Exception:
+                continue
+
     @classmethod
     def _scan_start_menu_shortcuts(cls, apps_map: Dict[str, AppItem]) -> None:
         """Scan Start Menu directories for user-accessible application shortcuts."""
@@ -290,7 +385,9 @@ class WindowsAppService:
                             continue
 
                         clean_key = re.sub(r"[^a-zA-Z0-9]", "", display_name).lower()
-                        if clean_key and clean_key not in apps_map:
+                        if not clean_key:
+                            continue
+                        if clean_key not in apps_map:
                             apps_map[clean_key] = AppItem(
                                 name=clean_key,
                                 display_name=display_name,
@@ -299,11 +396,59 @@ class WindowsAppService:
                                 is_running=False,
                                 source="start_menu",
                             )
+                        elif not apps_map[clean_key].executable_path:
+                            # Upgrade Registry entries that lacked DisplayIcon/InstallLocation to working Start Menu shortcut
+                            apps_map[clean_key].executable_path = str(lnk)
                     except Exception:
                         continue
             except Exception as e:
                 logger.debug(f"Unable to access start menu directory {s_dir}: {e}")
-                continue
+
+    @classmethod
+    def _scan_uwp_apps(cls, apps_map: Dict[str, AppItem]) -> None:
+        """Discover Microsoft Store / UWP AppUserModelIDs safely without shell=True."""
+        try:
+            proc = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    "Get-StartApps | Select-Object Name, AppID | ConvertTo-Json -Compress",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=4.0,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if proc.returncode != 0 or not proc.stdout.strip():
+                return
+            parsed = json.loads(proc.stdout.strip())
+            rows = parsed if isinstance(parsed, list) else [parsed]
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                name = str(row.get("Name") or "").strip()
+                appid = str(row.get("AppID") or "").strip()
+                if not name or not appid or not UWP_RAW_AUMID_RE.match(appid):
+                    continue
+                clean_key = re.sub(r"[^a-zA-Z0-9]", "", name).lower()
+                if not clean_key:
+                    continue
+                uwp_target = f"shell:AppsFolder\\{appid}"
+                if clean_key not in apps_map:
+                    apps_map[clean_key] = AppItem(
+                        name=clean_key,
+                        display_name=name,
+                        executable_path=uwp_target,
+                        publisher="Microsoft Store",
+                        is_running=False,
+                        source="uwp",
+                    )
+                elif not apps_map[clean_key].executable_path:
+                    apps_map[clean_key].executable_path = uwp_target
+        except Exception as err:
+            logger.debug(f"UWP app discovery skipped: {err}")
 
     @classmethod
     def list_running_processes(cls) -> List[ProcessItem]:
@@ -413,84 +558,224 @@ class WindowsAppService:
         finally:
             ctypes.windll.kernel32.CloseHandle(h_proc)
 
+    @staticmethod
+    def _is_uwp_target(target: str) -> bool:
+        return bool(UWP_APPSFOLDER_RE.match(target) or UWP_RAW_AUMID_RE.match(target))
+
+    @staticmethod
+    def _normalize_uwp_target(target: str) -> str:
+        if UWP_APPSFOLDER_RE.match(target):
+            return target
+        return f"shell:AppsFolder\\{target}"
+
     @classmethod
-    def launch_application(cls, app_name_or_query: str, executable_path: Optional[str] = None) -> Tuple[bool, str]:
-        """Safely launch an application without arbitrary shell code execution."""
+    def _is_allowlisted_executable(cls, exe_path: str, discovered_apps: List[AppItem]) -> bool:
+        """Verify an explicit executable path matches a safe built-in resolved path or discovered app."""
+        norm_req = os.path.normcase(os.path.normpath(exe_path))
+        req_name = os.path.normcase(Path(norm_req).name)
+        if req_name in DENIED_SYSTEM_BINARIES:
+            return False
+
+        for b in BUILTIN_APPS:
+            b_exe = b["executable_path"]
+            resolved = shutil.which(b_exe)
+            if resolved and os.path.normcase(os.path.normpath(resolved)) == norm_req:
+                return True
+            if os.path.normcase(b_exe) == norm_req:
+                return True
+
+        for app in discovered_apps:
+            if app.executable_path:
+                app_norm = os.path.normcase(os.path.normpath(app.executable_path))
+                if app_norm == norm_req:
+                    return True
+
+        windir = os.environ.get("WINDIR", r"C:\Windows")
+        sys32 = os.path.normcase(os.path.normpath(os.path.join(windir, "System32")))
+        syswow = os.path.normcase(os.path.normpath(os.path.join(windir, "SysWOW64")))
+        return norm_req.startswith(sys32 + os.sep) or norm_req.startswith(syswow + os.sep)
+
+    @classmethod
+    def launch_application_detailed(
+        cls,
+        app_name_or_query: str,
+        executable_path: Optional[str] = None,
+    ) -> AppLaunchOutcome:
+        """Safely validate and launch an allowlisted Windows application with accurate status codes."""
         if not cls.get_permission_status("app_control"):
             msg = "Action rejected: 'app_control' permission is currently disabled in HEVIKA settings."
             cls._record_audit_log("launch_app", {"query": app_name_or_query}, ActionStatusEnum.REJECTED, error=msg)
-            return False, msg
+            return AppLaunchOutcome(False, msg, status_code=403, error_code="permission_denied")
 
-        query = app_name_or_query.strip().lower()
+        raw_query = (app_name_or_query or "").strip()
+        raw_exe = (executable_path or "").strip() if executable_path else None
 
-        # Reject any shell injection symbols
-        dangerous_symbols = {'&', '|', ';', '>', '<', '$', '`', '%', '\n', '\r'}
-        if any(c in query for c in dangerous_symbols):
-            msg = f"Security rejection: Invalid characters in launch target '{app_name_or_query}'."
+        if not raw_query and not raw_exe:
+            msg = "Application name or target path must not be empty."
             cls._record_audit_log("launch_app", {"query": app_name_or_query}, ActionStatusEnum.REJECTED, error=msg)
-            return False, msg
+            return AppLaunchOutcome(False, msg, status_code=400, error_code="malformed_request")
+
+        for field_val in [raw_query, raw_exe or ""]:
+            if any(c in field_val for c in DANGEROUS_LAUNCH_CHARS):
+                msg = f"Security rejection: Invalid characters in launch target '{field_val}'."
+                cls._record_audit_log("launch_app", {"query": raw_query}, ActionStatusEnum.REJECTED, error=msg)
+                return AppLaunchOutcome(False, msg, status_code=400, error_code="invalid_characters")
+
+        query = raw_query.lower()
+        clean_query = re.sub(r"[^a-zA-Z0-9]", "", query)
+        apps = cls.discover_installed_applications()
 
         target_to_launch: Optional[str] = None
-        display_name: str = app_name_or_query
+        display_name: str = raw_query or (Path(raw_exe).stem if raw_exe else "Application")
+        matched_app: Optional[AppItem] = None
 
-        # 1. Direct executable path provided
-        if executable_path and Path(executable_path).exists():
-            if executable_path.lower().endswith((".exe", ".lnk")):
-                target_to_launch = executable_path
-                display_name = Path(executable_path).stem
+        # 1. Explicit executable_path or UWP identifier supplied
+        if raw_exe:
+            if cls._is_uwp_target(raw_exe):
+                norm_uwp = cls._normalize_uwp_target(raw_exe)
+                discovered_uwp = any(
+                    a.executable_path and a.executable_path.lower() == norm_uwp.lower()
+                    for a in apps
+                )
+                if not discovered_uwp:
+                    msg = f"Security rejection: UWP application '{raw_exe}' is not in the discovered installed allowlist."
+                    cls._record_audit_log("launch_app", {"target": raw_exe}, ActionStatusEnum.REJECTED, error=msg)
+                    return AppLaunchOutcome(False, msg, status_code=403, error_code="allowlist_rejected")
+                target_to_launch = norm_uwp
+            else:
+                lower_exe = raw_exe.lower()
+                if not lower_exe.endswith((".exe", ".lnk")):
+                    msg = f"Malformed executable target '{raw_exe}': only signed/installed .exe, .lnk, or UWP AppIDs are permitted."
+                    cls._record_audit_log("launch_app", {"target": raw_exe}, ActionStatusEnum.REJECTED, error=msg)
+                    return AppLaunchOutcome(False, msg, status_code=400, error_code="invalid_target_type")
 
-        # 2. Check built-in apps
-        if not target_to_launch:
+                if not cls._is_allowlisted_executable(raw_exe, apps):
+                    msg = f"Security rejection: Executable path '{raw_exe}' is not in the installed or built-in Windows allowlist."
+                    cls._record_audit_log("launch_app", {"target": raw_exe}, ActionStatusEnum.REJECTED, error=msg)
+                    return AppLaunchOutcome(False, msg, status_code=403, error_code="allowlist_rejected")
+
+                if not Path(raw_exe).exists() and not shutil.which(raw_exe):
+                    msg = f"Executable not found on disk: '{raw_exe}'. Try refreshing the application list."
+                    cls._record_audit_log("launch_app", {"target": raw_exe}, ActionStatusEnum.FAILED, error=msg)
+                    return AppLaunchOutcome(False, msg, status_code=404, error_code="executable_missing")
+
+                target_to_launch = raw_exe
+                display_name = Path(raw_exe).stem
+
+        # 2. Match built-in apps (exact or non-empty substring)
+        if not target_to_launch and query:
             for b in BUILTIN_APPS:
-                if query in b["name"] or query in b["display_name"].lower():
+                if query == b["name"] or query == b["display_name"].lower() or query in b["name"] or query in b["display_name"].lower():
                     target_to_launch = b["executable_path"]
                     display_name = b["display_name"]
                     break
 
-        # 3. Search discovered installed apps
-        if not target_to_launch:
-            apps = cls.discover_installed_applications()
-            # Exact match
+        # 3. Match discovered applications (exact key/display_name, then substring)
+        if not target_to_launch and query:
             for app in apps:
-                if app.name.lower() == query or app.display_name.lower() == query:
-                    target_to_launch = app.executable_path or (app.name + ".exe")
-                    display_name = app.display_name
+                if app.name.lower() == query or app.name.lower() == clean_query or app.display_name.lower() == query:
+                    matched_app = app
                     break
 
-            # Substring match fallback
-            if not target_to_launch:
+            if not matched_app:
                 for app in apps:
-                    if query in app.display_name.lower() or query in app.name.lower():
-                        target_to_launch = app.executable_path or (app.name + ".exe")
-                        display_name = app.display_name
+                    if query in app.display_name.lower() or query in app.name.lower() or (clean_query and clean_query in app.name.lower()):
+                        matched_app = app
                         break
 
+            if matched_app:
+                display_name = matched_app.display_name
+                if not matched_app.executable_path:
+                    msg = f"Application '{display_name}' was discovered in Registry without a launchable executable or Start Menu shortcut."
+                    cls._record_audit_log("launch_app", {"query": raw_query}, ActionStatusEnum.FAILED, error=msg)
+                    return AppLaunchOutcome(False, msg, status_code=404, error_code="executable_missing")
+                target_to_launch = matched_app.executable_path
+
         if not target_to_launch:
-            msg = f"Application '{app_name_or_query}' was not found among registered software."
+            msg = f"Application '{app_name_or_query}' was not found among registered Windows applications."
             cls._record_audit_log("launch_app", {"query": app_name_or_query}, ActionStatusEnum.FAILED, error=msg)
-            return False, msg
+            return AppLaunchOutcome(False, msg, status_code=404, error_code="not_found")
+
+        # Validate non-UWP non-builtin local filesystem path before launching
+        is_uwp = cls._is_uwp_target(target_to_launch)
+        resolved_target = target_to_launch
+        if not is_uwp:
+            if not Path(target_to_launch).exists():
+                which_path = shutil.which(target_to_launch)
+                if which_path:
+                    resolved_target = which_path
+                else:
+                    msg = f"Executable for '{display_name}' was not found at '{target_to_launch}'."
+                    cls._record_audit_log("launch_app", {"target": target_to_launch}, ActionStatusEnum.FAILED, error=msg)
+                    return AppLaunchOutcome(False, msg, status_code=404, error_code="executable_missing")
 
         try:
-            logger.info(f"Launching application target: {target_to_launch}")
-            # Use os.startfile for Windows shell association or subprocess without shell=True
-            if target_to_launch.endswith(".lnk") or not target_to_launch.endswith(".exe"):
-                os.startfile(target_to_launch)
+            logger.info(f"Launching application target: {resolved_target}")
+            if is_uwp:
+                norm_uwp = cls._normalize_uwp_target(resolved_target)
+                subprocess.Popen(["explorer.exe", norm_uwp], close_fds=True)
+            elif resolved_target.lower().endswith(".lnk"):
+                os.startfile(resolved_target)
             else:
-                subprocess.Popen([target_to_launch], close_fds=True)
+                subprocess.Popen([resolved_target], close_fds=True)
 
             success_msg = f"Successfully launched {display_name}."
             cls._record_audit_log(
                 "launch_app",
-                {"target": target_to_launch, "display_name": display_name},
+                {"target": resolved_target, "display_name": display_name},
                 ActionStatusEnum.EXECUTED,
                 result={"success": True, "message": success_msg},
             )
-            return True, success_msg
-        except Exception as err:
-            err_msg = f"Failed to launch '{display_name}': {str(err)}"
+            return AppLaunchOutcome(True, success_msg, status_code=200, target=resolved_target)
+        except OSError as os_err:
+            winerr = getattr(os_err, "winerror", None)
+            # WinError 740 = ERROR_ELEVATION_REQUIRED -> try Windows ShellExecute UAC prompt cleanly
+            if winerr == 740:
+                try:
+                    os.startfile(resolved_target)
+                    elev_msg = f"Launched {display_name} (Windows UAC elevation prompt requested)."
+                    cls._record_audit_log(
+                        "launch_app",
+                        {"target": resolved_target, "display_name": display_name, "uac_prompted": True},
+                        ActionStatusEnum.EXECUTED,
+                        result={"success": True, "message": elev_msg},
+                    )
+                    return AppLaunchOutcome(True, elev_msg, status_code=200, target=resolved_target, requires_elevation=True)
+                except OSError as uac_err:
+                    uac_winerr = getattr(uac_err, "winerror", None)
+                    if uac_winerr == 1223:
+                        err_msg = f"Launch canceled: Windows UAC elevation prompt for '{display_name}' was declined."
+                        cls._record_audit_log("launch_app", {"target": resolved_target}, ActionStatusEnum.REJECTED, error=err_msg)
+                        return AppLaunchOutcome(False, err_msg, status_code=403, error_code="uac_declined", requires_elevation=True)
+                    err_msg = f"Application '{display_name}' requires Administrator elevation (UAC). Run HEVIKA with appropriate permissions or launch from Start Menu."
+                    cls._record_audit_log("launch_app", {"target": resolved_target}, ActionStatusEnum.FAILED, error=err_msg)
+                    return AppLaunchOutcome(False, err_msg, status_code=409, error_code="elevation_required", requires_elevation=True)
+
+            if winerr == 5 or isinstance(os_err, PermissionError):
+                err_msg = f"Permission denied launching '{display_name}' ({os_err})."
+                cls._record_audit_log("launch_app", {"target": resolved_target}, ActionStatusEnum.REJECTED, error=err_msg)
+                return AppLaunchOutcome(False, err_msg, status_code=403, error_code="os_permission_denied")
+
+            if winerr == 2 or isinstance(os_err, FileNotFoundError):
+                err_msg = f"Executable for '{display_name}' could not be found on disk ({resolved_target})."
+                cls._record_audit_log("launch_app", {"target": resolved_target}, ActionStatusEnum.FAILED, error=err_msg)
+                return AppLaunchOutcome(False, err_msg, status_code=404, error_code="executable_missing")
+
+            err_msg = f"Failed to launch '{display_name}': {os_err}"
             logger.error(err_msg)
-            cls._record_audit_log("launch_app", {"target": target_to_launch}, ActionStatusEnum.FAILED, error=err_msg)
-            return False, err_msg
+            cls._record_audit_log("launch_app", {"target": resolved_target}, ActionStatusEnum.FAILED, error=err_msg)
+            return AppLaunchOutcome(False, err_msg, status_code=500, error_code="launch_failed")
+        except Exception as err:
+            err_msg = f"Failed to launch '{display_name}': {err}"
+            logger.error(err_msg)
+            cls._record_audit_log("launch_app", {"target": resolved_target}, ActionStatusEnum.FAILED, error=err_msg)
+            return AppLaunchOutcome(False, err_msg, status_code=500, error_code="launch_failed")
+
+    @classmethod
+    def launch_application(cls, app_name_or_query: str, executable_path: Optional[str] = None) -> Tuple[bool, str]:
+        """Safely launch an application without arbitrary shell code execution."""
+        outcome = cls.launch_application_detailed(app_name_or_query, executable_path=executable_path)
+        return outcome.success, outcome.message
 
     @classmethod
     def request_close_confirmation(cls, pid: int, process_name: str) -> AppCloseConfirmResponse:
@@ -507,7 +792,7 @@ class WindowsAppService:
                 pid=pid,
             )
 
-        # Verify process is actively running and name matches
+        # Verify process is actively running and live name matches (prevent suffix bypass on PROTECTED_PROCESSES)
         current_processes = {p.pid: p.name.lower() for p in cls.list_running_processes()}
         if pid not in current_processes:
             return AppCloseConfirmResponse(
@@ -519,10 +804,21 @@ class WindowsAppService:
                 pid=pid,
             )
 
-        if current_processes[pid] != clean_name and not clean_name.startswith(current_processes[pid]):
+        live_name = current_processes[pid]
+        if live_name in PROTECTED_PROCESSES:
             return AppCloseConfirmResponse(
                 status="REJECTED",
-                message=f"Process identity mismatch: PID {pid} belongs to '{current_processes[pid]}', not '{process_name}'.",
+                message=f"Process '{live_name}' (PID: {pid}) is a protected Windows system or HEVIKA component and cannot be closed.",
+                requires_confirmation=False,
+                confirmation_token=None,
+                app_name=process_name,
+                pid=pid,
+            )
+
+        if live_name != clean_name:
+            return AppCloseConfirmResponse(
+                status="REJECTED",
+                message=f"Process identity mismatch: PID {pid} belongs to '{live_name}', not '{process_name}'.",
                 requires_confirmation=False,
                 confirmation_token=None,
                 app_name=process_name,
@@ -716,7 +1012,10 @@ class WindowsAppService:
             return True, f"Process '{process_name}' (PID: {pid}) has already exited."
 
         live_proc = active_processes[pid]
-        if live_proc.name.lower() != clean_name and not clean_name.startswith(live_proc.name.lower()):
+        live_lower = live_proc.name.lower()
+        if live_lower in PROTECTED_PROCESSES:
+            return False, f"Process '{live_proc.name}' (PID: {pid}) is protected and cannot be force terminated."
+        if live_lower != clean_name:
             msg = f"Security rejection: PID {pid} now belongs to '{live_proc.name}', not '{process_name}'. PID reuse detected; termination aborted."
             cls._record_audit_log("force_terminate_app", {"pid": pid, "name": process_name}, ActionStatusEnum.REJECTED, error=msg, is_confirmed=True)
             return False, msg

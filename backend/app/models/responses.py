@@ -29,6 +29,9 @@ class HealthResponse(BaseModel):
     version: str
     environment: str
     platform: str
+    database_ready: bool = True
+    ai_provider: str = "groq"
+    ai_configured: bool = False
 
 
 class SystemInfoResponse(BaseModel):

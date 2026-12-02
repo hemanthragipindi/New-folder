@@ -39,9 +39,16 @@ DEFAULT_PROFILE = {
 class PersonalProfileService:
     """Service for managing user profile fields, preferences, and privacy controls."""
 
+    @staticmethod
+    def _profile_row_id(owner_id: Optional[str]) -> str:
+        resolved = (owner_id or "primary_user").strip() or "primary_user"
+        return "primary" if resolved == "primary_user" else f"profile_{resolved}"
+
     @classmethod
-    def get_profile(cls) -> PersonalProfile:
-        """Fetch the current personal profile or initialize with defaults."""
+    def get_profile(cls, owner_id: str = "primary_user") -> PersonalProfile:
+        """Fetch the owner's personal profile or initialize with defaults."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
+        row_id = cls._profile_row_id(resolved_owner)
         conn = get_connection()
         try:
             cur = conn.cursor()
@@ -51,21 +58,22 @@ class PersonalProfileService:
                        project_context, notification_preferences_json, personalization_enabled,
                        memory_retrieval_enabled, active_memory_categories_json, updated_at
                 FROM personal_profile
-                WHERE id = 'primary'
-            """)
+                WHERE id = ?
+            """, (row_id,))
             row = cur.fetchone()
             if row:
                 return cls._row_to_profile(row)
 
-            # Insert default if missing
-            return cls.reset_to_defaults()
+            return cls.reset_to_defaults(owner_id=resolved_owner)
         finally:
             conn.close()
 
     @classmethod
-    def update_profile(cls, request: ProfileUpdateRequest) -> PersonalProfile:
-        """Update selected fields in the personal profile."""
-        current = cls.get_profile()
+    def update_profile(cls, request: ProfileUpdateRequest, owner_id: str = "primary_user") -> PersonalProfile:
+        """Update selected fields in the owner's personal profile."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
+        row_id = cls._profile_row_id(resolved_owner)
+        current = cls.get_profile(owner_id=resolved_owner)
 
         new_name = request.preferred_name if request.preferred_name is not None else current.preferred_name
         new_lang = request.language if request.language is not None else current.language
@@ -91,8 +99,8 @@ class PersonalProfileService:
                     frequently_used_apps_json = ?, work_study_preferences = ?,
                     project_context = ?, notification_preferences_json = ?,
                     personalization_enabled = ?, memory_retrieval_enabled = ?,
-                    active_memory_categories_json = ?, updated_at = ?
-                WHERE id = 'primary'
+                    active_memory_categories_json = ?, updated_at = ?, owner_id = ?
+                WHERE id = ?
             """, (
                 new_name,
                 new_lang,
@@ -107,16 +115,20 @@ class PersonalProfileService:
                 1 if new_mem_ret else 0,
                 json.dumps(new_cats),
                 now,
+                resolved_owner,
+                row_id,
             ))
             conn.commit()
             logger.info("Personal profile updated successfully.")
-            return cls.get_profile()
+            return cls.get_profile(owner_id=resolved_owner)
         finally:
             conn.close()
 
     @classmethod
-    def reset_to_defaults(cls) -> PersonalProfile:
-        """Reset profile fields to factory defaults."""
+    def reset_to_defaults(cls, owner_id: str = "primary_user") -> PersonalProfile:
+        """Reset owner's profile fields to factory defaults."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
+        row_id = cls._profile_row_id(resolved_owner)
         now = datetime.now(timezone.utc).isoformat()
         conn = get_connection()
         try:
@@ -125,9 +137,9 @@ class PersonalProfileService:
                     id, preferred_name, language, response_style, communication_format,
                     learning_preferences, frequently_used_apps_json, work_study_preferences,
                     project_context, notification_preferences_json, personalization_enabled,
-                    memory_retrieval_enabled, active_memory_categories_json, updated_at
+                    memory_retrieval_enabled, active_memory_categories_json, updated_at, owner_id
                 ) VALUES (
-                    'primary', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                 )
                 ON CONFLICT (id) DO UPDATE SET
                     preferred_name = excluded.preferred_name,
@@ -142,8 +154,10 @@ class PersonalProfileService:
                     personalization_enabled = excluded.personalization_enabled,
                     memory_retrieval_enabled = excluded.memory_retrieval_enabled,
                     active_memory_categories_json = excluded.active_memory_categories_json,
-                    updated_at = excluded.updated_at
+                    updated_at = excluded.updated_at,
+                    owner_id = excluded.owner_id
             """, (
+                row_id,
                 DEFAULT_PROFILE["preferred_name"],
                 DEFAULT_PROFILE["language"],
                 DEFAULT_PROFILE["response_style"],
@@ -157,17 +171,18 @@ class PersonalProfileService:
                 1 if DEFAULT_PROFILE["memory_retrieval_enabled"] else 0,
                 json.dumps(DEFAULT_PROFILE["active_memory_categories"]),
                 now,
+                resolved_owner,
             ))
             conn.commit()
             logger.info("Personal profile reset to factory defaults.")
-            return cls.get_profile()
+            return cls.get_profile(owner_id=resolved_owner)
         finally:
             conn.close()
 
     @classmethod
-    def clear_selected_fields(cls, field_names: List[str]) -> PersonalProfile:
-        """Clear specific optional fields in the profile."""
-        current = cls.get_profile()
+    def clear_selected_fields(cls, field_names: List[str], owner_id: str = "primary_user") -> PersonalProfile:
+        """Clear specific optional fields in the owner's profile."""
+        current = cls.get_profile(owner_id=owner_id)
         update_dict = {}
 
         if "learning_preferences" in field_names:
@@ -180,32 +195,32 @@ class PersonalProfileService:
             update_dict["frequently_used_apps"] = []
 
         if update_dict:
-            return cls.update_profile(ProfileUpdateRequest(**update_dict))
+            return cls.update_profile(ProfileUpdateRequest(**update_dict), owner_id=owner_id)
         return current
 
     @classmethod
-    def export_all_personal_data(cls) -> Dict[str, Any]:
-        """Export all user personal intelligence data as a structured JSON object."""
-        profile = cls.get_profile()
+    def export_all_personal_data(cls, owner_id: str = "primary_user") -> Dict[str, Any]:
+        """Export all user personal intelligence data strictly scoped to owner_id."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
+        profile = cls.get_profile(owner_id=resolved_owner)
         conn = get_connection()
         try:
             cur = conn.cursor()
 
-            # Memories
-            cur.execute("SELECT * FROM personal_memories WHERE status != 'deleted'")
+            cur.execute("SELECT * FROM personal_memories WHERE status != 'deleted' AND owner_id = ?", (resolved_owner,))
             memories = [dict(r) for r in cur.fetchall()]
 
-            # Tasks
-            cur.execute("SELECT * FROM personal_tasks")
+            cur.execute("SELECT * FROM personal_tasks WHERE owner_id = ?", (resolved_owner,))
             tasks = [dict(r) for r in cur.fetchall()]
 
-            # Calendar Events
-            cur.execute("SELECT * FROM calendar_events")
+            cur.execute("SELECT * FROM calendar_events WHERE owner_id = ?", (resolved_owner,))
             events = [dict(r) for r in cur.fetchall()]
 
-            # Reminders
-            cur.execute("SELECT * FROM scheduled_reminders")
+            cur.execute("SELECT * FROM scheduled_reminders WHERE owner_id = ?", (resolved_owner,))
             reminders = [dict(r) for r in cur.fetchall()]
+
+            cur.execute("SELECT * FROM conversations WHERE owner_id = ? ORDER BY updated_at DESC", (resolved_owner,))
+            conversations = [dict(r) for r in cur.fetchall()]
 
             return {
                 "export_timestamp": datetime.now(timezone.utc).isoformat(),
@@ -214,20 +229,22 @@ class PersonalProfileService:
                 "tasks": tasks,
                 "calendar_events": events,
                 "scheduled_reminders": reminders,
+                "conversations": conversations,
             }
         finally:
             conn.close()
 
     @classmethod
-    def wipe_all_memories(cls) -> int:
-        """Permanently delete all personal memories with confirmation."""
+    def wipe_all_memories(cls, owner_id: str = "primary_user") -> int:
+        """Permanently delete all personal memories strictly for owner_id."""
+        resolved_owner = (owner_id or "primary_user").strip() or "primary_user"
         conn = get_connection()
         try:
             cur = conn.cursor()
-            cur.execute("DELETE FROM personal_memories")
+            cur.execute("DELETE FROM personal_memories WHERE owner_id = ?", (resolved_owner,))
             deleted_count = cur.rowcount
             conn.commit()
-            logger.warning(f"User requested wipe of all memories: {deleted_count} rows removed.")
+            logger.warning(f"User {resolved_owner} requested wipe of memories: {deleted_count} rows removed.")
             return deleted_count
         finally:
             conn.close()
