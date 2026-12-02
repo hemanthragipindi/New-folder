@@ -38,7 +38,13 @@ const AdminPortalPage = lazy(() => import('./pages/AdminPortalPage').then((m) =>
 export const App: React.FC = () => {
   const initialMode = tauriService.getInitialWindowMode();
   const [viewMode, setViewMode] = useState<AppViewMode>(
-    initialMode === 'dashboard' ? 'dashboard' : initialMode === 'assistant' ? 'overlay' : 'portal'
+    initialMode === 'dashboard'
+      ? 'dashboard'
+      : initialMode === 'assistant'
+      ? 'overlay'
+      : initialMode === 'admin'
+      ? 'admin'
+      : 'portal'
   );
   const [currentSection, setCurrentSection] = useState<NavSectionId>('home');
   const [isRuntimeModalOpen, setIsRuntimeModalOpen] = useState<boolean>(false);
