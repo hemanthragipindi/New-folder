@@ -8,7 +8,10 @@ import {
   Linking,
   ActivityIndicator,
 } from 'react-native';
-import { AndroidUpdateGateState, INSTALLED_ANDROID_VERSION } from '../services/update_policy';
+import {
+  AndroidUpdateGateState,
+  getInstalledAndroidVersionInfo,
+} from '../services/update_policy';
 import { colors, radii, spacing, typography } from '../theme/tokens';
 
 interface UpdateGateViewProps {
@@ -111,7 +114,10 @@ export const UpdateGateView: React.FC<UpdateGateViewProps> = ({
           <View style={styles.metaBox}>
             <View style={styles.metaRow}>
               <Text style={styles.metaLabel}>Installed Version</Text>
-              <Text style={styles.metaDanger}>v{INSTALLED_ANDROID_VERSION}</Text>
+              <Text style={styles.metaDanger}>
+                v{getInstalledAndroidVersionInfo().version} (build{' '}
+                {getInstalledAndroidVersionInfo().versionCode})
+              </Text>
             </View>
             <View style={styles.metaRow}>
               <Text style={styles.metaLabel}>Required Version</Text>

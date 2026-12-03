@@ -209,29 +209,45 @@ async def test_cloud_perimeter_blocks_permissions_telemetry_and_system_routes() 
 
 @pytest.mark.asyncio
 async def test_update_admin_rate_limit_and_https_url_validation() -> None:
-    """Admin policy listing enforces rate limits and rejects non-HTTPS release download URLs."""
+    """Release admin endpoints require Stage 6 RBAC, enforce rate limits, and reject non-HTTPS URLs."""
+    from unittest.mock import patch
+    import secrets
+    import uuid
     from app.api.v1.endpoints.updates import admin_limiter
+    from app.services.admin_service import AdminService
+
     admin_limiter.reset()
     transport = ASGITransport(app=app, client=("127.0.0.1", 50000))
     settings = get_settings()
-    orig_secret = settings.UPDATE_ADMIN_SECRET
-    settings.UPDATE_ADMIN_SECRET = "stage4_admin_secret_test_only"
+    admin_email = f"reladmin_{uuid.uuid4().hex[:6]}@hevikafunds.in"
+    admin_pw = "RelAdminStrong!123" + secrets.token_hex(4)
+
+    with patch.object(settings, "ADMIN_EMAIL", admin_email), patch.object(settings, "ADMIN_PASSWORD", admin_pw):
+        AdminService.sync_env_admin_account()
     try:
         async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as client:
+            login_res = await client.post(
+                "/api/v1/admin/auth/login",
+                json={"email": admin_email, "password": admin_pw},
+            )
+            assert login_res.status_code == 200
+            admin_token = login_res.json()["access_token"]
+            assert admin_token.startswith("hvk_adm_")
+
             bad_url = await client.post(
                 "/api/v1/updates/admin/publish",
-                headers={"X-Admin-Secret": "stage4_admin_secret_test_only"},
+                headers={"Authorization": f"Bearer {admin_token}"},
                 json={"platform": "windows", "latest_version": "0.5.0", "download_url": "http://insecure.example/setup.exe"},
             )
             assert bad_url.status_code == 422
 
+            # Legacy X-Admin-Secret header without Stage 6 hvk_adm_ Bearer fails 401 and hits rate limit after 20 calls
             for _ in range(20):
-                r = await client.get("/api/v1/updates/admin/policies", headers={"X-Admin-Secret": "wrong"})
-                assert r.status_code == 403
-            r_429 = await client.get("/api/v1/updates/admin/policies", headers={"X-Admin-Secret": "wrong"})
+                r = await client.get("/api/v1/updates/admin/policies", headers={"X-Admin-Secret": "legacy-secret"})
+                assert r.status_code == 401
+            r_429 = await client.get("/api/v1/updates/admin/policies", headers={"X-Admin-Secret": "legacy-secret"})
             assert r_429.status_code == 429
     finally:
-        settings.UPDATE_ADMIN_SECRET = orig_secret
         admin_limiter.reset()
 
 

@@ -104,10 +104,15 @@ class Settings(BaseSettings):
         if not self.is_cloud_deployment:
             return [o for o in self.ALLOWED_ORIGINS if self.is_local_origin(o)]
 
+        tauri_desktop_origins = (
+            "http://tauri.localhost",
+            "https://tauri.localhost",
+            "tauri://localhost",
+        )
         combined: List[str] = []
-        for origin in [*self.CLOUD_ALLOWED_ORIGINS, *self.ALLOWED_ORIGINS]:
+        for origin in [*self.CLOUD_ALLOWED_ORIGINS, *tauri_desktop_origins, *self.ALLOWED_ORIGINS]:
             cleaned = origin.strip().rstrip("/")
-            if cleaned and cleaned != "*" and cleaned not in combined:
+            if cleaned and cleaned != "*" and cleaned.lower() != "null" and cleaned not in combined:
                 combined.append(cleaned)
         return combined
 

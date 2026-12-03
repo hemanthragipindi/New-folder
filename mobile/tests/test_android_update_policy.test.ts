@@ -7,9 +7,13 @@ import assert from 'node:assert/strict';
 import {
   compareAndroidVersions,
   evaluateAndroidUpdateGate,
+  getInstalledAndroidVersionInfo,
+  PRODUCTION_ANDROID_CERT_SHA256,
   resolveAndroidUpdateAction,
 } from '../src/services/update_policy.ts';
 import type { AndroidUpdateCheckPayload } from '../src/services/update_policy.ts';
+import { mobileApi } from '../src/services/api_client.ts';
+import { PRODUCTION_SERVER_URL, storage } from '../src/services/storage.ts';
 
 function samplePayload(
   overrides: Partial<AndroidUpdateCheckPayload> = {}
@@ -18,7 +22,9 @@ function samplePayload(
     success: true,
     platform: 'android',
     current_version: '0.5.0',
+    current_version_code: 1,
     latest_version: '0.6.0',
+    version_code: 2,
     minimum_supported_version: '0.5.0',
     release_published_at: '2026-12-01T00:00:00Z',
     mandatory_after: '2026-12-03T00:00:00Z',
@@ -32,7 +38,9 @@ function samplePayload(
     withdrawn: false,
     verified: true,
     signed: true,
+    size_bytes: 81564080,
     sha256: 'E'.repeat(64),
+    signature_thumbprint: PRODUCTION_ANDROID_CERT_SHA256,
     download_url: 'https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk',
     distribution_channel: 'direct',
     portal_url: 'https://ai.hevikafunds.in',
@@ -126,4 +134,118 @@ test('Android offline grace, withdrawn release, and downgrade prevention', () =>
   assert.equal(downgradeBlocked.status, 'up_to_date');
   assert.equal(downgradeBlocked.shouldBlockApp, false);
   assert.equal(compareAndroidVersions('0.6.0', '0.5.0'), 1);
+});
+
+test('Android rejects unsigned, debug-signed, or mismatched-certificate direct APK updates even when SHA-256 matches', () => {
+  const unsignedAction = resolveAndroidUpdateAction(
+    samplePayload({
+      signed: false,
+      verified: true,
+      sha256: 'F'.repeat(64),
+    })
+  );
+  assert.equal(unsignedAction.hasVerifiedDirectBinary, false);
+  assert.equal(unsignedAction.distributionChannel, 'portal');
+
+  const debugCertAction = resolveAndroidUpdateAction(
+    samplePayload({
+      signed: true,
+      verified: true,
+      signature_thumbprint: 'FAC61745DC0903786FB9EDE62A962B399F7348F0BB6F899B8332667591033B9C',
+    })
+  );
+  assert.equal(debugCertAction.hasVerifiedDirectBinary, false);
+  assert.equal(debugCertAction.distributionChannel, 'portal');
+
+  const pinnedMismatch = resolveAndroidUpdateAction(
+    samplePayload({
+      signature_thumbprint: 'AA'.repeat(32),
+    }),
+    'BB'.repeat(32)
+  );
+  assert.equal(pinnedMismatch.hasVerifiedDirectBinary, false);
+
+  const pinnedMatch = resolveAndroidUpdateAction(
+    samplePayload({
+      signature_thumbprint: 'bb:'.repeat(31) + 'bb',
+    }),
+    'BB'.repeat(32)
+  );
+  assert.equal(pinnedMatch.hasVerifiedDirectBinary, true);
+  assert.equal(pinnedMatch.distributionChannel, 'direct_apk');
+
+  const missingThumbprint = resolveAndroidUpdateAction(
+    samplePayload({ signature_thumbprint: null })
+  );
+  assert.equal(missingThumbprint.hasVerifiedDirectBinary, false);
+  assert.equal(missingThumbprint.distributionChannel, 'portal');
+
+  const zeroSize = resolveAndroidUpdateAction(samplePayload({ size_bytes: 0 }));
+  assert.equal(zeroSize.hasVerifiedDirectBinary, false);
+
+  const zeroVersionCode = resolveAndroidUpdateAction(samplePayload({ version_code: 0 }));
+  assert.equal(zeroVersionCode.hasVerifiedDirectBinary, false);
+});
+
+test('Android version_code triggers update on same semantic version when build number increases', () => {
+  const sameVersionNewBuild = evaluateAndroidUpdateGate(
+    samplePayload({
+      latest_version: '0.5.0',
+      version_code: 2,
+      enforcement_level: 'reminder',
+      update_available: true,
+    }),
+    '0.5.0',
+    null,
+    null,
+    PRODUCTION_ANDROID_CERT_SHA256,
+    1
+  );
+  assert.equal(sameVersionNewBuild.status, 'reminder');
+  assert.equal(sameVersionNewBuild.hasVerifiedDirectBinary, true);
+
+  const sameBuildUpToDate = evaluateAndroidUpdateGate(
+    samplePayload({
+      latest_version: '0.5.0',
+      version_code: 2,
+      enforcement_level: 'reminder',
+      update_available: true,
+    }),
+    '0.5.0',
+    null,
+    null,
+    PRODUCTION_ANDROID_CERT_SHA256,
+    2
+  );
+  assert.equal(sameBuildUpToDate.status, 'up_to_date');
+
+  const installedInfo = getInstalledAndroidVersionInfo();
+  assert.equal(installedInfo.version, '0.5.0');
+  assert.equal(installedInfo.versionCode >= 1, true);
+});
+
+test('Android checkForUpdates pins PRODUCTION_SERVER_URL even when desktop serverUrl is customized', async () => {
+  const originalState = storage.getPairingState();
+  const originalFetch = globalThis.fetch;
+  let capturedUrl = '';
+
+  await storage.setPairingState({ serverUrl: 'http://192.168.1.55:8000' });
+  globalThis.fetch = (async (input: any) => {
+    capturedUrl = String(input);
+    return new Response(JSON.stringify(samplePayload()), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  try {
+    const res = await mobileApi.checkForUpdates('0.5.0', 1);
+    assert.equal(res.latest_version, '0.6.0');
+    assert.equal(capturedUrl.startsWith(`${PRODUCTION_SERVER_URL}/api/v1/updates/check`), true);
+    assert.match(capturedUrl, /current_version=0\.5\.0/);
+    assert.match(capturedUrl, /current_version_code=1/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await storage.setPairingState({ serverUrl: originalState.serverUrl });
+  }
 });

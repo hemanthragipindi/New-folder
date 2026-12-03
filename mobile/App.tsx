@@ -18,7 +18,8 @@ import { initializeMobileStartup } from './src/services/startup';
 import { parseAndValidatePairingPayload } from './src/utils/pairing';
 import {
   evaluateAndroidUpdateGate,
-  INSTALLED_ANDROID_VERSION,
+  getInstalledAndroidVersionInfo,
+  PRODUCTION_ANDROID_CERT_SHA256,
   AndroidUpdateCheckPayload,
 } from './src/services/update_policy';
 import { UpdateGateView } from './src/components/UpdateGateView';
@@ -56,9 +57,14 @@ export default function App() {
     }
   }, []);
 
+  const installedVersionInfo = getInstalledAndroidVersionInfo();
+
   const checkUpdates = useCallback(async () => {
     try {
-      const data = await mobileApi.checkForUpdates(INSTALLED_ANDROID_VERSION);
+      const data = await mobileApi.checkForUpdates(
+        installedVersionInfo.version,
+        installedVersionInfo.versionCode
+      );
       setRawUpdatePolicy(data);
       setUpdateError(null);
     } catch (err) {
@@ -67,7 +73,7 @@ export default function App() {
         mobileApi.sanitizeErrorMessage(err instanceof Error ? err.message : String(err))
       );
     }
-  }, []);
+  }, [installedVersionInfo.version, installedVersionInfo.versionCode]);
 
   const runBootstrap = useCallback(async () => {
     setBootState('loading');
@@ -76,7 +82,8 @@ export default function App() {
       const result = await initializeMobileStartup({
         storage,
         api: mobileApi,
-        installedVersion: INSTALLED_ANDROID_VERSION,
+        installedVersion: installedVersionInfo.version,
+        installedVersionCode: installedVersionInfo.versionCode,
       });
       setIsLinked(result.destination === 'home' && result.hasCredentials);
       setIsBackendReachable(result.isBackendReachable);
@@ -157,9 +164,11 @@ export default function App() {
 
   const updateGate = evaluateAndroidUpdateGate(
     rawUpdatePolicy,
-    INSTALLED_ANDROID_VERSION,
+    installedVersionInfo.version,
     dismissedUpdateKey,
-    updateError
+    updateError,
+    PRODUCTION_ANDROID_CERT_SHA256,
+    installedVersionInfo.versionCode
   );
 
   const handleDismissUpdate = () => {

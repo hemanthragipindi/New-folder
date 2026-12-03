@@ -3,7 +3,9 @@
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+import re
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 from app.core.logging import get_logger
 from app.db.database import get_connection
@@ -13,6 +15,61 @@ logger = get_logger("hevika.services.update_policy")
 MANIFEST_PATH = Path(__file__).resolve().parent.parent / "core" / "release_manifest.json"
 DEFAULT_GRACE_HOURS = 48
 REMINDER_THRESHOLD_HOURS = 24
+ANDROID_DEBUG_CERT_SHA256 = "FAC61745DC0903786FB9EDE62A962B399F7348F0BB6F899B8332667591033B9C"
+PRODUCTION_ANDROID_CERT_SHA256 = "1CBFBB98E0CA43E97AFB90D93BFDD48291E5D3C7C39342035B7AE2CC1E3AF8E9"
+SHA256_HEX_RE = re.compile(r"^[0-9A-F]{64}$")
+VERSION_STR_RE = re.compile(r"^v?\d+\.\d+(?:\.\d+)?(?:[-+][A-Za-z0-9.-]+)?$")
+
+
+def validate_release_version(value: str, field_name: str = "version") -> str:
+    """Validate semantic release version strings (e.g. '0.5.0', 'v1.0.2')."""
+    cleaned = (value or "").strip()
+    if not cleaned or not VERSION_STR_RE.match(cleaned):
+        raise ValueError(f"Invalid {field_name}: '{value}'. Expected numeric semantic version (e.g. '0.5.0').")
+    return cleaned
+
+
+def normalize_signature_thumbprint(value: Optional[str]) -> str:
+    """Normalize certificate thumbprints/SHA-256 fingerprints by stripping colons and uppercasing."""
+    return (value or "").replace(":", "").strip().upper()
+
+
+def is_valid_sha256_hex(value: Optional[str]) -> bool:
+    """Return True if value is a valid 64-character hex SHA-256 digest."""
+    return bool(SHA256_HEX_RE.match((value or "").strip().upper()))
+
+
+def validate_https_release_url(url: Optional[str]) -> Optional[str]:
+    """Ensure release URLs use HTTPS with a valid hostname and no embedded credentials."""
+    if url is None:
+        return None
+    cleaned = url.strip()
+    if not cleaned:
+        return None
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() != "https" or not parsed.netloc or parsed.username or parsed.password:
+        raise ValueError("Release URLs must use https:// with a valid hostname and no embedded credentials.")
+    return cleaned
+
+
+def is_release_updater_eligible(platform_name: str, policy: Dict[str, Any]) -> bool:
+    """Return True only when binary integrity, cryptographic signing, and publisher identity rules pass."""
+    if policy.get("distribution_channel") == "play_store" and bool(policy.get("play_store_url")):
+        return True
+    dl = (policy.get("download_url") or "").strip().lower()
+    has_verified_download = bool(
+        policy.get("verified")
+        and dl.startswith("https://")
+        and is_valid_sha256_hex(policy.get("sha256"))
+        and int(policy.get("size_bytes") or 0) > 0
+    )
+    if not has_verified_download or not bool(policy.get("signed")):
+        return False
+    if platform_name == "android":
+        thumb = normalize_signature_thumbprint(policy.get("signature_thumbprint"))
+        if not thumb or thumb == ANDROID_DEBUG_CERT_SHA256 or thumb != PRODUCTION_ANDROID_CERT_SHA256:
+            return False
+    return True
 
 
 def parse_version(version_str: str) -> Tuple[int, ...]:
@@ -105,10 +162,16 @@ class UpdatePolicyService:
         except Exception:
             notes = []
 
+        try:
+            ver_code = int(row["version_code"]) if row["version_code"] is not None else 1
+        except (KeyError, IndexError, TypeError, ValueError):
+            ver_code = 1
+
         return {
             "platform": platform,
             "version": row["latest_version"],
             "latest_version": row["latest_version"],
+            "version_code": ver_code,
             "minimum_supported_version": row["minimum_supported_version"],
             "release_published_at": row["release_published_at"],
             "mandatory_after": row["mandatory_after"],
@@ -159,6 +222,7 @@ class UpdatePolicyService:
             "platform": platform,
             "version": ver,
             "latest_version": ver,
+            "version_code": int(entry.get("version_code") or 1),
             "minimum_supported_version": entry.get("minimum_supported_version", ver),
             "release_published_at": pub_dt.isoformat(),
             "mandatory_after": mand_after,
@@ -190,15 +254,12 @@ class UpdatePolicyService:
         def _public_block(platform_name: str, p: Dict[str, Any], orig: Dict[str, Any]) -> Dict[str, Any]:
             is_verified = bool(p["verified"])
             is_signed = bool(p["signed"])
-            has_dl = bool(is_verified and p.get("download_url"))
-            updater_ok = bool(
-                (has_dl and (platform_name != "windows" or is_signed))
-                or (p.get("distribution_channel") == "play_store" and bool(p.get("play_store_url")))
-            )
+            updater_ok = is_release_updater_eligible(platform_name, p)
             merged = dict(orig)
             merged.update({
                 "version": p["latest_version"],
                 "latest_version": p["latest_version"],
+                "version_code": int(p.get("version_code") or 1),
                 "minimum_supported_version": p["minimum_supported_version"],
                 "release_published_at": p["release_published_at"],
                 "mandatory_after": p["mandatory_after"],
@@ -234,6 +295,7 @@ class UpdatePolicyService:
         *,
         platform: str,
         latest_version: str,
+        version_code: int = 1,
         minimum_supported_version: Optional[str] = None,
         grace_period_hours: float = 48.0,
         critical_security_update: bool = False,
@@ -252,17 +314,58 @@ class UpdatePolicyService:
         updated_by: str = "admin",
         allow_replace_withdrawn: bool = True,
     ) -> Dict[str, Any]:
-        """Publish or replace a platform release with server-recorded UTC publication timestamp."""
+        """Publish or replace a platform release with strict metadata, HTTPS, hash, and cert validation."""
+        if platform not in ("windows", "android"):
+            raise ValueError("Unsupported release platform.")
+        latest_version = validate_release_version(latest_version, "latest_version")
+        if minimum_supported_version is not None:
+            minimum_supported_version = validate_release_version(
+                minimum_supported_version, "minimum_supported_version"
+            )
+        normalized_ver_code = int(version_code or 1)
+        if normalized_ver_code < 1:
+            raise ValueError("version_code must be >= 1.")
+
+        clean_download_url = validate_https_release_url(download_url)
+        clean_play_url = validate_https_release_url(play_store_url)
+        clean_sha256 = sha256.strip().upper() if sha256 and sha256.strip() else None
+        if clean_sha256 is not None and not is_valid_sha256_hex(clean_sha256):
+            raise ValueError("Invalid SHA-256 checksum: expected exactly 64 hexadecimal characters.")
+        clean_thumb = normalize_signature_thumbprint(signature_thumbprint) or None
+        if clean_thumb is not None and not is_valid_sha256_hex(clean_thumb):
+            raise ValueError("Invalid signature_thumbprint: expected a 64-character hex SHA-256 fingerprint.")
+
+        has_direct_asset = bool(distribution_channel == "direct" and (verified or clean_download_url))
+        if has_direct_asset:
+            if not clean_download_url:
+                raise ValueError("Verified direct releases require an HTTPS download_url.")
+            if not clean_sha256:
+                raise ValueError("Verified direct releases require a valid 64-character SHA-256 checksum.")
+            if int(size_bytes or 0) <= 0:
+                raise ValueError("Verified direct releases require a positive file size_bytes.")
+
+        if platform == "android" and distribution_channel == "direct" and (verified or clean_download_url or signed or clean_thumb):
+            if not signed:
+                raise ValueError("Android website releases must be production-signed (signed=true).")
+            if not clean_thumb:
+                raise ValueError("Android releases require the production signing certificate SHA-256 fingerprint.")
+            if clean_thumb == ANDROID_DEBUG_CERT_SHA256:
+                raise ValueError("Debug-signed Android APKs (CN=Android Debug) are rejected for website release.")
+            if clean_thumb != PRODUCTION_ANDROID_CERT_SHA256:
+                raise ValueError("Android certificate SHA-256 fingerprint does not match the pinned production identity.")
+
         existing = cls.get_platform_policy(platform)
 
-        # Prevent silent accidental version downgrade unless replacing an explicitly withdrawn release
+        # Prevent silent accidental version/versionCode downgrade unless replacing an explicitly withdrawn release
+        existing_tuple = (parse_version(existing["latest_version"]), int(existing.get("version_code") or 1))
+        incoming_tuple = (parse_version(latest_version), normalized_ver_code)
         if (
-            parse_version(latest_version) < parse_version(existing["latest_version"])
+            incoming_tuple < existing_tuple
             and not (allow_replace_withdrawn and existing.get("withdrawn"))
         ):
             raise ValueError(
-                f"Version downgrade rejected: '{latest_version}' is older than current '{existing['latest_version']}'. "
-                "Withdraw the defective release first if replacing with an earlier safe version."
+                f"Version downgrade rejected: '{latest_version}' (code {normalized_ver_code}) is older than current "
+                f"'{existing['latest_version']}' (code {existing_tuple[1]}). Withdraw the defective release first if replacing."
             )
 
         now_utc = datetime.now(timezone.utc)
@@ -288,14 +391,15 @@ class UpdatePolicyService:
             conn.execute(
                 """
                 INSERT INTO release_policies (
-                    platform, latest_version, minimum_supported_version, release_published_at,
+                    platform, latest_version, version_code, minimum_supported_version, release_published_at,
                     mandatory_after, critical_security_update, withdrawn, withdrawn_reason,
                     filename, size_bytes, sha256, download_url, signature_thumbprint,
                     play_store_url, distribution_channel, verified, signed,
                     release_notes_json, updated_at, updated_by
-                ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (platform) DO UPDATE SET
                     latest_version = excluded.latest_version,
+                    version_code = excluded.version_code,
                     minimum_supported_version = excluded.minimum_supported_version,
                     release_published_at = excluded.release_published_at,
                     mandatory_after = excluded.mandatory_after,
@@ -318,16 +422,17 @@ class UpdatePolicyService:
                 (
                     platform,
                     latest_version.strip(),
+                    normalized_ver_code,
                     min_ver.strip(),
                     pub_dt.isoformat(),
                     mand_dt.isoformat(),
                     1 if critical_security_update else 0,
                     filename if filename is not None else existing.get("filename"),
                     int(size_bytes),
-                    sha256.strip().upper() if sha256 else None,
-                    download_url.strip() if download_url else None,
-                    signature_thumbprint.strip().upper() if signature_thumbprint else None,
-                    play_store_url.strip() if play_store_url else None,
+                    clean_sha256,
+                    clean_download_url,
+                    clean_thumb,
+                    clean_play_url,
                     distribution_channel,
                     1 if verified else 0,
                     1 if signed else 0,
@@ -418,7 +523,11 @@ class UpdatePolicyService:
         current = cls.get_platform_policy(platform)
         pub_dt = parse_utc_iso(current["release_published_at"])
         crit = current["critical_security_update"] if critical_security_update is None else bool(critical_security_update)
-        min_ver = minimum_supported_version or current["minimum_supported_version"]
+        min_ver = (
+            validate_release_version(minimum_supported_version, "minimum_supported_version")
+            if minimum_supported_version is not None
+            else current["minimum_supported_version"]
+        )
         if parse_version(min_ver) > parse_version(current["latest_version"]):
             raise ValueError(
                 f"minimum_supported_version '{min_ver}' cannot exceed latest_version '{current['latest_version']}'."
@@ -486,6 +595,7 @@ class UpdatePolicyService:
         cls,
         platform: str,
         current_version: Optional[str] = None,
+        current_version_code: Optional[int] = None,
         *,
         now_utc: Optional[datetime] = None,
     ) -> Dict[str, Any]:
@@ -495,6 +605,7 @@ class UpdatePolicyService:
         manifest = load_static_manifest()
 
         latest_version = policy["latest_version"]
+        latest_version_code = int(policy.get("version_code") or 1)
         min_supported = policy["minimum_supported_version"]
         pub_dt = parse_utc_iso(policy["release_published_at"], fallback=server_now)
         mand_dt = parse_utc_iso(policy["mandatory_after"], fallback=pub_dt + timedelta(hours=DEFAULT_GRACE_HOURS))
@@ -506,16 +617,35 @@ class UpdatePolicyService:
             policy.get("distribution_channel") == "play_store" and bool(policy.get("play_store_url"))
         )
         # Separate public portal download availability (SHA-256 verified) from automatic native-updater
-        # eligibility: Windows native auto-install requires Authenticode signing unless manually downloaded.
-        updater_eligible = bool(has_verified_download and (platform != "windows" or signed))
+        # eligibility: Windows requires Authenticode signing and Android enforces production certificate pinning.
+        updater_eligible = is_release_updater_eligible(platform, policy)
 
         cur_tuple = parse_version(current_version) if current_version else None
         latest_tuple = parse_version(latest_version)
         min_tuple = parse_version(min_supported)
 
-        is_downgrade_blocked = bool(cur_tuple is not None and cur_tuple > latest_tuple)
+        is_downgrade_blocked = bool(
+            cur_tuple is not None
+            and (
+                cur_tuple > latest_tuple
+                or (
+                    cur_tuple == latest_tuple
+                    and current_version_code is not None
+                    and int(current_version_code) > latest_version_code
+                )
+            )
+        )
         update_available = bool(
-            not withdrawn and cur_tuple is not None and cur_tuple < latest_tuple
+            not withdrawn
+            and cur_tuple is not None
+            and (
+                cur_tuple < latest_tuple
+                or (
+                    cur_tuple == latest_tuple
+                    and current_version_code is not None
+                    and int(current_version_code) < latest_version_code
+                )
+            )
         )
 
         enforcement_level = "none"
@@ -529,10 +659,9 @@ class UpdatePolicyService:
             mandatory_update = False
             update_available = False
             message = policy.get("withdrawn_reason") or "Latest release was temporarily withdrawn by administrators."
-        elif cur_tuple is not None and cur_tuple >= latest_tuple:
+        elif cur_tuple is not None and not update_available:
             enforcement_level = "none"
             mandatory_update = False
-            update_available = False
             if is_downgrade_blocked:
                 message = "Installed version is newer than published manifest; downgrade is prevented."
         elif update_available:
@@ -565,16 +694,16 @@ class UpdatePolicyService:
 
             # Safety guard: do not activate mandatory auto-update without an updater-eligible signed binary
             if mandatory_update and not updater_eligible:
-                if platform == "windows" and has_verified_download and not signed:
+                if has_verified_download:
                     logger.warning(
-                        f"Mandatory update threshold reached for unsigned Windows v{latest_version}; "
-                        "keeping automatic updater enforcement inactive until installer is Authenticode-signed."
+                        f"Mandatory update threshold reached for non-production-signed {platform} v{latest_version}; "
+                        "keeping automatic updater enforcement inactive until production signing is verified."
                     )
                     enforcement_level = "reminder"
                     mandatory_update = False
                     message = (
-                        "Update available via official download portal (SHA-256 verified, Authenticode unsigned). "
-                        "Automatic mandatory update installation is paused pending Authenticode signing."
+                        f"Update available via official download portal (SHA-256 verified, {platform} production signature required). "
+                        "Automatic mandatory update enforcement is paused pending production signing."
                     )
                 else:
                     logger.warning(
@@ -589,7 +718,9 @@ class UpdatePolicyService:
             "success": True,
             "platform": platform,
             "current_version": current_version,
+            "current_version_code": current_version_code,
             "latest_version": latest_version,
+            "version_code": latest_version_code,
             "minimum_supported_version": min_supported,
             "release_published_at": pub_dt.isoformat(),
             "mandatory_after": mand_dt.isoformat(),

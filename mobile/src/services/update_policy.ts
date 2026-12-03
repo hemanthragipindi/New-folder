@@ -4,6 +4,72 @@
  */
 
 export const INSTALLED_ANDROID_VERSION = '0.5.0';
+export const INSTALLED_ANDROID_VERSION_CODE = 1;
+export const PRODUCTION_ANDROID_CERT_SHA256 =
+  '1CBFBB98E0CA43E97AFB90D93BFDD48291E5D3C7C39342035B7AE2CC1E3AF8E9';
+export const ANDROID_DEBUG_CERT_SHA256 =
+  'FAC61745DC0903786FB9EDE62A962B399F7348F0BB6F899B8332667591033B9C';
+
+export interface InstalledAndroidVersionInfo {
+  version: string;
+  versionCode: number;
+}
+
+export function getInstalledAndroidVersionInfo(
+  override?: Partial<InstalledAndroidVersionInfo>
+): InstalledAndroidVersionInfo {
+  if (override?.version || override?.versionCode) {
+    return {
+      version: (override.version || INSTALLED_ANDROID_VERSION).trim(),
+      versionCode:
+        typeof override.versionCode === 'number' && Number.isFinite(override.versionCode) && override.versionCode > 0
+          ? Math.floor(override.versionCode)
+          : INSTALLED_ANDROID_VERSION_CODE,
+    };
+  }
+
+  let version = INSTALLED_ANDROID_VERSION;
+  let versionCode = INSTALLED_ANDROID_VERSION_CODE;
+
+  try {
+    const bridgeInfo = (globalThis as any)?.__HEVIKA_APP_INFO__;
+    if (bridgeInfo?.version && typeof bridgeInfo.version === 'string') {
+      version = bridgeInfo.version.trim() || version;
+    }
+    if (typeof bridgeInfo?.versionCode === 'number' && bridgeInfo.versionCode > 0) {
+      versionCode = Math.floor(bridgeInfo.versionCode);
+    }
+  } catch {
+    // Fallback below
+  }
+
+  try {
+    if (typeof require !== 'undefined') {
+      // @ts-ignore - app.json is bundled by Metro when building native Android binaries
+      const appConfig = require('../../app.json');
+      const cfgVersion = appConfig?.expo?.version;
+      const cfgVersionCode = appConfig?.expo?.android?.versionCode;
+      if (typeof cfgVersion === 'string' && cfgVersion.trim()) {
+        version = cfgVersion.trim();
+      }
+      if (typeof cfgVersionCode === 'number' && Number.isFinite(cfgVersionCode) && cfgVersionCode > 0) {
+        versionCode = Math.floor(cfgVersionCode);
+      }
+    }
+  } catch {
+    // Node ESM test environment falls back cleanly to static build constants
+  }
+
+  return { version, versionCode };
+}
+
+export function normalizeSigningThumbprint(value?: string | null): string {
+  return (value || '').replace(/:/g, '').trim().toUpperCase();
+}
+
+export function isValidSha256Hex(value?: string | null): boolean {
+  return /^[0-9A-F]{64}$/.test(normalizeSigningThumbprint(value));
+}
 
 export type AndroidUpdateEnforcementLevel = 'none' | 'optional' | 'reminder' | 'mandatory';
 
@@ -11,7 +77,9 @@ export interface AndroidUpdateCheckPayload {
   success: boolean;
   platform: 'android';
   current_version: string | null;
+  current_version_code?: number | null;
   latest_version: string;
+  version_code?: number | null;
   minimum_supported_version: string;
   release_published_at: string;
   mandatory_after: string;
@@ -90,7 +158,10 @@ function formatHours(hoursRemaining: number): string {
   return h > 0 ? `${h}h ${m}m remaining` : `${m}m remaining`;
 }
 
-export function resolveAndroidUpdateAction(policy: AndroidUpdateCheckPayload): {
+export function resolveAndroidUpdateAction(
+  policy: AndroidUpdateCheckPayload,
+  expectedSigningCertSha256: string | null = PRODUCTION_ANDROID_CERT_SHA256
+): {
   actionLabel: string;
   targetUrl: string | null;
   hasVerifiedDirectBinary: boolean;
@@ -114,13 +185,38 @@ export function resolveAndroidUpdateAction(policy: AndroidUpdateCheckPayload): {
     };
   }
 
+  const presentedThumbprint = normalizeSigningThumbprint(policy.signature_thumbprint);
+  const pinnedThumbprint = normalizeSigningThumbprint(
+    expectedSigningCertSha256 ?? PRODUCTION_ANDROID_CERT_SHA256
+  );
+  const signatureIdentityValid =
+    policy.signed === true &&
+    isValidSha256Hex(presentedThumbprint) &&
+    presentedThumbprint !== ANDROID_DEBUG_CERT_SHA256 &&
+    isValidSha256Hex(pinnedThumbprint) &&
+    presentedThumbprint === pinnedThumbprint;
+
+  const hasValidHash =
+    typeof policy.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(policy.sha256.trim());
+  const hasValidSize =
+    typeof policy.size_bytes === 'number' &&
+    Number.isFinite(policy.size_bytes) &&
+    policy.size_bytes > 0;
+  const hasValidVersionCode =
+    policy.version_code === undefined ||
+    policy.version_code === null ||
+    (typeof policy.version_code === 'number' &&
+      Number.isInteger(policy.version_code) &&
+      policy.version_code >= 1);
+
   if (
-    policy.verified &&
-    policy.signed &&
+    policy.verified === true &&
+    signatureIdentityValid &&
     policy.download_url &&
     policy.download_url.toLowerCase().startsWith('https://') &&
-    policy.sha256 &&
-    policy.sha256.length === 64
+    hasValidHash &&
+    hasValidSize &&
+    hasValidVersionCode
   ) {
     return {
       actionLabel: 'Download Verified APK',
@@ -140,9 +236,11 @@ export function resolveAndroidUpdateAction(policy: AndroidUpdateCheckPayload): {
 
 export function evaluateAndroidUpdateGate(
   policy: AndroidUpdateCheckPayload | null,
-  installedVersion: string = INSTALLED_ANDROID_VERSION,
+  installedVersion: string = getInstalledAndroidVersionInfo().version,
   dismissedKey: string | null = null,
-  fetchError: string | null = null
+  fetchError: string | null = null,
+  expectedSigningCertSha256: string | null = PRODUCTION_ANDROID_CERT_SHA256,
+  installedVersionCode: number = getInstalledAndroidVersionInfo().versionCode
 ): AndroidUpdateGateState {
   if (!policy) {
     return {
@@ -180,7 +278,18 @@ export function evaluateAndroidUpdateGate(
     };
   }
 
-  if (compareAndroidVersions(installedVersion, policy.latest_version) >= 0) {
+  const versionCmp = compareAndroidVersions(installedVersion, policy.latest_version);
+  const remoteVersionCode =
+    typeof policy.version_code === 'number' && Number.isFinite(policy.version_code)
+      ? Math.floor(policy.version_code)
+      : null;
+  const hasNewerVersionCode =
+    versionCmp === 0 &&
+    remoteVersionCode !== null &&
+    installedVersionCode < remoteVersionCode &&
+    policy.update_available;
+
+  if (versionCmp > 0 || (versionCmp === 0 && !hasNewerVersionCode)) {
     return {
       status: 'up_to_date',
       shouldBlockApp: false,
@@ -197,7 +306,7 @@ export function evaluateAndroidUpdateGate(
     };
   }
 
-  const action = resolveAndroidUpdateAction(policy);
+  const action = resolveAndroidUpdateAction(policy, expectedSigningCertSha256);
 
   if (policy.mandatory_update || policy.enforcement_level === 'mandatory') {
     return {

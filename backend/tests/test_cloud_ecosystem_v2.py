@@ -244,3 +244,136 @@ def test_wakeword_atomic_rollback_and_genuine_models():
     reset_status = WakeWordService.reset_to_defaults()
     assert reset_status.active_model == "hey_jarvis"
     assert reset_status.wake_phrase == "Hey HEVIKA"
+
+
+@pytest.mark.asyncio
+async def test_cloud_desktop_tauri_cors_and_chat_streaming_flow(monkeypatch: pytest.MonkeyPatch):
+    """Verify Windows Tauri http://tauri.localhost CORS preservation and full Cloud AI chat/streaming flow."""
+    from pathlib import Path
+    from unittest.mock import AsyncMock, patch
+    from app.config import Settings, get_settings
+    from app.services.groq_service import GroqService
+
+    # 1. Simulating Render ALLOWED_ORIGINS override without http://tauri.localhost must still preserve Tauri origins
+    overridden = Settings(
+        CLOUD_MODE=True,
+        ALLOWED_ORIGINS=["https://ai.hevikafunds.in", "https://tauri.localhost"],
+    )
+    cors_list = overridden.effective_cors_origins()
+    assert "http://tauri.localhost" in cors_list
+    assert "https://tauri.localhost" in cors_list
+    assert "tauri://localhost" in cors_list
+    assert "https://ai.hevikafunds.in" in cors_list
+
+    render_yaml_path = Path(__file__).resolve().parents[2] / "render.yaml"
+    if render_yaml_path.exists():
+        assert "http://tauri.localhost" in render_yaml_path.read_text(encoding="utf-8")
+
+    # 2. Verify live ASGI middleware honors http://tauri.localhost preflight on Cloud AI endpoints
+    async with AsyncClient(transport=ASGITransport(app=app, client=("127.0.0.1", 50000)), base_url="http://127.0.0.1:8000") as client:
+        for path in ("/api/v1/ai/conversations", "/api/v1/ai/chat/stream", "/api/v1/updates/check"):
+            preflight = await client.options(
+                path,
+                headers={
+                    "Origin": "http://tauri.localhost",
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "authorization,content-type",
+                },
+            )
+            assert preflight.status_code == 200
+            assert preflight.headers.get("access-control-allow-origin") == "http://tauri.localhost"
+
+        blocked_preflight = await client.options(
+            "/api/v1/ai/conversations",
+            headers={
+                "Origin": "https://evil-origin.example",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert blocked_preflight.headers.get("access-control-allow-origin") != "https://evil-origin.example"
+
+    # 3. Full Cloud Mode chat, Groq response, SSE streaming, persistence, and 401 failure handling
+    settings = get_settings()
+    orig_cloud = settings.CLOUD_MODE
+    orig_provider = settings.AI_PROVIDER
+    orig_key = settings.GROQ_API_KEY
+    settings.CLOUD_MODE = True
+    settings.AI_PROVIDER = "groq"
+    settings.GROQ_API_KEY = "gsk_test_mock_key_only"
+
+    uid = uuid.uuid4().hex[:8]
+    email = f"cloudchat_{uid}@hevikafunds.in"
+
+    async def _fake_stream(*args, **kwargs):
+        yield "Hello "
+        yield "from Groq"
+
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            assert (await client.get("/health")).status_code == 200
+            assert (await client.get("/api/v1/info")).status_code == 200
+            assert (await client.post("/api/v1/ai/conversations", json={"title": "Unauth"})).status_code == 401
+
+            reg = await client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": email,
+                    "password": "StrongTestPassword!99",
+                    "display_name": "Cloud Chat User",
+                    "device_name": "Windows Desktop",
+                    "device_type": "windows",
+                    "app_version": "0.4.0",
+                    "access_code": _test_reg_code(),
+                },
+            )
+            assert reg.status_code == 201, reg.text
+            hdrs = {"Authorization": f"Bearer {reg.json()['access_token']}", "Origin": "http://tauri.localhost"}
+
+            created = await client.post(
+                "/api/v1/ai/conversations",
+                headers=hdrs,
+                json={"title": "Desktop Cloud Chat", "model": "openai/gpt-oss-120b"},
+            )
+            assert created.status_code == 201, created.text
+            conv_id = created.json()["id"]
+
+            listed = await client.get("/api/v1/ai/conversations", headers=hdrs)
+            assert listed.status_code == 200
+            assert any(c["id"] == conv_id for c in listed.json())
+
+            with patch.object(GroqService, "chat", new=AsyncMock(return_value="Sync Groq reply")):
+                sync_res = await client.post(
+                    "/api/v1/ai/chat",
+                    headers=hdrs,
+                    json={"conversation_id": conv_id, "message": "Ping sync", "client_message_id": f"sync_{uid}"},
+                )
+            assert sync_res.status_code == 200, sync_res.text
+            assert sync_res.json()["response"] == "Sync Groq reply"
+
+            with patch.object(GroqService, "chat_stream", new=_fake_stream):
+                stream_res = await client.post(
+                    "/api/v1/ai/chat/stream",
+                    headers=hdrs,
+                    json={"conversation_id": conv_id, "message": "Ping stream", "client_message_id": f"str_{uid}"},
+                )
+            assert stream_res.status_code == 200
+            assert "text/event-stream" in stream_res.headers.get("content-type", "")
+            sse_text = stream_res.text
+            assert '"type": "start"' in sse_text
+            assert '"type": "chunk"' in sse_text
+            assert '"type": "done"' in sse_text
+            assert "Hello from Groq" in sse_text
+
+            detail = await client.get(f"/api/v1/ai/conversations/{conv_id}", headers=hdrs)
+            assert detail.status_code == 200
+            contents = [m["content"] for m in detail.json()["messages"]]
+            assert "Ping sync" in contents
+            assert "Sync Groq reply" in contents
+            assert "Ping stream" in contents
+            assert "Hello from Groq" in contents
+
+            await client.delete(f"/api/v1/ai/conversations/{conv_id}", headers=hdrs)
+    finally:
+        settings.CLOUD_MODE = orig_cloud
+        settings.AI_PROVIDER = orig_provider
+        settings.GROQ_API_KEY = orig_key

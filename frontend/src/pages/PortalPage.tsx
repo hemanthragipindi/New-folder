@@ -20,18 +20,12 @@ import {
 } from 'lucide-react';
 import { apiService } from '../services/api';
 import { CloudAccountPanel } from '../components/CloudAccountPanel';
-
-interface ReleaseAssetInfo {
-  version: string;
-  filename: string;
-  size_bytes: number;
-  sha256: string;
-  download_url: string | null;
-  verified: boolean;
-  signed?: boolean;
-  min_os: string;
-  release_notes?: string[];
-}
+import {
+  canDownloadReleaseAsset,
+  isProductionSignedAndroidAsset,
+  isValidSha256Hex,
+  type ReleaseAssetInfo,
+} from '../utils/releasePortal';
 
 interface ReleaseManifest {
   product: string;
@@ -70,12 +64,14 @@ const FALLBACK_MANIFEST: ReleaseManifest = {
   },
   android: {
     version: '0.5.0',
+    version_code: 1,
     filename: 'hevika-ai-companion-v0.5.0-release.apk',
     size_bytes: 0,
     sha256: 'PENDING_FINAL_BUILD',
     download_url: null,
     verified: false,
-    signed: true,
+    signed: false,
+    signature_thumbprint: null,
     min_os: 'Android 8.0 (API 26) or higher',
     release_notes: [
       'Direct HTTPS cloud communication with https://hevika-ai.onrender.com',
@@ -142,8 +138,12 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard, onOp
     setTimeout(() => setCopiedHash(null), 2000);
   };
 
-  const renderDownloadButton = (asset: ReleaseAssetInfo, platformLabel: string) => {
-    const canDownload = asset.verified === true && Boolean(asset.download_url) && /^https:\/\//i.test(asset.download_url || '');
+  const renderDownloadButton = (
+    asset: ReleaseAssetInfo,
+    platformLabel: string,
+    platform: 'windows' | 'android'
+  ) => {
+    const canDownload = canDownloadReleaseAsset(asset, platform);
     if (canDownload && asset.download_url) {
       return (
         <a
@@ -162,10 +162,14 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard, onOp
       <div className="w-full rounded-xl bg-slate-950/80 border border-amber-500/30 px-4 py-3 text-left">
         <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>Verified Public Release Pending Upload</span>
+          <span>
+            {platform === 'android' && asset.verified && !isProductionSignedAndroidAsset(asset)
+              ? 'Production Signature Verification Required'
+              : 'Verified Public Release Pending Upload'}
+          </span>
         </div>
         <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-          Build artifact metadata & SHA-256 verification are published below. Direct installer link activates automatically once hosted release URL is verified.
+          Build artifact metadata & SHA-256 verification are published below. Direct installer link activates automatically once hosted release URL, file integrity, and required signing checks pass.
         </p>
       </div>
     );
@@ -375,7 +379,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard, onOp
                 </ul>
               )}
 
-              {renderDownloadButton(manifest.windows, 'Windows Installer')}
+              {renderDownloadButton(manifest.windows, 'Windows Installer', 'windows')}
 
               {manifest.windows.verified && manifest.windows.download_url && !manifest.windows.signed && (
                 <p className="text-[11px] text-amber-300/90">
@@ -396,12 +400,25 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard, onOp
                   <div>
                     <h3 className="text-lg font-bold text-white">Android Companion App</h3>
                     <p className="text-xs text-slate-400 font-mono">
-                      v{manifest.android.version} • {manifest.android.min_os}
+                      v{manifest.android.version}
+                      {manifest.android.version_code ? ` (build ${manifest.android.version_code})` : ''} • {manifest.android.min_os}
                     </p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-violet-950/60 border border-violet-500/30 text-violet-300">
-                  Signed APK
+                <span
+                  className={
+                    isProductionSignedAndroidAsset(manifest.android)
+                      ? 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-950/70 border border-emerald-500/40 text-emerald-300'
+                      : manifest.android.signed
+                        ? 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-violet-950/60 border border-violet-500/30 text-violet-300'
+                        : 'px-2.5 py-1 rounded-full text-[11px] font-mono bg-amber-950/70 border border-amber-500/40 text-amber-300'
+                  }
+                >
+                  {isProductionSignedAndroidAsset(manifest.android)
+                    ? 'Production Signed APK'
+                    : manifest.android.signed
+                      ? 'Signed APK'
+                      : 'Signature Pending'}
                 </span>
               </div>
 
@@ -421,7 +438,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard, onOp
                 <div className="col-span-2 pt-1 border-t border-slate-800/70">
                   <div className="flex items-center justify-between text-slate-500 mb-1">
                     <span>SHA-256 Checksum</span>
-                    {manifest.android.sha256 !== 'PENDING_FINAL_BUILD' && (
+                    {isValidSha256Hex(manifest.android.sha256) && (
                       <button
                         type="button"
                         onClick={() => handleCopySha('android', manifest.android.sha256)}
@@ -434,6 +451,30 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard, onOp
                   </div>
                   <div className="text-[11px] font-mono text-violet-200/90 break-all">
                     {manifest.android.sha256}
+                  </div>
+                </div>
+                <div className="col-span-2 pt-1 border-t border-slate-800/70">
+                  <div className="flex items-center justify-between text-slate-500 mb-1">
+                    <span>Signing Certificate (SHA-256)</span>
+                    {isValidSha256Hex(manifest.android.signature_thumbprint) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopySha('android_cert', manifest.android.signature_thumbprint || '')
+                        }
+                        className="inline-flex items-center gap-1 text-violet-400 hover:text-violet-300"
+                      >
+                        {copiedHash === 'android_cert' ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedHash === 'android_cert' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-300 break-all">
+                    {manifest.android.signature_thumbprint || 'Pending verified signing certificate fingerprint'}
                   </div>
                 </div>
               </div>
@@ -449,10 +490,10 @@ export const PortalPage: React.FC<PortalPageProps> = ({ onOpenWebDashboard, onOp
                 </ul>
               )}
 
-              {renderDownloadButton(manifest.android, 'Android APK')}
+              {renderDownloadButton(manifest.android, 'Android APK', 'android')}
 
               <p className="text-[11px] text-slate-500">
-                Direct website downloads distribute the installable `.apk` build only. Android App
+                Direct website downloads distribute the permanently signed installable `.apk` build only. Android App
                 Bundles (`.aab`) remain reserved for Google Play Store distribution.
               </p>
             </div>

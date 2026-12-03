@@ -10,6 +10,13 @@ import {
   evaluateClientUpdateGate,
 } from '../src/services/updatePolicy.ts';
 import type { ServerUpdateCheckResponse } from '../src/services/updatePolicy.ts';
+import {
+  ANDROID_DEBUG_CERT_SHA256,
+  canDownloadReleaseAsset,
+  isProductionSignedAndroidAsset,
+  PRODUCTION_ANDROID_CERT_SHA256,
+  type ReleaseAssetInfo,
+} from '../src/utils/releasePortal.ts';
 
 function basePolicy(overrides: Partial<ServerUpdateCheckResponse> = {}): ServerUpdateCheckResponse {
   return {
@@ -118,4 +125,54 @@ test('Unsigned Windows release never triggers mandatory automatic updater block'
   assert.equal(gate.shouldBlockApp, false);
   assert.equal(gate.status, 'reminder');
   assert.equal(gate.canDismiss, true);
+});
+
+test('Release portal download button requires verified HTTPS, SHA-256, size, and Android production cert', () => {
+  const validAndroid: ReleaseAssetInfo = {
+    version: '0.5.0',
+    version_code: 1,
+    filename: 'hevika-ai-companion-v0.5.0-release.apk',
+    size_bytes: 81564080,
+    sha256: '6320B6A67CE0AFCA867D254F19B118CD67712C241C6CFE23D090EF98A6B30268',
+    download_url: 'https://github.com/example/releases/download/v0.5.0/app-release.apk',
+    verified: true,
+    signed: true,
+    signature_thumbprint: PRODUCTION_ANDROID_CERT_SHA256,
+    min_os: 'Android 8.0 (API 26) or higher',
+  };
+
+  assert.equal(isProductionSignedAndroidAsset(validAndroid), true);
+  assert.equal(canDownloadReleaseAsset(validAndroid, 'android'), true);
+
+  assert.equal(canDownloadReleaseAsset({ ...validAndroid, verified: false }, 'android'), false);
+  assert.equal(
+    canDownloadReleaseAsset({ ...validAndroid, download_url: 'http://insecure.example/app.apk' }, 'android'),
+    false
+  );
+  assert.equal(canDownloadReleaseAsset({ ...validAndroid, size_bytes: 0 }, 'android'), false);
+  assert.equal(canDownloadReleaseAsset({ ...validAndroid, sha256: 'PENDING_FINAL_BUILD' }, 'android'), false);
+  assert.equal(canDownloadReleaseAsset({ ...validAndroid, signed: false }, 'android'), false);
+  assert.equal(
+    canDownloadReleaseAsset({ ...validAndroid, signature_thumbprint: ANDROID_DEBUG_CERT_SHA256 }, 'android'),
+    false
+  );
+  assert.equal(
+    canDownloadReleaseAsset({ ...validAndroid, signature_thumbprint: 'AA'.repeat(32) }, 'android'),
+    false
+  );
+  assert.equal(canDownloadReleaseAsset({ ...validAndroid, version: 'PENDING' }, 'android'), false);
+  assert.equal(canDownloadReleaseAsset({ ...validAndroid, version_code: 0 }, 'android'), false);
+  assert.equal(canDownloadReleaseAsset({ ...validAndroid, version_code: undefined }, 'android'), false);
+
+  const validUnsignedWindows: ReleaseAssetInfo = {
+    version: '0.4.0',
+    filename: 'HEVIKA.AI_0.4.0_x64-setup.exe',
+    size_bytes: 181324026,
+    sha256: 'C'.repeat(64),
+    download_url: 'https://github.com/example/releases/download/v1.0.0/HEVIKA.AI_0.4.0_x64-setup.exe',
+    verified: true,
+    signed: false,
+    min_os: 'Windows 10 / 11 (64-bit)',
+  };
+  assert.equal(canDownloadReleaseAsset(validUnsignedWindows, 'windows'), true);
 });

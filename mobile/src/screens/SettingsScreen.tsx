@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,7 +14,11 @@ import { Header } from '../components/Header';
 import { mobileApi } from '../services/api_client';
 import { storage } from '../services/storage';
 import { syncEngine } from '../services/sync_engine';
-import { evaluateAndroidUpdateGate, INSTALLED_ANDROID_VERSION } from '../services/update_policy';
+import {
+  evaluateAndroidUpdateGate,
+  getInstalledAndroidVersionInfo,
+  PRODUCTION_ANDROID_CERT_SHA256,
+} from '../services/update_policy';
 import { colors, radii, spacing, typography } from '../theme/tokens';
 import { validatePairingServerUrl } from '../utils/pairing';
 
@@ -67,21 +72,45 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     void refreshState();
   }, []);
 
+  const installedVersionInfo = getInstalledAndroidVersionInfo();
+
   const handleCheckUpdates = async () => {
     try {
-      const policy = await mobileApi.checkForUpdates(INSTALLED_ANDROID_VERSION);
-      const decision = evaluateAndroidUpdateGate(policy, INSTALLED_ANDROID_VERSION);
+      const policy = await mobileApi.checkForUpdates(
+        installedVersionInfo.version,
+        installedVersionInfo.versionCode
+      );
+      const decision = evaluateAndroidUpdateGate(
+        policy,
+        installedVersionInfo.version,
+        null,
+        null,
+        PRODUCTION_ANDROID_CERT_SHA256,
+        installedVersionInfo.versionCode
+      );
       if (decision.status === 'up_to_date') {
         Alert.alert(
           'HEVIKA Mobile Up to Date',
-          `You are running the latest version (${INSTALLED_ANDROID_VERSION}).`
+          `You are running the latest version (${installedVersionInfo.version}, build ${installedVersionInfo.versionCode}).`
         );
       } else {
-        Alert.alert(
-          decision.headline,
+        const message =
           decision.detail ||
-            `HEVIKA Android v${policy?.latest_version || INSTALLED_ANDROID_VERSION} status: ${decision.status}.`
-        );
+          `HEVIKA Android v${policy?.latest_version || installedVersionInfo.version} status: ${decision.status}.`;
+        if (decision.targetUrl && decision.targetUrl.toLowerCase().startsWith('https://')) {
+          const targetUrl = decision.targetUrl;
+          Alert.alert(decision.headline, message, [
+            { text: 'Later', style: 'cancel' },
+            {
+              text: decision.actionLabel || 'Open Update',
+              onPress: () => {
+                void Linking.openURL(targetUrl).catch(() => undefined);
+              },
+            },
+          ]);
+        } else {
+          Alert.alert(decision.headline, message);
+        }
       }
     } catch (err: any) {
       Alert.alert(
@@ -268,7 +297,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <Text style={styles.cardTitle}>Application &amp; Security</Text>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Installed Version</Text>
-            <Text style={styles.monoValue}>v{INSTALLED_ANDROID_VERSION}</Text>
+            <Text style={styles.monoValue}>
+              v{installedVersionInfo.version} (build {installedVersionInfo.versionCode})
+            </Text>
           </View>
 
           <TouchableOpacity style={styles.secondaryBtnFull} onPress={() => void handleCheckUpdates()}>

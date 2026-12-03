@@ -725,6 +725,7 @@ def _init_postgres_db(database_url: str) -> None:
             CREATE TABLE IF NOT EXISTS release_policies (
                 platform TEXT PRIMARY KEY,
                 latest_version TEXT NOT NULL,
+                version_code INTEGER NOT NULL DEFAULT 1,
                 minimum_supported_version TEXT NOT NULL,
                 release_published_at TEXT NOT NULL,
                 mandatory_after TEXT NOT NULL,
@@ -852,6 +853,7 @@ def _init_postgres_db(database_url: str) -> None:
             "ALTER TABLE sync_change_log ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT 'primary_user';",
             "ALTER TABLE sync_change_log ADD COLUMN IF NOT EXISTS idempotency_key TEXT;",
             "ALTER TABLE access_codes ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'subscription';",
+            "ALTER TABLE release_policies ADD COLUMN IF NOT EXISTS version_code INTEGER NOT NULL DEFAULT 1;",
         ]
         for mig in pg_migrations:
             try:
@@ -1549,6 +1551,7 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
             CREATE TABLE IF NOT EXISTS release_policies (
                 platform TEXT PRIMARY KEY,
                 latest_version TEXT NOT NULL,
+                version_code INTEGER NOT NULL DEFAULT 1,
                 minimum_supported_version TEXT NOT NULL,
                 release_published_at TEXT NOT NULL,
                 mandatory_after TEXT NOT NULL,
@@ -1677,6 +1680,7 @@ def _init_sqlite_db(db_path: Optional[Path] = None) -> None:
             "ALTER TABLE paired_devices ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
             "ALTER TABLE pairing_sessions ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'primary_user';",
             "ALTER TABLE access_codes ADD COLUMN purpose TEXT NOT NULL DEFAULT 'subscription';",
+            "ALTER TABLE release_policies ADD COLUMN version_code INTEGER NOT NULL DEFAULT 1;",
         ]
         for mig in sqlite_migrations:
             try:

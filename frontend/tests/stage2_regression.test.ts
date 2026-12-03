@@ -224,6 +224,40 @@ test('H-020: reconcileRuntimeStatus & StatusBar never show stale READY or hardco
   assert.equal(ready20b.auth_valid, true);
   assert.equal(formatProviderModelLabel(ready20b), 'GROQ: gpt-oss-20b');
   assert.equal(deriveOverallAILabel(ready20b), 'READY');
+
+  // Even when Rust-side health/status previously marked ready20b as READY, if WebView2 Cloud API
+  // probe fails (e.g. CORS/network/proxy), dashboard status must NEVER remain falsely READY.
+  const webviewCorsRejected = reconcileRuntimeStatus(
+    ready20b,
+    {
+      status: 'fulfilled',
+      value: {
+        status: 'healthy',
+        uptime_seconds: 25,
+        timestamp: '2026-12-03T00:00:00Z',
+        version: '0.4.0',
+        environment: 'production',
+        platform: 'Windows',
+        database_ready: true,
+        ai_provider: 'groq',
+        ai_configured: true,
+      },
+    },
+    {
+      status: 'rejected',
+      reason: new CloudRequestError(
+        'Unable to reach HEVIKA Cloud (https://hevika-ai.onrender.com) due to a network, TLS, or CORS/proxy error.',
+        'cors_or_network',
+        undefined,
+        true
+      ),
+    }
+  );
+  assert.equal(webviewCorsRejected.cloud_status, 'degraded');
+  assert.equal(webviewCorsRejected.ai_ready, false);
+  assert.equal(webviewCorsRejected.groq_ready, false);
+  assert.equal(deriveOverallAILabel(webviewCorsRejected), 'DEGRADED');
+  assert.match(webviewCorsRejected.error_details || '', /CORS/i);
 });
 
 test('H-022: SectionHeader & functional pages contain no UI Placeholder default while Browser/Email remain marked incomplete', () => {

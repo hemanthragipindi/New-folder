@@ -20,7 +20,7 @@ import {
   Conversation,
   ModelInfo,
 } from '../types';
-import { apiService } from '../services/api';
+import { apiService, CloudRequestError } from '../services/api';
 
 export const ChatPage: React.FC = () => {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -74,6 +74,10 @@ export const ChatPage: React.FC = () => {
 
   // Load conversation list
   const loadConversations = async () => {
+    if (!apiService.getStoredToken()) {
+      setConversations([]);
+      return;
+    }
     try {
       const list = await apiService.listConversations();
       setConversations(list);
@@ -81,6 +85,9 @@ export const ChatPage: React.FC = () => {
         setActiveConvId(list[0].id);
       }
     } catch (err) {
+      if (err instanceof CloudRequestError && err.category === 'cors_or_network') {
+        setAiStatusError(err.message);
+      }
       console.error('Failed to load conversations:', err);
     }
   };
@@ -129,6 +136,10 @@ export const ChatPage: React.FC = () => {
 
   // Create a new conversation
   const handleNewConversation = async () => {
+    if (!apiService.getStoredToken()) {
+      setErrorMsg('Please sign in to your HEVIKA Cloud account (Settings -> Cloud Account) to start Cloud AI conversations.');
+      return;
+    }
     try {
       const newConv = await apiService.createConversation('New Chat', selectedModel);
       setConversations([newConv, ...conversations]);
@@ -136,7 +147,12 @@ export const ChatPage: React.FC = () => {
       setMessages([]);
       setErrorMsg(null);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not create new conversation.');
+      const msg = err instanceof Error ? err.message : 'Could not create new conversation.';
+      if (err instanceof CloudRequestError && (err.category === 'cors_or_network' || err.category === 'timeout')) {
+        setAiStatusError(msg);
+        setAiStatus(null);
+      }
+      setErrorMsg(msg);
     }
   };
 
@@ -164,6 +180,12 @@ export const ChatPage: React.FC = () => {
 
     setErrorMsg(null);
 
+    if (!apiService.getStoredToken()) {
+      isSendingRef.current = false;
+      setErrorMsg('Please sign in to your HEVIKA Cloud account (Settings -> Cloud Account) to start Cloud AI chat.');
+      return;
+    }
+
     // Ensure we have an active conversation before clearing user prompt input
     let targetConvId = activeConvId;
     if (!targetConvId) {
@@ -177,7 +199,12 @@ export const ChatPage: React.FC = () => {
         setConversations((prev) => [freshConv, ...prev]);
       } catch (err: unknown) {
         isSendingRef.current = false;
-        setErrorMsg(err instanceof Error ? err.message : 'Failed to initialize conversation thread.');
+        const msg = err instanceof Error ? err.message : 'Failed to initialize conversation thread.';
+        if (err instanceof CloudRequestError && (err.category === 'cors_or_network' || err.category === 'timeout')) {
+          setAiStatusError(msg);
+          setAiStatus(null);
+        }
+        setErrorMsg(msg);
         return;
       }
     }

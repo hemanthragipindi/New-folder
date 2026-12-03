@@ -83,12 +83,15 @@ def test_critical_security_update_and_minimum_version_enforcement():
     UpdatePolicyService.publish_release(
         platform="android",
         latest_version="0.6.0",
+        version_code=2,
         minimum_supported_version="0.5.0",
         grace_period_hours=48.0,
         critical_security_update=False,
         release_published_at=t0.isoformat(),
         filename="hevika-v0.6.0.apk",
+        size_bytes=81564080,
         sha256="B" * 64,
+        signature_thumbprint="1CBFBB98E0CA43E97AFB90D93BFDD48291E5D3C7C39342035B7AE2CC1E3AF8E9",
         download_url="https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
         verified=True,
         signed=True,
@@ -96,9 +99,11 @@ def test_critical_security_update_and_minimum_version_enforcement():
     )
 
     # 0.5.0 gets optional during first 24h; 0.4.0 (< min 0.5.0) is immediately mandatory
-    res_supported = UpdatePolicyService.evaluate_update("android", "0.5.0", now_utc=t0 + timedelta(minutes=5))
+    res_supported = UpdatePolicyService.evaluate_update("android", "0.5.0", current_version_code=1, now_utc=t0 + timedelta(minutes=5))
     assert res_supported["enforcement_level"] == "optional"
     assert res_supported["mandatory_update"] is False
+    assert res_supported["updater_eligible"] is True
+    assert res_supported["version_code"] == 2
 
     res_unsupported = UpdatePolicyService.evaluate_update("android", "0.4.0", now_utc=t0 + timedelta(minutes=5))
     assert res_unsupported["enforcement_level"] == "mandatory"
@@ -125,6 +130,8 @@ def test_withdrawn_release_replacement_and_downgrade_prevention():
         minimum_supported_version="0.4.0",
         release_published_at=t0.isoformat(),
         download_url="https://ai.hevikafunds.in/downloads/v0.5.0.exe",
+        size_bytes=181324026,
+        sha256="A" * 64,
         verified=True,
         signed=True,
     )
@@ -144,13 +151,15 @@ def test_withdrawn_release_replacement_and_downgrade_prevention():
     assert after_withdraw["mandatory_update"] is False
     assert after_withdraw["download_url"] is None
 
-    # Replace withdrawn 0.5.0 with fixed 0.4.9 or 0.5.1
+    # Replace withdrawn 0.5.0 with fixed 0.5.1
     UpdatePolicyService.publish_release(
         platform="windows",
         latest_version="0.5.1",
         minimum_supported_version="0.4.0",
         release_published_at=(t0 + timedelta(hours=61)).isoformat(),
         download_url="https://ai.hevikafunds.in/downloads/v0.5.1.exe",
+        size_bytes=181324026,
+        sha256="D" * 64,
         verified=True,
         signed=True,
     )
@@ -167,18 +176,30 @@ def test_withdrawn_release_replacement_and_downgrade_prevention():
 
 @pytest.mark.asyncio
 async def test_admin_endpoints_reject_ordinary_users_and_preserve_user_data(monkeypatch: pytest.MonkeyPatch):
-    """Verify ordinary users cannot alter update policies, while valid admins can without affecting conversations."""
-    settings = get_settings()
-    monkeypatch.setattr(settings, "UPDATE_ADMIN_SECRET", "super-secret-admin-key-123")
-    monkeypatch.setattr(settings, "UPDATE_ADMIN_EMAILS", ["release-admin@hevikafunds.in"])
+    """Verify Stage 6 RBAC, legacy bypass removal, admin audit logs, and user conversation preservation."""
+    import secrets
+    from app.services.access_code_service import AccessCodeService
+    from app.services.admin_service import AdminService
+    from app.db.database import get_connection
+    from app.api.v1.endpoints.updates import admin_limiter
 
+    admin_limiter.reset()
+    settings = get_settings()
     uid = uuid.uuid4().hex[:8]
     ordinary_email = f"user_{uid}@hevikafunds.in"
+    limited_admin_email = f"limited_adm_{uid}@hevikafunds.in"
+    super_email = f"super_rel_{uid}@hevikafunds.in"
+    super_pw = "SuperRelAdmin!99" + secrets.token_hex(4)
+
+    monkeypatch.setattr(settings, "ADMIN_EMAIL", super_email)
+    monkeypatch.setattr(settings, "ADMIN_PASSWORD", super_pw)
+    monkeypatch.setattr(settings, "UPDATE_ADMIN_SECRET", "legacy-secret-must-not-work")
+    monkeypatch.setattr(settings, "UPDATE_ADMIN_EMAILS", [ordinary_email])
+    AdminService.sync_env_admin_account()
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        from app.services.access_code_service import AccessCodeService
         ok_code, _, code_msg, code_payload = AccessCodeService.create_access_codes(
-            count=1,
+            count=2,
             max_uses=1,
             purpose="registration",
             tier="standard",
@@ -189,20 +210,33 @@ async def test_admin_endpoints_reject_ordinary_users_and_preserve_user_data(monk
             admin_ctx={"admin_id": "adm_test", "user_id": "usr_test", "email": "admin@hevikafunds.in", "role": "super_admin"},
         )
         assert ok_code and code_payload, code_msg
-        reg_code = code_payload["codes"][0]["plaintext_code"]
+        reg_code_1 = code_payload["codes"][0]["plaintext_code"]
+        reg_code_2 = code_payload["codes"][1]["plaintext_code"]
 
-        # Register ordinary user and create a conversation
+        # Register ordinary user (even though listed in legacy UPDATE_ADMIN_EMAILS!)
         reg = await client.post(
             "/api/v1/auth/register",
             json={
                 "email": ordinary_email,
                 "password": "StrongPassword!99",
                 "display_name": "Regular User",
-                "access_code": reg_code,
+                "access_code": reg_code_1,
             },
         )
         assert reg.status_code == 201
         user_token = reg.json()["access_token"]
+
+        # Register a second user to be promoted to non-super_admin role ('admin' lacks settings:manage)
+        reg_lim = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": limited_admin_email,
+                "password": "StrongPassword!99",
+                "display_name": "Limited Admin",
+                "access_code": reg_code_2,
+            },
+        )
+        assert reg_lim.status_code == 201
 
         conv = await client.post(
             "/api/v1/ai/conversations",
@@ -219,7 +253,7 @@ async def test_admin_endpoints_reject_ordinary_users_and_preserve_user_data(monk
         )
         assert unauth.status_code == 401
 
-        # 2. Ordinary authenticated user -> 403
+        # 2. Ordinary user token (even if email matched legacy UPDATE_ADMIN_EMAILS) -> 403
         user_attempt = await client.post(
             "/api/v1/updates/admin/publish",
             headers={"Authorization": f"Bearer {user_token}"},
@@ -227,31 +261,93 @@ async def test_admin_endpoints_reject_ordinary_users_and_preserve_user_data(monk
         )
         assert user_attempt.status_code == 403
 
-        # 3. Wrong X-Admin-Secret -> 403
-        bad_secret = await client.put(
+        # 3. Legacy X-Admin-Secret bypass removed -> 401 (no hvk_adm_ Bearer session)
+        legacy_secret = await client.put(
             "/api/v1/updates/admin/policy",
-            headers={"X-Admin-Secret": "wrong-secret"},
+            headers={"X-Admin-Secret": "legacy-secret-must-not-work"},
             json={"platform": "windows", "critical_security_update": True},
         )
-        assert bad_secret.status_code == 403
+        assert legacy_secret.status_code == 401
 
-        # 4. Valid X-Admin-Secret publishes release -> succeeds & preserves user conversation
+        # Sign in as super_admin -> receives hvk_adm_ token with settings:manage
+        super_login = await client.post(
+            "/api/v1/admin/auth/login",
+            json={"email": super_email, "password": super_pw},
+        )
+        assert super_login.status_code == 200
+        super_token = super_login.json()["access_token"]
+        assert super_token.startswith("hvk_adm_")
+
+        # Grant 'admin' role (not super_admin) and verify 403 on updates admin endpoints
+        grant_res = await client.post(
+            "/api/v1/admin/administrators",
+            headers={"Authorization": f"Bearer {super_token}"},
+            json={"email": limited_admin_email, "role": "admin"},
+        )
+        assert grant_res.status_code == 200
+        lim_login = await client.post(
+            "/api/v1/admin/auth/login",
+            json={"email": limited_admin_email, "password": "StrongPassword!99"},
+        )
+        assert lim_login.status_code == 200
+        lim_token = lim_login.json()["access_token"]
+        lim_attempt = await client.post(
+            "/api/v1/updates/admin/publish",
+            headers={"Authorization": f"Bearer {lim_token}"},
+            json={"platform": "windows", "latest_version": "0.9.9"},
+        )
+        assert lim_attempt.status_code == 403
+
+        # 4. Super Admin publishes release -> succeeds, writes admin_audit_logs, & preserves user conversation
         old_pub = (datetime.now(timezone.utc) - timedelta(hours=50)).isoformat()
         admin_pub = await client.post(
             "/api/v1/updates/admin/publish",
-            headers={"X-Admin-Secret": "super-secret-admin-key-123"},
+            headers={"Authorization": f"Bearer {super_token}"},
             json={
                 "platform": "windows",
                 "latest_version": "0.5.0",
                 "minimum_supported_version": "0.4.0",
                 "release_published_at": old_pub,
                 "download_url": "https://ai.hevikafunds.in/downloads/HEVIKA_0.5.0.exe",
+                "size_bytes": 181324026,
                 "sha256": "C" * 64,
                 "verified": True,
                 "signed": True,
             },
         )
         assert admin_pub.status_code == 200, admin_pub.text
+
+        # Reject invalid debug cert on Android release endpoint -> 400 + release_publish_rejected audit log
+        bad_android_pub = await client.post(
+            "/api/v1/updates/admin/publish",
+            headers={"Authorization": f"Bearer {super_token}"},
+            json={
+                "platform": "android",
+                "latest_version": "0.6.0",
+                "version_code": 2,
+                "minimum_supported_version": "0.5.0",
+                "release_published_at": old_pub,
+                "download_url": "https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
+                "size_bytes": 81564080,
+                "sha256": "E" * 64,
+                "signature_thumbprint": "FAC61745DC0903786FB9EDE62A962B399F7348F0BB6F899B8332667591033B9C",
+                "verified": True,
+                "signed": True,
+            },
+        )
+        assert bad_android_pub.status_code == 400
+
+        conn = get_connection()
+        try:
+            pub_audits = conn.execute(
+                "SELECT action, target_id, success FROM admin_audit_logs WHERE actor_email = ? ORDER BY created_at DESC",
+                (super_email,),
+            ).fetchall()
+            actions = [(r["action"], r["target_id"], r["success"]) for r in pub_audits]
+            assert ("release_published", "windows", 1) in actions
+            assert ("release_publish_rejected", "android", 0) in actions
+        finally:
+            conn.close()
 
         chk = await client.get(
             "/api/v1/updates/check",
@@ -284,6 +380,7 @@ def test_unsigned_windows_release_keeps_download_url_but_blocks_mandatory_update
         minimum_supported_version="0.4.0",
         release_published_at=old_pub.isoformat(),
         download_url="https://github.com/hemanthragipindi/New-folder/releases/download/v1.0.0/HEVIKA.AI_0.4.0_x64-setup.exe",
+        size_bytes=181324026,
         sha256="3" * 64,
         verified=True,
         signed=False,
@@ -304,6 +401,140 @@ def test_unsigned_windows_release_keeps_download_url_but_blocks_mandatory_update
     assert eval_res["update_available"] is True
     assert eval_res["verified"] is True
     assert eval_res["signed"] is False
+    assert eval_res["updater_eligible"] is False
+    assert eval_res["mandatory_update"] is False
+    assert eval_res["enforcement_level"] == "reminder"
+
+
+def test_android_debug_or_unsigned_release_never_enables_updater():
+    """Verify release metadata rejects debug-signed/unsigned/invalid Android APK publishes and guards legacy rows."""
+    from app.db.database import get_connection
+
+    old_pub = datetime(2026, 12, 1, 0, 0, 0, tzinfo=timezone.utc)
+
+    # Debug certificate APK must be rejected on publish
+    with pytest.raises(ValueError, match="Debug-signed Android APKs"):
+        UpdatePolicyService.publish_release(
+            platform="android",
+            latest_version="0.6.0",
+            version_code=2,
+            minimum_supported_version="0.5.0",
+            release_published_at=old_pub.isoformat(),
+            download_url="https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
+            size_bytes=81564080,
+            sha256="4" * 64,
+            signature_thumbprint="FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C",
+            verified=True,
+            signed=True,
+            updated_by="release_pipeline",
+        )
+
+    # Unsigned verified Android APK must be rejected on publish
+    with pytest.raises(ValueError, match="production-signed"):
+        UpdatePolicyService.publish_release(
+            platform="android",
+            latest_version="0.6.0",
+            version_code=2,
+            minimum_supported_version="0.5.0",
+            release_published_at=old_pub.isoformat(),
+            download_url="https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
+            size_bytes=81564080,
+            sha256="4" * 64,
+            verified=True,
+            signed=False,
+            updated_by="release_pipeline",
+        )
+
+    # Wrong certificate, invalid SHA-256, and zero byte size must also be rejected
+    with pytest.raises(ValueError, match="pinned production identity"):
+        UpdatePolicyService.publish_release(
+            platform="android",
+            latest_version="0.6.0",
+            version_code=2,
+            download_url="https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
+            size_bytes=81564080,
+            sha256="4" * 64,
+            signature_thumbprint="AA" * 32,
+            verified=True,
+            signed=True,
+        )
+
+    with pytest.raises(ValueError, match="SHA-256"):
+        UpdatePolicyService.publish_release(
+            platform="android",
+            latest_version="0.6.0",
+            version_code=2,
+            download_url="https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
+            size_bytes=81564080,
+            sha256="not-a-hash",
+            signature_thumbprint="1CBFBB98E0CA43E97AFB90D93BFDD48291E5D3C7C39342035B7AE2CC1E3AF8E9",
+            verified=True,
+            signed=True,
+        )
+
+    with pytest.raises(ValueError, match="size_bytes"):
+        UpdatePolicyService.publish_release(
+            platform="android",
+            latest_version="0.6.0",
+            version_code=2,
+            download_url="https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
+            size_bytes=0,
+            sha256="4" * 64,
+            signature_thumbprint="1CBFBB98E0CA43E97AFB90D93BFDD48291E5D3C7C39342035B7AE2CC1E3AF8E9",
+            verified=True,
+            signed=True,
+        )
+
+    with pytest.raises(ValueError, match="Invalid latest_version"):
+        UpdatePolicyService.publish_release(
+            platform="android",
+            latest_version="invalid-ver",
+            version_code=2,
+            download_url="https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
+            size_bytes=81564080,
+            sha256="4" * 64,
+            signature_thumbprint="1CBFBB98E0CA43E97AFB90D93BFDD48291E5D3C7C39342035B7AE2CC1E3AF8E9",
+            verified=True,
+            signed=True,
+        )
+
+    # Defense-in-depth: even if a legacy DB row has debug cert stored, updater_eligible stays False
+    UpdatePolicyService.publish_release(
+        platform="android",
+        latest_version="0.6.0",
+        version_code=2,
+        minimum_supported_version="0.5.0",
+        release_published_at=old_pub.isoformat(),
+        download_url="https://ai.hevikafunds.in/downloads/hevika-v0.6.0.apk",
+        size_bytes=81564080,
+        sha256="4" * 64,
+        signature_thumbprint="1CBFBB98E0CA43E97AFB90D93BFDD48291E5D3C7C39342035B7AE2CC1E3AF8E9",
+        verified=True,
+        signed=True,
+    )
+    conn = get_connection()
+    try:
+        conn.execute(
+            """
+            UPDATE release_policies
+            SET signature_thumbprint = 'FAC61745DC0903786FB9EDE62A962B399F7348F0BB6F899B8332667591033B9C',
+                mandatory_after = ?
+            WHERE platform = 'android'
+            """,
+            ((old_pub + timedelta(hours=48)).isoformat(),),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    manifest = UpdatePolicyService.get_full_manifest()
+    assert manifest["android"]["updater_eligible"] is False
+
+    eval_res = UpdatePolicyService.evaluate_update(
+        "android",
+        "0.5.0",
+        now_utc=old_pub + timedelta(hours=72),
+    )
     assert eval_res["updater_eligible"] is False
     assert eval_res["mandatory_update"] is False
     assert eval_res["enforcement_level"] == "reminder"

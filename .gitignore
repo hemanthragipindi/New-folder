@@ -55,6 +55,9 @@ coverage.xml
 certs/
 tauri.signing.local.json
 backend/data/certs/
+keystore.properties
+mobile/android/keystore.properties
+android-release-certs/
 
 # Node / Frontend / Web
 node_modules/

@@ -22,7 +22,7 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: ALLOWED_ORIGINS
-        value: '["https://ai.hevikafunds.in","https://hevika-frontend.onrender.com","https://hevika-ai.onrender.com","http://localhost:5173","https://tauri.localhost","tauri://localhost"]'
+        value: '["https://ai.hevikafunds.in","https://hevika-frontend.onrender.com","https://hevika-ai.onrender.com","http://localhost:5173","http://tauri.localhost","https://tauri.localhost","tauri://localhost"]'
       - key: AI_PROVIDER
         value: groq
       - key: GROQ_MODEL

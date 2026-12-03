@@ -30,7 +30,7 @@ export interface StartupStorageLike {
 }
 
 export interface StartupApiLike {
-  checkForUpdates(version: string): Promise<AndroidUpdateCheckPayload>;
+  checkForUpdates(version: string, versionCode?: number): Promise<AndroidUpdateCheckPayload>;
   checkConnection(): Promise<boolean>;
   getDeviceInfo?(): Promise<{ device_id: string; status: string; owner_id?: string }>;
   sanitizeErrorMessage?(msg: string): string;
@@ -45,8 +45,9 @@ export async function initializeMobileStartup(params: {
   storage: StartupStorageLike;
   api: StartupApiLike;
   installedVersion: string;
+  installedVersionCode?: number;
 }): Promise<MobileStartupResult> {
-  const { storage, api, installedVersion } = params;
+  const { storage, api, installedVersion, installedVersionCode } = params;
 
   let storageWarning: string | null = storage.getAdapterError?.() || null;
   let revokedNotice: string | null = null;
@@ -74,7 +75,9 @@ export async function initializeMobileStartup(params: {
 
   // 3. Probe update policy & real backend health concurrently without throwing offline errors
   const [updateSettled, connSettled] = await Promise.allSettled([
-    api.checkForUpdates(installedVersion),
+    installedVersionCode !== undefined
+      ? api.checkForUpdates(installedVersion, installedVersionCode)
+      : api.checkForUpdates(installedVersion),
     api.checkConnection(),
   ]);
 

@@ -2374,33 +2374,45 @@ class ApiService {
   }
 
   async redeemAccessCode(code: string): Promise<{ message: string; redemption_id: string; entitlement: any }> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/access-codes/redeem`, {
-      method: 'POST',
-      headers: {
-        ...this.getCloudHeaders(),
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({ code }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 401) this.clearAuthSession();
-      throw new Error(extractApiErrorMessage(json, 'Failed to redeem access code'));
+    try {
+      const res = await fetchCloudWithRetry(
+        `${this.cloudUrl}/api/v1/access-codes/redeem`,
+        {
+          method: 'POST',
+          headers: {
+            ...this.getCloudHeaders(),
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({ code }),
+        },
+        this.cloudUrl,
+        { maxRetries: 1, timeoutMs: 20000 }
+      );
+      return await res.json();
+    } catch (err: unknown) {
+      if (err instanceof CloudRequestError && err.status === 401) {
+        this.clearAuthSession();
+      }
+      throw err;
     }
-    return json;
   }
 
   async getMyEntitlements(): Promise<{ active_tiers: string[]; entitlements: any[] }> {
-    const res = await fetch(`${this.cloudUrl}/api/v1/entitlements/me`, {
-      headers: this.getCloudHeaders(),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 401) this.clearAuthSession();
-      throw new Error(extractApiErrorMessage(json, 'Failed to load entitlements'));
+    try {
+      const res = await fetchCloudWithRetry(
+        `${this.cloudUrl}/api/v1/entitlements/me`,
+        { headers: this.getCloudHeaders() },
+        this.cloudUrl,
+        { maxRetries: 1, timeoutMs: 20000 }
+      );
+      return await res.json();
+    } catch (err: unknown) {
+      if (err instanceof CloudRequestError && err.status === 401) {
+        this.clearAuthSession();
+      }
+      throw err;
     }
-    return json;
   }
 }
 

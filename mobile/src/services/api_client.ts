@@ -10,7 +10,7 @@
  * 6. Error message sanitization (zero bearer token or credential exposure in errors/logs).
  */
 
-import { storage } from './storage.ts';
+import { PRODUCTION_SERVER_URL, storage } from './storage.ts';
 import type {
   MobileChatMessage,
   MobileWorkflow,
@@ -485,9 +485,24 @@ export class MobileApiClient {
     }
   }
 
-  async checkForUpdates(currentVersion: string = '0.5.0'): Promise<any> {
-    const url = `${this.getBaseUrl()}/api/v1/updates/check?platform=android&current_version=${encodeURIComponent(currentVersion)}`;
-    const res = await this.safeFetch(url, { method: 'GET' }, false, DEFAULT_TIMEOUT_MS);
+  async checkForUpdates(
+    currentVersion: string = '0.5.0',
+    currentVersionCode: number = 1
+  ): Promise<any> {
+    const trustedBaseUrl = PRODUCTION_SERVER_URL.replace(/\/+$/, '');
+    const url =
+      `${trustedBaseUrl}/api/v1/updates/check` +
+      `?platform=android` +
+      `&current_version=${encodeURIComponent(currentVersion)}` +
+      `&current_version_code=${encodeURIComponent(String(currentVersionCode))}`;
+    const res = await this.safeFetch(
+      url,
+      { method: 'GET' },
+      false,
+      DEFAULT_TIMEOUT_MS,
+      MAX_PAYLOAD_BYTES,
+      true
+    );
     if (!res.ok) {
       throw new Error(`Update check failed: HTTP ${res.status}`);
     }

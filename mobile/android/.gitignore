@@ -20,5 +20,6 @@ local.properties
 *.jks
 *.pem
 *.p12
+keystore.properties
 .env
 .env.*

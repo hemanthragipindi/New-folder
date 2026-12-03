@@ -1,8 +1,46 @@
+import java.util.Properties
+
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
+
+// Load optional gitignored keystore.properties (non-secret metadata ONLY: storeFile, keyAlias)
+// and read signing passwords exclusively from temporary process environment variables.
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file("keystore.properties")
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { stream ->
+        keystoreProps.load(stream)
+    }
+    if (keystoreProps.containsKey("storePassword") || keystoreProps.containsKey("keyPassword")) {
+        throw new GradleException(
+            "SECURITY BLOCK: Plaintext passwords (storePassword/keyPassword) must NEVER be stored in mobile/android/keystore.properties. " +
+            "Remove them and pass HEVIKA_UPLOAD_STORE_PASSWORD and HEVIKA_UPLOAD_KEY_PASSWORD strictly via temporary process environment variables."
+        )
+    }
+}
+
+def releaseStoreFilePath = (System.getenv("HEVIKA_UPLOAD_STORE_FILE") ?: keystoreProps.getProperty("storeFile") ?: "").trim()
+def releaseStorePassword = (System.getenv("HEVIKA_UPLOAD_STORE_PASSWORD") ?: "")
+def releaseKeyAlias = (System.getenv("HEVIKA_UPLOAD_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias") ?: "").trim()
+def isPkcs12Store = releaseStoreFilePath.toLowerCase().endsWith(".p12") || releaseStoreFilePath.toLowerCase().endsWith(".pfx")
+def rawEnvKeyPassword = System.getenv("HEVIKA_UPLOAD_KEY_PASSWORD")
+// Java PKCS12 keystores enforce a single password for both the keystore and private key entry.
+def releaseKeyPassword = isPkcs12Store ? releaseStorePassword : (rawEnvKeyPassword ?: releaseStorePassword)
+def releaseStoreFileObj = releaseStoreFilePath ? file(releaseStoreFilePath) : null
+def hasProductionSigning = (
+    releaseStoreFileObj != null &&
+    releaseStoreFileObj.exists() &&
+    !releaseStorePassword.isEmpty() &&
+    !releaseKeyAlias.isEmpty() &&
+    !releaseKeyPassword.isEmpty()
+)
+def requireProductionSigning = (
+    (project.findProperty("hevikaRequireReleaseSigning")?.toString()?.toBoolean() ?: false) ||
+    (System.getenv("HEVIKA_REQUIRE_PRODUCTION_SIGNING") == "1")
+)
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -101,15 +139,35 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasProductionSigning) {
+            release {
+                storeFile releaseStoreFileObj
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+                enableV1Signing false
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            if (hasProductionSigning) {
+                signingConfig signingConfigs.release
+            } else if (requireProductionSigning) {
+                throw new GradleException(
+                    "BLOCKED: Production Android signing credentials are required but not provisioned. " +
+                    "Set non-secret storeFile/keyAlias in mobile/android/keystore.properties (or HEVIKA_UPLOAD_STORE_FILE/HEVIKA_UPLOAD_KEY_ALIAS) " +
+                    "and provide HEVIKA_UPLOAD_STORE_PASSWORD and HEVIKA_UPLOAD_KEY_PASSWORD via temporary process environment variables."
+                )
+            } else {
+                println "[WARNING] Building local non-publishable release APK with CN=Android Debug because no production keystore is configured. DO NOT DISTRIBUTE PUBLICLY."
+                signingConfig signingConfigs.debug
+            }
             shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"

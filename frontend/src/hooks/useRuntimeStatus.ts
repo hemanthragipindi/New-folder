@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { AIStatusResponse, HealthResponse, UnifiedRuntimeStatus } from '../types';
 import { tauriService } from '../services/tauri';
 import { apiService } from '../services/api';
@@ -33,33 +33,39 @@ export function reconcileRuntimeStatus(
 
   const healthData = healthResult.status === 'fulfilled' ? healthResult.value : null;
   const aiData = aiStatusResult.status === 'fulfilled' ? aiStatusResult.value : null;
+  const aiFailed = aiStatusResult.status === 'rejected';
 
-  const cloudConnected = Boolean(healthData || aiData || baseStatus.cloud_connected);
+  const cloudConnected = Boolean((healthData || aiData || baseStatus.cloud_connected) && (!aiFailed || healthData));
   const databaseReady =
     aiData?.database_ready ?? healthData?.database_ready ?? (healthData ? healthData.status === 'healthy' : Boolean(baseStatus.database_ready));
   const aiProvider = aiData?.provider || healthData?.ai_provider || baseStatus.ai_provider || 'groq';
 
-  const groqReady = aiData
+  // Never trust cached/Rust-side readiness if the dashboard's own Cloud API probe failed (e.g. CORS/TLS/network)
+  const groqReady = aiFailed
+    ? false
+    : aiData
     ? Boolean(aiData.provider_ready ?? aiData.is_connected)
     : Boolean(baseStatus.groq_ready);
-  const modelAvailable = aiData
+  const modelAvailable = aiFailed
+    ? false
+    : aiData
     ? Boolean(aiData.model_available)
     : Boolean(baseStatus.model_available);
-  const modelName =
-    aiData?.selected_model ||
-    (cloudConnected ? baseStatus.model_name : 'Offline');
+  const modelName = aiFailed
+    ? 'Unavailable'
+    : aiData?.selected_model || (cloudConnected ? baseStatus.model_name : 'Offline');
 
   const authStatus = aiData?.auth_status || baseStatus.auth_status || 'anonymous';
   const authValid = aiData?.auth_valid ?? Boolean(baseStatus.auth_valid);
 
   // HTTP /health 200 alone NEVER marks ai_ready = true: requires Cloud API + Provider + Model + DB + Local Agent (desktop)
   const aiReady = Boolean(
-    cloudConnected && groqReady && modelAvailable && databaseReady && localBackendOk
+    !aiFailed && cloudConnected && groqReady && modelAvailable && databaseReady && localBackendOk
   );
 
   let cloudStatus = 'offline';
   if (cloudConnected) {
-    cloudStatus = groqReady && modelAvailable && databaseReady ? 'ready' : 'degraded';
+    cloudStatus = !aiFailed && groqReady && modelAvailable && databaseReady ? 'ready' : 'degraded';
   }
 
   let statusMessage = baseStatus.status_message;
@@ -75,6 +81,13 @@ export function reconcileRuntimeStatus(
     statusMessage = isWeb
       ? 'HEVIKA Cloud currently unreachable.'
       : 'Cloud AI offline. Local Windows controls remain active.';
+    errorDetails = errReason;
+  } else if (aiFailed) {
+    const errReason =
+      aiStatusResult.reason instanceof Error
+        ? aiStatusResult.reason.message
+        : String(aiStatusResult.reason || 'Cloud AI API check failed from dashboard.');
+    statusMessage = 'Cloud API unreachable from dashboard (check network, TLS, or CORS).';
     errorDetails = errReason;
   } else if (!databaseReady) {
     statusMessage = 'Cloud API reachable, but database health is degraded.';
@@ -112,6 +125,7 @@ export function reconcileRuntimeStatus(
 export function useRuntimeStatus() {
   const [status, setStatus] = useState<UnifiedRuntimeStatus>(DEFAULT_RUNTIME_STATUS);
   const [isRetrying, setIsRetrying] = useState<boolean>(false);
+  const webApiErrorRef = useRef<string | null>(null);
 
   const fetchStatus = useCallback(async () => {
     const tauriRes = await tauriService.getRuntimeStatus();
@@ -147,6 +161,15 @@ export function useRuntimeStatus() {
       apiService.getAIStatus(),
     ]);
 
+    if (aiStatusRes.status === 'rejected') {
+      webApiErrorRef.current =
+        aiStatusRes.reason instanceof Error
+          ? aiStatusRes.reason.message
+          : String(aiStatusRes.reason || 'Cloud AI API check failed from dashboard.');
+    } else {
+      webApiErrorRef.current = null;
+    }
+
     setStatus(reconcileRuntimeStatus(baseSnapshot, healthRes, aiStatusRes));
   }, []);
 
@@ -156,11 +179,29 @@ export function useRuntimeStatus() {
     let unlisten: (() => void) | null = null;
     tauriService
       .listenToRuntimeStatus((newStatus) => {
-        setStatus((prev) => ({
-          ...newStatus,
-          auth_valid: prev.auth_valid,
-          auth_status: prev.auth_status,
-        }));
+        setStatus((prev) => {
+          const webErr = webApiErrorRef.current;
+          if (webErr) {
+            return {
+              ...newStatus,
+              cloud_status: newStatus.cloud_connected ? 'degraded' : 'offline',
+              groq_ready: false,
+              model_available: false,
+              model_name: 'Unavailable',
+              ai_ready: false,
+              status_message: 'Cloud API unreachable from dashboard (check network, TLS, or CORS).',
+              error_details: webErr,
+              can_retry: true,
+              auth_valid: prev.auth_valid,
+              auth_status: prev.auth_status,
+            };
+          }
+          return {
+            ...newStatus,
+            auth_valid: prev.auth_valid,
+            auth_status: prev.auth_status,
+          };
+        });
       })
       .then((fn) => {
         unlisten = fn;
